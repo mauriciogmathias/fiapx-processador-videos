@@ -13,7 +13,7 @@ Convenções do time para todo código, teste, commit e Pull Request deste repos
 
 - Versão estável mais recente do Go, fixada no `go.mod` e nas imagens Docker.
 - Biblioteca padrão primeiro: `net/http`, `log/slog`, `archive/zip`, `os/exec`, `crypto/pbkdf2`, `crypto/subtle`, `crypto/ed25519`, `uuid`, `net/smtp`, `testing`. Não usamos Gin nem outros frameworks web.
-- Todo código precisa passar em `gofmt` e `go vet`.
+- Todo código precisa passar em `gofmt`, `go vet` e `golangci-lint` (versão fixada no CI, com os linters `errcheck`, `unused`, `staticcheck`, `govet` e `ineffassign`). Eles verificam erros ignorados, código morto e uso de APIs depreciadas.
 
 ## Dependências externas
 
@@ -27,6 +27,12 @@ Convenções do time para todo código, teste, commit e Pull Request deste repos
 - Clean Architecture em cada serviço: `internal/dominio`, `internal/casosdeuso`, `internal/adaptadores`, `internal/infraestrutura`, com a composição das dependências em `cmd/`.
 - As dependências apontam sempre para dentro. O domínio é Go puro: não importa HTTP, banco, fila, frameworks nem módulos externos.
 - Cada serviço tem o seu próprio schema no banco. Serviços não acessam o banco uns dos outros; comunicam-se por HTTP ou por eventos.
+
+## Banco de dados
+
+- Cada serviço usa um usuário de banco com permissão **só no próprio schema**.
+- As migrações ficam em `servicos/<servico>/migracoes/`, em SQL puro, numeradas em ordem (`0001_cria_tabela_usuarios.sql`, `0002_...`), e são aplicadas pelo próprio serviço na inicialização.
+- Migrações são **só para a frente**: nunca altere uma migração que já foi integrada à `develop`. Para mudar o esquema, crie uma nova.
 
 ## Interface web
 
@@ -100,7 +106,22 @@ Convenções do time para todo código, teste, commit e Pull Request deste repos
   - `test: adiciona testes do caso de uso de cadastro`
   - `docs: atualiza analise do projeto`
   - `chore: ajusta configuracao do CI`
+- Todo commit tem um **corpo curto** (2 a 5 linhas ou tópicos), separado do título por uma linha em branco, explicando **o que mudou e por quê**. O corpo segue o padrão do título: português, sem acento. Exemplo:
+
+  ```
+  feat: adiciona envio de varios videos de uma vez (RL04)
+
+  Permite selecionar varios arquivos na pagina de envio. Cada video
+  vira um processamento independente, com o proprio status na lista.
+  ```
+
+- Todo PR tem uma descrição curta e explicativa, com as seções:
+  - **Resumo:** 1 ou 2 frases com o objetivo do PR;
+  - **O que muda:** tópicos curtos por arquivo ou assunto;
+  - **Pendências** ou **Como verificar:** só quando houver.
+
+  O objetivo é que quem ler entenda o que foi feito sem abrir o código e sem textos longos.
 - Nunca faça commit de segredos (chaves, senhas, tokens, `.env`). Use variáveis de ambiente e um `.env.example` sem valores reais.
 - Nunca faça `push --force` nem reescreva o histórico da `main`.
-- Antes de abrir um PR: o código compila, `gofmt` e `go vet` passam, e os testes passam.
+- Antes de abrir um PR: o código compila, `gofmt`, `go vet` e `golangci-lint` passam, e os testes passam.
 - Na revisão do PR, confira também as convenções deste arquivo (nomes, camadas, testes, dependências), porque nem todas são verificadas pelas ferramentas.
