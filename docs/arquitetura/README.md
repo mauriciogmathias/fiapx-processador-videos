@@ -19,7 +19,7 @@ O usuário envia vídeos pela página web. O **serviço de vídeos** grava cada 
 |---|---|
 | Processar mais de um vídeo ao mesmo tempo (RF04) | Processador sem estado, com várias réplicas e escala automática; envio de vários arquivos de uma vez |
 | Não perder requisições em picos (RF05) | Envio responde `202` só depois de gravar; fila durável com outbox, confirmação de publicação, *ack* no fim, novas tentativas e mensagens mortas ([ADR 0003](../adr/0003-mensageria-sem-perda-de-pedidos.md)) |
-| Protegido por usuário e senha (RF06) | Senha com PBKDF2 e token Ed25519 validado em cada serviço ([ADR 0006](../adr/0006-hash-de-senha-pbkdf2.md), [ADR 0007](../adr/0007-token-jwt-ed25519.md)) |
+| Protegido por usuário e senha (RF06) | Senha com PBKDF2, token Ed25519 validado em cada serviço e rotas protegidas por padrão ([ADR 0006](../adr/0006-hash-de-senha-pbkdf2.md), [ADR 0007](../adr/0007-token-jwt-ed25519.md), [ADR 0016](../adr/0016-controles-de-seguranca.md)) |
 | Listagem de status (RF07) | Máquina de estados que só anda para a frente, com polling e cache ([ADR 0004](../adr/0004-maquina-de-estados-e-idempotencia.md), [ADR 0011](../adr/0011-atualizacao-da-lista-por-polling.md)) |
 | Notificação de erro (RF08) | Pedido de notificação gravado na outbox quando o `ERRO` é confirmado ([ADR 0010](../adr/0010-notificacao-pedida-pelo-servico-de-videos.md)) |
 | Persistência e escala (RT01, RT02) | PostgreSQL, MinIO e RabbitMQ com volumes persistentes; serviços com várias réplicas ([ADR 0005](../adr/0005-armazenamento-de-objetos-minio.md), [ADR 0012](../adr/0012-banco-por-servico-e-migracoes-sql.md)) |

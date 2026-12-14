@@ -2,6 +2,7 @@
 
 - **Status:** aceita em 14/12/2026
 - **Atende:** RF05, RT02, RL08, RL18 (DP05)
+- **Complementada por:** [ADR 0016](0016-controles-de-seguranca.md), que torna obrigatório o limite de tentativas de login e define os cabeçalhos de segurança
 
 ## Contexto
 

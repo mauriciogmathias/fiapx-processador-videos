@@ -35,7 +35,7 @@ sequenceDiagram
 
     U->>P: informa nome de usuário e senha
     P->>N: pede o login
-    N->>N: limita as tentativas por IP (desejável)
+    N->>N: limita as tentativas por IP
     N->>A: repassa
     A->>B: busca o usuário pelo nome de usuário
     A->>A: recalcula o hash e compara em tempo constante
