@@ -30,3 +30,5 @@ A análise completa dos requisitos, as decisões de projeto e o plano de trabalh
 ## Documentação
 
 - [Análise do projeto](docs/ANALISE_PROJETO.md)
+- [Arquitetura](docs/arquitetura/README.md): diagramas C4 e de sequência
+- [Decisões de arquitetura (ADRs)](docs/adr/README.md)

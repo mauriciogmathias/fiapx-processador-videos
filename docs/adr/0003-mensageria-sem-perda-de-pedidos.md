@@ -1,0 +1,30 @@
+# ADR 0003 — RabbitMQ com filas quorum, outbox e confirmação de publicação
+
+- **Status:** aceita em 14/12/2026
+- **Atende:** RF04, RF05, RC04, RL09
+
+## Contexto
+
+O PDF exige que, em picos, nenhuma requisição se perca (RF05). No projeto base, o vídeo é processado dentro da requisição HTTP: se o servidor reinicia, o pedido se perde. Entre "vídeo aceito" e "zip pronto" há vários pontos em que um pedido pode sumir: gravar e publicar, consumir e confirmar, falhar e tentar de novo.
+
+## Decisão
+
+- **RabbitMQ com filas quorum**, mensagens persistentes, *ack* manual só ao fim do processamento e *prefetch* controlado.
+- **Padrão outbox** no serviço de vídeos: o evento é gravado na mesma transação do registro do vídeo e publicado depois, com confirmação de publicação do broker.
+- O **processador** publica o resultado com confirmação e só depois confirma a mensagem de entrada.
+- **Novas tentativas com espera crescente** por filas com TTL, que devolvem a mensagem à fila principal. Falhas permanentes não são repetidas.
+- **Limite de entregas** da fila quorum e **exchange de mensagens mortas**, que entrega uma cópia ao serviço de vídeos (que marca o vídeo como `ERRO`) e guarda outra numa fila para inspeção.
+- `consumer_timeout` coerente com a duração máxima do vídeo.
+
+## Alternativas consideradas
+
+- **Apache Kafka:** também citado no PDF, mas mais pesado de operar, e sem filas de nova tentativa nem limite de entregas prontos.
+- **Publicar direto, sem outbox:** um erro entre gravar no banco e publicar deixaria o vídeo preso em `RECEBIDO`.
+- **Esperar dentro do processador para tentar de novo:** ocuparia uma réplica parada e perderia a espera se ela caísse.
+
+## Consequências
+
+- Um pedido aceito sobrevive à queda de qualquer serviço e do próprio broker.
+- A entrega é "pelo menos uma vez": mensagens podem chegar repetidas, por isso todo consumidor é idempotente ([ADR 0004](0004-maquina-de-estados-e-idempotencia.md)).
+- Um vídeo que derruba o processador vai para as mensagens mortas e termina em `ERRO`, em vez de ficar preso em `PROCESSANDO`.
+- A topologia de filas (principal, novas tentativas e mensagens mortas) faz parte dos scripts de criação de recursos.
