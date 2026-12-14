@@ -1,6 +1,6 @@
 # ADR 0003 — RabbitMQ com filas quorum, outbox e confirmação de publicação
 
-- **Status:** aceita em 14/12/2026
+- **Status:** aceita em 14/12/2026; novas tentativas e devolução de mensagens substituídas pelo [ADR 0018](0018-amqp-1-0-e-espera-embutida-nas-novas-tentativas.md)
 - **Atende:** RF04, RF05, RC04, RL09
 
 ## Contexto

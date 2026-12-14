@@ -59,7 +59,7 @@ sequenceDiagram
     participant P as Página web
     participant N as nginx
     participant V as Serviço de Vídeos
-    participant S as MinIO
+    participant S as Armazenamento S3
     participant B as PostgreSQL
     participant R as RabbitMQ
 
@@ -90,9 +90,9 @@ sequenceDiagram
     end
 ```
 
-- O vídeo só é aceito (`202`) depois de gravado no MinIO e registrado no banco. A partir daí, o pedido sobrevive à queda de qualquer serviço.
+- O vídeo só é aceito (`202`) depois de gravado no armazenamento e registrado no banco. A partir daí, o pedido sobrevive à queda de qualquer serviço.
 - Se o serviço cair entre gravar no banco e publicar, o evento continua pendente na outbox e é publicado quando o serviço voltar.
-- Se o MinIO gravar e a transação falhar, sobra um objeto órfão, apagado pela limpeza periódica (fluxo 6).
+- Se o armazenamento gravar e a transação falhar, sobra um objeto órfão, apagado pela limpeza periódica (fluxo 6).
 - O nginx recusa sozinho arquivos acima do limite de tamanho, antes de chegar ao serviço.
 
 ## 3. Processamento com sucesso
@@ -104,7 +104,7 @@ sequenceDiagram
     autonumber
     participant R as RabbitMQ
     participant PR as Processador
-    participant S as MinIO
+    participant S as Armazenamento S3
     participant V as Serviço de Vídeos
     participant B as PostgreSQL
     participant C as Redis
@@ -114,7 +114,7 @@ sequenceDiagram
     R->>V: entrega video.processando
     V->>B: RECEBIDO para PROCESSANDO
     V->>C: invalida a listagem do usuário
-    V->>R: ack
+    V->>R: confirma a mensagem (accept)
 
     PR->>S: baixa o vídeo para uma pasta temporária
     PR->>PR: ffprobe confere se é legível e está dentro da duração máxima
@@ -123,18 +123,18 @@ sequenceDiagram
     PR->>S: grava o zip
     PR->>R: publica video.processado
     R-->>PR: confirmação de publicação
-    PR->>R: ack da mensagem de entrada
+    PR->>R: confirma a mensagem de entrada (accept)
     PR->>PR: apaga a pasta temporária
 
     R->>V: entrega video.processado
     V->>B: PROCESSANDO para CONCLUIDO
     V->>S: apaga o vídeo original
     V->>C: invalida a listagem do usuário
-    V->>R: ack
+    V->>R: confirma a mensagem (accept)
 ```
 
-- O processador só confirma (*ack*) a mensagem de entrada depois que o broker confirmou o `video.processado`. Se ele cair antes, a mensagem é entregue a outra réplica.
-- Se a mensagem chegar de novo e o zip já existir no MinIO, o processador só republica o `video.processado` (idempotência).
+- O processador só confirma (*accept*) a mensagem de entrada depois que o broker aceitou o `video.processado`. Se ele cair antes, a mensagem é entregue a outra réplica.
+- Se a mensagem chegar de novo e o zip já existir no armazenamento, o processador só republica o `video.processado` (idempotência).
 - A máquina de estados só anda para a frente: um evento repetido ou atrasado é descartado. Ela aceita pular o `PROCESSANDO` (por exemplo, `RECEBIDO` direto para `CONCLUIDO`) quando esse evento chega depois do resultado, para o vídeo nunca ficar preso.
 - Se apagar o vídeo original falhar, a limpeza periódica tenta de novo (fluxo 6).
 
@@ -153,16 +153,14 @@ sequenceDiagram
     participant M as Servidor SMTP
     actor U as Usuário
 
-    alt falha temporária com tentativas restantes
-        PR->>R: publica na fila de nova tentativa do próximo degrau
-        PR->>R: ack da mensagem original
-        Note over R: depois do TTL, a mensagem volta à fila principal
-    else falha permanente ou tentativas esgotadas
+    alt falha permanente
         PR->>R: publica video.falhou com o código do motivo
-        PR->>R: rejeita a mensagem, que vai para as mensagens mortas
+        PR->>R: descarta a mensagem (discard), que vai para as mensagens mortas
         R->>V: entrega video.falhou
-    else processador cai repetidamente com o mesmo vídeo
-        Note over R: a mensagem é reentregue até o limite de entregas da fila quorum
+    else falha temporária ou queda do processador
+        PR->>R: devolve a mensagem marcando falha, ou cai sem confirmar
+        Note over R: a falha conta para o limite e a reentrega espera 30 s, 60 s e 90 s
+        Note over R: passado o limite de entregas, a mensagem vai para as mensagens mortas
         R->>V: entrega a mensagem morta
     end
 
@@ -174,15 +172,17 @@ sequenceDiagram
         NT->>M: envia o e-mail com a mensagem amigável
         NT->>B: registra a notificação enviada
     end
-    NT->>R: ack
+    NT->>R: confirma a mensagem (accept)
     M-->>U: e-mail de erro
 ```
 
-- **Falha temporária** (por exemplo, MinIO indisponível): nova tentativa com espera crescente, por filas com TTL. **Falha permanente** (vídeo ilegível ou longo demais): vai direto para `ERRO`, sem repetir.
+- **Falha permanente** (vídeo ilegível, formato não permitido ou longo demais): vai direto para `ERRO`, sem repetir.
+- **Falha temporária** (por exemplo, armazenamento indisponível ou ffmpeg acima do tempo máximo) e **queda do processador** seguem o mesmo caminho: a espera embutida das filas quorum reentrega com espera crescente e, esgotadas as tentativas, a mensagem morta leva o vídeo a `ERRO` ([ADR 0018](../adr/0018-amqp-1-0-e-espera-embutida-nas-novas-tentativas.md)).
+- O processador nunca devolve a mensagem sem marcar a falha: essa devolução não conta para o limite e poderia repetir para sempre.
 - **Mensagens mortas:** o exchange de mensagens mortas entrega uma cópia ao serviço de vídeos, que marca o vídeo como `ERRO`, e guarda outra numa fila para inspeção. Assim, nem um vídeo que derruba o processador fica preso em `PROCESSANDO`.
 - O serviço de vídeos pede a notificação **só quando confirma** a transição para `ERRO`. Como `ERRO` é final, eventos repetidos não geram um segundo pedido.
 - O e-mail traz uma mensagem do sistema, nunca a saída do ffmpeg. O e-mail do dono foi gravado com o vídeo no envio, a partir do token.
-- Se o SMTP falhar, o pedido volta para nova tentativa pelo mesmo mecanismo de filas com TTL. Se o serviço de notificação cair entre enviar o e-mail e registrá-lo, o e-mail pode sair duas vezes: o sistema garante "pelo menos uma vez", que é o aceitável para uma notificação.
+- Se o SMTP falhar, o pedido volta para nova tentativa pelo mesmo mecanismo de espera embutida. Se o serviço de notificação cair entre enviar o e-mail e registrá-lo, o e-mail pode sair duas vezes: o sistema garante "pelo menos uma vez", que é o aceitável para uma notificação.
 
 ## 5. Acompanhamento e download
 
@@ -197,7 +197,7 @@ sequenceDiagram
     participant V as Serviço de Vídeos
     participant C as Redis
     participant B as PostgreSQL
-    participant S as MinIO
+    participant S as Armazenamento S3
 
     loop a cada 5 s, enquanto houver vídeo em andamento e a aba estiver visível
         P->>N: pede a lista de vídeos com o token
@@ -228,7 +228,7 @@ sequenceDiagram
     end
 ```
 
-- O token de download é assinado com HMAC pelo próprio serviço de vídeos e não serve para nenhuma outra rota. O MinIO nunca fica exposto ao navegador.
+- O token de download é assinado com HMAC pelo próprio serviço de vídeos e não serve para nenhuma outra rota. O armazenamento nunca fica exposto ao navegador.
 - Se o Redis estiver fora do ar, o serviço consulta direto o PostgreSQL: o cache acelera, mas não é obrigatório para funcionar.
 
 ## 6. Limpeza periódica
@@ -240,7 +240,7 @@ sequenceDiagram
     autonumber
     participant V as Serviço de Vídeos
     participant B as PostgreSQL
-    participant S as MinIO
+    participant S as Armazenamento S3
 
     loop a cada intervalo configurado, em todas as réplicas
         V->>B: tenta obter o advisory lock da limpeza
