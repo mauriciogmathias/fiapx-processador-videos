@@ -1,0 +1,27 @@
+# Sistema operacional
+.DS_Store
+
+# IDEs e editores
+.idea/
+.vscode/
+*.swp
+*~
+
+# Go: binários, testes e cobertura
+/bin/
+/dist/
+*.exe
+*.test
+*.out
+coverage.*
+
+# Variáveis de ambiente (versionar apenas o exemplo)
+.env
+.env.*
+!.env.example
+
+# Material da FIAP (especificação e projeto base), não versionado
+specs/
+
+# Kubernetes local
+kubeconfig*
