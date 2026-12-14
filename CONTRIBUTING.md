@@ -1,0 +1,89 @@
+# Como contribuir
+
+Convenções do time para todo código, teste, commit e Pull Request deste repositório. Elas são conferidas na revisão de cada PR.
+
+## Fonte da verdade e requisitos
+
+- A especificação do hackathon (PDF da FIAP) é a fonte da verdade. A análise de referência, com a rastreabilidade de cada requisito, está em [docs/ANALISE_PROJETO.md](docs/ANALISE_PROJETO.md). Em caso de divergência, vale o PDF.
+- Os requisitos do PDF têm os identificadores RF (funcionais), RT (técnicos) e RC (conceitos do desafio). Os requisitos levantados pelo grupo têm o identificador RL.
+- O PDF apresenta os seus requisitos como "alguns dos pré-requisitos esperados", e espera que o grupo faça o levantamento de requisitos. **Levantar** um requisito (identificar o que um requisito do PDF exige na prática) é esperado. **Inventar** um requisito (sem ligação com o PDF, ou apresentado como se fosse do PDF) não é.
+- Todo requisito levantado ou decisão técnica nova precisa: citar o requisito do PDF de origem; ser discutido com o grupo antes de entrar; e ser registrado em `docs/ANALISE_PROJETO.md` (seção 8.1 se diz **o que** o sistema faz; seção 8.2 se diz **como**).
+
+## Go
+
+- Versão estável mais recente do Go, fixada no `go.mod` e nas imagens Docker.
+- Biblioteca padrão primeiro: `net/http`, `log/slog`, `archive/zip`, `os/exec`, `crypto/pbkdf2`, `crypto/subtle`, `crypto/ed25519`, `uuid`, `net/smtp`, `testing`. Não usamos Gin nem outros frameworks web.
+- Todo código precisa passar em `gofmt` e `go vet`.
+
+## Dependências externas
+
+- Só em último caso. Se der para implementar com a biblioteca padrão sem muita complexidade, implemente.
+- Dependência só quando fazer à mão for realmente complexo ou arriscado (criptografia, protocolos binários como o do PostgreSQL ou o AMQP, SDKs). Proponha ao grupo com a justificativa e a alternativa sem dependência antes de adicionar.
+- A situação de cada dependência está na seção 8.4 da análise.
+- Dependência aprovada fica isolada na camada de infraestrutura, atrás de uma interface. O domínio nunca depende dela.
+
+## Arquitetura
+
+- Clean Architecture em cada serviço: `internal/dominio`, `internal/casosdeuso`, `internal/adaptadores`, `internal/infraestrutura`, com a composição das dependências em `cmd/`.
+- As dependências apontam sempre para dentro. O domínio é Go puro: não importa HTTP, banco, fila, frameworks nem módulos externos.
+- Cada serviço tem o seu próprio schema no banco. Serviços não acessam o banco uns dos outros; comunicam-se por HTTP ou por eventos.
+
+## Interface web
+
+- HTML, CSS e JavaScript puros (módulos ES), sem frameworks nem bibliotecas.
+- Design system próprio em CSS (variáveis de cores, tipografia e espaçamentos, e componentes reutilizáveis), usado em todas as telas.
+- Nunca injete texto vindo do servidor ou do usuário com `innerHTML`; use `textContent` e criação de elementos.
+
+## Clean Code
+
+- Funções, tipos e componentes pequenos, cada um com uma única responsabilidade.
+- Nada de código duplicado, números mágicos ou código morto.
+- Código autoexplicativo. Comentários só para explicar o "porquê", nunca o "o quê".
+- Tratamento de erros claro e explícito. Nunca ignore um erro retornado.
+
+## Nomenclatura
+
+- Nomes **extremamente descritivos**, em português, sem acento nem cedilha.
+- Proibido abreviar ou usar nomes curtos, **mesmo quando a convenção do Go usa**:
+
+  | Não use | Use |
+  |---|---|
+  | `ctx` | `contexto` |
+  | `err` | `erro` |
+  | `r`, `w` | `requisicao`, `escritorResposta` |
+  | `s` (receptor) | `servicoVideos` |
+  | `x`, `tmp`, `val`, `res`, `aux`, `p`, `qtd`, `btn`, `lst`, `dados` | um nome que diga o que a variável guarda |
+
+- Em Go, a primeira letra define a visibilidade: não exportados em camelCase (`calcularPrecoFinal`), exportados em PascalCase (`CalcularPrecoFinal`). Tipos em PascalCase (`ServicoVideos`).
+- Funções e métodos começam com verbo e dizem exatamente o que fazem (`calcularPrecoFinalCarro`).
+- Arquivos `.go` em snake_case (`repositorio_videos.go`); pacotes em minúsculas, sem underscore (`casosdeuso`).
+- JavaScript: as mesmas regras, com variáveis e funções em camelCase.
+
+## Testes
+
+- Testes unitários para as regras de negócio (domínio e casos de uso) com o pacote `testing`, e testes de integração para os adaptadores.
+- Subtestes com nomes que dizem exatamente o que é verificado:
+
+  ```go
+  t.Run("deve rejeitar video maior que o limite de tamanho", func(t *testing.T) { ... })
+  ```
+
+- Toda funcionalidade nova vem com os seus testes, e todos os testes precisam passar no CI antes do merge.
+- Comandos, dentro da pasta do serviço:
+  - todos os testes: `go test ./...`
+  - com cobertura: `go test -cover ./...`
+  - um subteste: `go test ./internal/casosdeuso -run 'TestEnviarVideo/deve_rejeitar_video_maior_que_o_limite_de_tamanho'` (no `-run`, os espaços do nome viram `_`)
+
+## Git e Pull Requests
+
+- Commits pequenos, cada um com uma única mudança lógica.
+- [Conventional Commits](https://www.conventionalcommits.org/) com a descrição em português, sem acento, e o identificador do requisito quando ajudar a rastrear:
+  - `feat: adiciona envio de varios videos de uma vez (RL04)`
+  - `fix: corrige transicao de status fora de ordem (RL16)`
+  - `test: adiciona testes do caso de uso de cadastro`
+  - `docs: atualiza analise do projeto`
+  - `chore: ajusta configuracao do CI`
+- Nunca faça commit de segredos (chaves, senhas, tokens, `.env`). Use variáveis de ambiente e um `.env.example` sem valores reais.
+- Nunca faça `push --force` nem reescreva o histórico da `main`.
+- Antes de abrir um PR: o código compila, `gofmt` e `go vet` passam, e os testes passam.
+- Na revisão do PR, confira também as convenções deste arquivo (nomes, camadas, testes, dependências), porque nem todas são verificadas pelas ferramentas.
