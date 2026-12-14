@@ -89,7 +89,7 @@ Convenções do time para todo código, teste, commit e Pull Request deste repos
 
 - Nome da branch: `<tipo>/<descricao>`, com os mesmos tipos dos commits (`feat`, `fix`, `test`, `docs`, `chore`...), em português, sem acento, com as palavras separadas por hífen. Exemplos: `feat/envio-varios-videos`, `fix/transicao-status-fora-de-ordem`, `docs/fluxo-de-branches`.
 - Todos os PRs são integrados com **merge commit**, que preserva os commits pequenos de cada branch. *Squash* e *rebase* estão desativados no repositório. No PR da `develop` para a `main`, o *squash* faria as duas branches divergirem e geraria conflitos nos PRs seguintes.
-- A branch de trabalho é apagada automaticamente depois do merge.
+- A branch de trabalho **não** é apagada automaticamente depois do merge. A exclusão é feita manualmente, depois, por quem for responsável por ela.
 
 ## Git e Pull Requests
 
