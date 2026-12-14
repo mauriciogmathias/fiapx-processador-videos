@@ -1,0 +1,25 @@
+# Registros de decisão de arquitetura (ADRs)
+
+Cada ADR registra uma decisão importante: o contexto, o que foi decidido, as alternativas avaliadas e as consequências. A análise completa, com a ligação de cada decisão aos requisitos do PDF, está em [`../ANALISE_PROJETO.md`](../ANALISE_PROJETO.md) (seção 8).
+
+Uma decisão aceita não é editada: se mudar, um novo ADR a substitui, e o antigo passa a ter o status "substituída por ADR nnnn".
+
+| ADR | Decisão | Status |
+|---|---|---|
+| [0001](0001-microsservicos-em-go.md) | Microsserviços em Go, priorizando a biblioteca padrão | Aceita |
+| [0002](0002-interface-web-sem-frameworks.md) | Interface web em HTML, CSS e JavaScript puros | Aceita |
+| [0003](0003-mensageria-sem-perda-de-pedidos.md) | RabbitMQ com filas quorum, outbox e confirmação de publicação | Aceita |
+| [0004](0004-maquina-de-estados-e-idempotencia.md) | Máquina de estados só para a frente e idempotência por serviço | Aceita |
+| [0005](0005-armazenamento-de-objetos-minio.md) | MinIO para vídeos e zips | Aceita |
+| [0006](0006-hash-de-senha-pbkdf2.md) | Senha com PBKDF2-HMAC-SHA256 | Aceita |
+| [0007](0007-token-jwt-ed25519.md) | Token JWT assinado com Ed25519 | Aceita |
+| [0008](0008-nginx-como-proxy-reverso.md) | nginx como proxy reverso | Aceita |
+| [0009](0009-download-por-link-temporario.md) | Download por link temporário | Aceita |
+| [0010](0010-notificacao-pedida-pelo-servico-de-videos.md) | Notificação pedida pelo serviço de vídeos | Aceita |
+| [0011](0011-atualizacao-da-lista-por-polling.md) | Atualização da lista por polling | Aceita |
+| [0012](0012-banco-por-servico-e-migracoes-sql.md) | Banco por serviço e migrações em SQL puro | Aceita |
+| [0013](0013-retencao-por-rotina-periodica.md) | Retenção por rotina periódica | Aceita |
+| [0014](0014-lint-com-golangci-lint.md) | Lint com golangci-lint | Aceita |
+| [0015](0015-docker-compose-e-kubernetes-local.md) | Docker Compose e Kubernetes local com kind | Aceita |
+
+A escala automática (KEDA ou HPA, DP08) ganha um ADR quando for decidida, no início da etapa do Kubernetes.
