@@ -9,8 +9,8 @@ Este projeto é a evolução de um protótipo monolítico, reconstruído com mic
 ## Arquitetura
 
 - **Microsserviços em Go:** autenticação, vídeos, processador e notificação, cada um organizado em Clean Architecture.
-- **Mensageria:** RabbitMQ, desacoplando o recebimento do processamento.
-- **Dados:** PostgreSQL (persistência), Redis (cache) e MinIO (armazenamento dos vídeos e dos arquivos `.zip`).
+- **Mensageria:** RabbitMQ 4.4 com o protocolo AMQP 1.0, desacoplando o recebimento do processamento.
+- **Dados:** PostgreSQL (persistência), Redis (cache) e SeaweedFS (armazenamento de objetos compatível com S3, para os vídeos e os arquivos `.zip`).
 - **Interface:** página web em HTML, CSS e JavaScript.
 - **Infraestrutura:** Docker Compose para desenvolvimento e Kubernetes (kind) para demonstração da escala automática.
 - **Monitoramento:** Prometheus e Grafana.
