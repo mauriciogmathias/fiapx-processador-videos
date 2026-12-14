@@ -1,0 +1,271 @@
+openapi: 3.1.0
+info:
+  title: FIAP X - Serviço de Vídeos
+  version: 1.0.0
+  description: |
+    Envio de vídeos, listagem de status e download dos zips
+    (RF01, RF03, RF04, RF05, RF07, RL03 a RL08, RL15 a RL17).
+
+    Cada usuário só enxerga os próprios vídeos: o usuário vem sempre do token,
+    e um vídeo de outro usuário responde `404`.
+
+    Erros gerados pelo próprio nginx (`413` acima do limite de tamanho) usam o
+    mesmo corpo de erro dos serviços.
+servers:
+  - url: http://localhost
+    description: nginx no ambiente local
+security:
+  - tokenAcesso: []
+paths:
+  /api/videos:
+    post:
+      operationId: enviarVideo
+      summary: Envia um vídeo para processamento
+      description: |
+        Um vídeo por requisição: para enviar vários, a página faz uma requisição
+        por arquivo, mostrando o progresso de cada um (RL04, RL17). A resposta
+        `202` só vem depois que o vídeo foi gravado e o pedido registrado (RF05).
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [arquivo]
+              properties:
+                arquivo:
+                  type: string
+                  format: binary
+                  description: |
+                    Vídeo `.mp4`, `.avi`, `.mov`, `.mkv`, `.wmv`, `.flv` ou `.webm`,
+                    com até 500 MB (RL07, RL08).
+      responses:
+        '202':
+          description: Vídeo recebido, com status `RECEBIDO`
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Video'
+        '400':
+          description: 'Requisição sem o arquivo. Código: `ARQUIVO_AUSENTE`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '401':
+          $ref: '#/components/responses/NaoAutenticado'
+        '413':
+          description: 'Arquivo acima do limite. Código: `ARQUIVO_MUITO_GRANDE`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '415':
+          description: |
+            Extensão ou conteúdo que não é de um vídeo aceito.
+            Código: `FORMATO_NAO_ACEITO`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '503':
+          description: |
+            Serviço saturado; a página reenvia depois do tempo indicado em
+            `Retry-After`. Código: `SERVICO_SATURADO`.
+          headers:
+            Retry-After:
+              description: Segundos até tentar de novo
+              schema:
+                type: integer
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+    get:
+      operationId: listarStatusVideos
+      summary: Lista os vídeos do usuário com o status de cada um
+      description: |
+        Do mais recente para o mais antigo. A página consulta a cada 5 segundos
+        só enquanto houver vídeo em `RECEBIDO` ou `PROCESSANDO` (DP04).
+      responses:
+        '200':
+          description: Vídeos do usuário
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [videos]
+                properties:
+                  videos:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Video'
+        '401':
+          $ref: '#/components/responses/NaoAutenticado'
+  /api/videos/{idVideo}/link-download:
+    post:
+      operationId: gerarLinkDownload
+      summary: Gera um link temporário para baixar o zip
+      description: |
+        O link vale por 5 minutos e só para este vídeo (DP02). A página abre a
+        URL devolvida, e o navegador baixa o zip sem precisar do token de acesso.
+      parameters:
+        - $ref: '#/components/parameters/IdVideo'
+      responses:
+        '200':
+          description: Link gerado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LinkDownload'
+        '401':
+          $ref: '#/components/responses/NaoAutenticado'
+        '404':
+          $ref: '#/components/responses/VideoNaoEncontrado'
+        '409':
+          description: 'O vídeo ainda não está `CONCLUIDO`. Código: `VIDEO_NAO_CONCLUIDO`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '410':
+          $ref: '#/components/responses/ArquivoExpirado'
+  /api/videos/{idVideo}/arquivo:
+    get:
+      operationId: baixarArquivoFrames
+      summary: Baixa o zip com os frames, pelo link temporário
+      description: |
+        Rota aberta pelo navegador a partir do link gerado. Não usa o token de
+        acesso: a autorização vem do token de download na URL. O zip é
+        transmitido em streaming.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/IdVideo'
+        - name: token
+          in: query
+          required: true
+          description: Token de download, opaco para a página
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Zip com os frames em PNG
+          headers:
+            Content-Disposition:
+              description: 'attachment, com o nome do vídeo original e a extensão `.zip`'
+              schema:
+                type: string
+          content:
+            application/zip:
+              schema:
+                type: string
+                format: binary
+        '403':
+          description: 'Link inválido ou expirado. Código: `LINK_INVALIDO`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '410':
+          $ref: '#/components/responses/ArquivoExpirado'
+components:
+  securitySchemes:
+    tokenAcesso:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  parameters:
+    IdVideo:
+      name: idVideo
+      in: path
+      required: true
+      schema:
+        type: string
+        format: uuid
+  responses:
+    NaoAutenticado:
+      description: 'Token ausente, inválido ou expirado. Código: `TOKEN_INVALIDO`.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Erro'
+    VideoNaoEncontrado:
+      description: |
+        Vídeo inexistente ou de outro usuário, sem distinguir os dois casos.
+        Código: `VIDEO_NAO_ENCONTRADO`.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Erro'
+    ArquivoExpirado:
+      description: 'O zip passou do prazo de retenção e foi apagado. Código: `ARQUIVO_EXPIRADO`.'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Erro'
+  schemas:
+    StatusVideo:
+      type: string
+      enum: [RECEBIDO, PROCESSANDO, CONCLUIDO, ERRO]
+      description: Só anda para a frente; `CONCLUIDO` e `ERRO` são finais (RL06, RL16).
+    Video:
+      type: object
+      required: [id, nomeArquivo, tamanhoBytes, status, recebidoEm, atualizadoEm, arquivoExpirado]
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: 0193f0d2-5c1e-7a3b-9d4f-2b6c8e1a7f30
+        nomeArquivo:
+          type: string
+          description: Nome do arquivo enviado, só para exibição
+          example: aula-01.mp4
+        tamanhoBytes:
+          type: integer
+          format: int64
+          example: 104857600
+        status:
+          $ref: '#/components/schemas/StatusVideo'
+        quantidadeFrames:
+          type: [integer, 'null']
+          description: Preenchido quando `CONCLUIDO`
+          example: 245
+        mensagemErro:
+          type: [string, 'null']
+          description: Texto do sistema, preenchido quando `ERRO`; nunca a saída do ffmpeg
+          example: O arquivo enviado não pôde ser lido como vídeo.
+        recebidoEm:
+          type: string
+          format: date-time
+        atualizadoEm:
+          type: string
+          format: date-time
+        disponivelAte:
+          type: [string, 'null']
+          format: date-time
+          description: Até quando o zip (ou o vídeo com `ERRO`) fica guardado (RL15)
+        arquivoExpirado:
+          type: boolean
+          description: Verdadeiro depois que a retenção apagou os arquivos
+    LinkDownload:
+      type: object
+      required: [url, expiraEm]
+      properties:
+        url:
+          type: string
+          example: /api/videos/0193f0d2-5c1e-7a3b-9d4f-2b6c8e1a7f30/arquivo?token=...
+        expiraEm:
+          type: string
+          format: date-time
+    Erro:
+      type: object
+      required: [codigo, mensagem]
+      properties:
+        codigo:
+          type: string
+          description: Código estável, para a página decidir o que fazer
+          example: FORMATO_NAO_ACEITO
+        mensagem:
+          type: string
+          description: Texto pronto para mostrar ao usuário
+          example: Envie um vídeo .mp4, .avi, .mov, .mkv, .wmv, .flv ou .webm.
