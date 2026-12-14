@@ -410,7 +410,7 @@ flowchart LR
 6. O serviço de vídeos consome os eventos de status, aplica só as transições para a frente (eventos atrasados são descartados) e atualiza o banco e o cache. Quando confirma a transição para `ERRO`, grava na outbox, na mesma transação, um pedido de notificação com o e-mail do dono (guardado no envio, a partir do token) e uma mensagem amigável. O serviço de notificação consome esse pedido, confere na sua tabela se já notificou aquele vídeo e envia o e-mail.
 7. A página atualiza a lista por polling enquanto houver vídeo em andamento. Para baixar um zip `CONCLUIDO`, ela pede um link temporário ao serviço de vídeos, que confere o dono e devolve uma URL válida por poucos minutos; o serviço transmite o zip do armazenamento de objetos em streaming. O vídeo original é apagado na conclusão; uma rotina periódica apaga os arquivos vencidos, e o download de um zip expirado responde `410 Gone`.
 
-Os nomes e formatos exatos das rotas e dos eventos serão definidos nos contratos (etapa 2). Os diagramas C4, os diagramas de sequência de cada fluxo e os ADRs estão em [`arquitetura/`](arquitetura/README.md) e [`adr/`](adr/README.md).
+Os nomes e formatos exatos das rotas, dos eventos e das tabelas estão nos [contratos](contratos/README.md). Os diagramas C4, os diagramas de sequência de cada fluxo e os ADRs estão em [`arquitetura/`](arquitetura/README.md) e [`adr/`](adr/README.md).
 
 ### 9.3 Estrutura de pastas (monorepo)
 

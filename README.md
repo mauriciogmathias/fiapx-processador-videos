@@ -32,3 +32,4 @@ A análise completa dos requisitos, as decisões de projeto e o plano de trabalh
 - [Análise do projeto](docs/ANALISE_PROJETO.md)
 - [Arquitetura](docs/arquitetura/README.md): diagramas C4 e de sequência
 - [Decisões de arquitetura (ADRs)](docs/adr/README.md)
+- [Contratos](docs/contratos/README.md): rotas (OpenAPI), eventos e modelo de dados

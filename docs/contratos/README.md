@@ -1,0 +1,59 @@
+# Contratos
+
+Os contratos são a referência entre as frentes de trabalho: com eles definidos, cada serviço e a página web podem ser implementados em paralelo. Mudar um contrato exige atualizar o arquivo correspondente no mesmo PR da mudança no código.
+
+| Contrato | Conteúdo |
+|---|---|
+| [`openapi/autenticacao.yaml`](openapi/autenticacao.yaml) | Rotas de cadastro e login (OpenAPI 3.1) |
+| [`openapi/videos.yaml`](openapi/videos.yaml) | Rotas de envio, listagem e download (OpenAPI 3.1) |
+| [`eventos.md`](eventos.md) | Topologia do RabbitMQ e formato de cada mensagem |
+| [`modelo-de-dados.md`](modelo-de-dados.md) | Tabelas de cada serviço, cache e organização dos arquivos no armazenamento de objetos |
+
+## Convenções comuns
+
+- **Formato:** JSON em UTF-8, com campos em camelCase e em português, sem acento (`nomeUsuario`, `recebidoEm`).
+- **Identificadores:** UUID v7, em texto (`0193f0d2-5c1e-7a3b-9d4f-2b6c8e1a7f30`).
+- **Datas:** RFC 3339 em UTC (`2026-12-14T18:30:00Z`).
+- **Autenticação:** cabeçalho `Authorization: Bearer <token>` em toda rota, exceto cadastro, login e o download com token de download ([ADR 0016](../adr/0016-controles-de-seguranca.md)).
+- **Erros:** toda resposta de erro tem o mesmo corpo, com um código estável para a página decidir o que fazer e uma mensagem pronta para mostrar ao usuário:
+
+  ```json
+  { "codigo": "ARQUIVO_MUITO_GRANDE", "mensagem": "O vídeo excede o limite de 500 MB." }
+  ```
+
+- **Rotas internas:** cada serviço expõe `GET /saude` e `GET /metricas` só na rede interna. Elas não passam pelo nginx e por isso não aparecem no OpenAPI.
+
+## Token de acesso (JWT)
+
+Emitido pelo serviço de autenticação e validado por cada serviço com a chave pública ([ADR 0007](../adr/0007-token-jwt-ed25519.md), [ADR 0019](../adr/0019-identificador-ed25519-no-jwt.md)).
+
+| Parte | Conteúdo |
+|---|---|
+| Cabeçalho | `{"alg": "Ed25519", "typ": "JWT"}`; o validador recusa qualquer outro `alg` (RFC 9864) |
+| `iss` | `fiapx-autenticacao` |
+| `aud` | `fiapx` |
+| `sub` | Identificador do usuário |
+| `nomeUsuario` | Nome de usuário |
+| `email` | E-mail do cadastro, usado na notificação de erro |
+| `iat` e `exp` | Emissão e expiração, em segundos desde 1970; `exp` = `iat` + 60 minutos |
+
+O token de download é diferente: é opaco para a página, emitido e validado só pelo serviço de vídeos.
+
+## Valores padrão
+
+Todos configuráveis por variável de ambiente.
+
+| Parâmetro | Valor padrão | Origem |
+|---|---|---|
+| Tamanho máximo do vídeo | 500 MB | RL08 |
+| Duração máxima do vídeo | 10 minutos (600 frames) | RL14 |
+| Validade do token de acesso | 60 minutos | DP03 |
+| Validade do link de download | 5 minutos | DP02 |
+| Intervalo do polling | 5 segundos | DP04 |
+| Retenção do zip e do vídeo com `ERRO` | 7 dias | RL15 |
+| Intervalo da limpeza periódica | 1 hora | DP09 |
+| Margem de segurança para objetos órfãos | 1 hora | DP09 |
+| Limite de entregas com falha das filas quorum | 3 (até 4 entregas); 7 em `videos.mensagens-mortas`, que herda a contagem da fila de origem | RF05, RL09 |
+| Espera antes de cada nova tentativa | 30 s × número de falhas (30 s, 60 s, 90 s), no máximo 5 min | RL09 |
+| Tempo máximo do ffmpeg por vídeo | 3 minutos (cerca de 4,5 vezes os 40 s medidos para um vídeo de 10 min em 1080p com 1 CPU) | RF05 |
+| Tempo de consumo da fila do processador | 10 minutos, sempre maior que o tempo máximo do ffmpeg | RF05 |
