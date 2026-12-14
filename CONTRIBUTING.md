@@ -106,6 +106,21 @@ Convenções do time para todo código, teste, commit e Pull Request deste repos
   - `test: adiciona testes do caso de uso de cadastro`
   - `docs: atualiza analise do projeto`
   - `chore: ajusta configuracao do CI`
+- Todo commit tem um **corpo curto** (2 a 5 linhas ou tópicos), separado do título por uma linha em branco, explicando **o que mudou e por quê**. O corpo segue o padrão do título: português, sem acento. Exemplo:
+
+  ```
+  feat: adiciona envio de varios videos de uma vez (RL04)
+
+  Permite selecionar varios arquivos na pagina de envio. Cada video
+  vira um processamento independente, com o proprio status na lista.
+  ```
+
+- Todo PR tem uma descrição curta e explicativa, com as seções:
+  - **Resumo:** 1 ou 2 frases com o objetivo do PR;
+  - **O que muda:** tópicos curtos por arquivo ou assunto;
+  - **Pendências** ou **Como verificar:** só quando houver.
+
+  O objetivo é que quem ler entenda o que foi feito sem abrir o código e sem textos longos.
 - Nunca faça commit de segredos (chaves, senhas, tokens, `.env`). Use variáveis de ambiente e um `.env.example` sem valores reais.
 - Nunca faça `push --force` nem reescreva o histórico da `main`.
 - Antes de abrir um PR: o código compila, `gofmt`, `go vet` e `golangci-lint` passam, e os testes passam.
