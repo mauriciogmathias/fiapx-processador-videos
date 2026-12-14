@@ -261,7 +261,7 @@ Dizem **o que** o sistema faz, além do que está escrito no PDF.
 | RL15 | **Retenção:** o vídeo original é apagado quando o status chega a `CONCLUIDO`, como no projeto base. O zip, e o vídeo original quando o status é `ERRO`, ficam guardados por um prazo configurável e depois são apagados. | RF03 (p. 2), RT01 (p. 3), projeto base (`main.go:119-121`) |
 | RL16 | O status de um vídeo **nunca regride**: `CONCLUIDO` e `ERRO` são finais. A mensagem de erro mostrada ao usuário é um texto do sistema, nunca a saída do ffmpeg. | RF07, RF08 (p. 3); corrige `main.go:146`, `main.go:437` e `main.go:448` |
 | RL17 | A página mostra o **progresso do envio** de cada vídeo. Sem isso, o usuário acha que travou e reenvia, gerando duplicatas. | RF01 (p. 2), RL04 |
-| RL18 | *(Desejável)* Limite de tentativas de login por IP, contra ataque de força bruta, aplicado no nginx (`limit_req`), sem código. | RF06 (p. 3) |
+| RL18 | Limite de tentativas de login por IP, contra ataque de força bruta, aplicado no nginx (`limit_req`), sem código. Passou de desejável a obrigatório em 14/12/2026, por custar uma linha de configuração. | RF06 (p. 3) |
 
 ### 8.2 Decisões técnicas aprovadas
 
@@ -296,6 +296,9 @@ Dizem **como** os requisitos (do PDF e levantados) são atendidos.
 | **Download por link temporário** (DP02): a página pede o link com o token; o serviço de vídeos confere se o vídeo é do usuário e está `CONCLUIDO` e devolve uma URL com um token de download (HMAC, biblioteca padrão) válido por poucos minutos e só para aquele vídeo; o navegador abre a URL e o serviço transmite o zip do MinIO em streaming. O MinIO não fica exposto ao navegador | RF03, RL03 |
 | Cabeçalho `Content-Security-Policy` restritivo servido pelo nginx, reduzindo o risco de roubo do token guardado no navegador | RF06, RC03 |
 | Cadastro **aberto** e e-mail **não verificado**: qualquer pessoa cria conta, e o e-mail de erro pode ir para um endereço de terceiro. Decisão consciente, aceitável para a demonstração | RF06, RL01 |
+| **Controles de segurança, versão enxuta** (aprovada em 14/12/2026, detalhes no ADR 0016): validação completa do token (`alg`, assinatura, `exp`, `iss`, `aud`, `sub`); rotas protegidas por padrão, com exceções explícitas; usuário sempre vindo do token; métricas e saúde fora do nginx; SQL com parâmetros; limites e validação das entradas (senha de 8 a 128 caracteres); nome do arquivo nunca usado como caminho e limpo no `Content-Disposition` (corrige `main.go:247`); logs sem senha nem token; cabeçalhos de segurança no nginx e sem CORS (corrige `main.go:35-46`); ffmpeg sem shell, com tempo máximo e lista de formatos permitidos no `ffprobe`; credenciais próprias para os serviços de infraestrutura e só o nginx e os painéis expostos, em `127.0.0.1` | RF06, RL03, RC03 |
+| Token guardado pela página no **`sessionStorage`**: sobrevive ao recarregar e some ao fechar a aba | RF06 |
+| **Só HTTP em `localhost`**, documentado como limitação: o tráfego não sai da máquina, e um ambiente real usaria TLS no nginx | RF06 |
 | Status persistido no PostgreSQL, com cache da listagem no Redis. O cache é opcional: se o Redis cair, o serviço consulta direto o PostgreSQL | RF07, RT01, RL06 |
 | Armazenamento de objetos (MinIO) no lugar do disco local | RT02 |
 | **O serviço de vídeos pede a notificação** (DP01): o e-mail vem do token no envio e fica gravado com o vídeo. Quando a máquina de estados **confirma** a transição final para `ERRO`, o serviço publica, pela outbox, um evento próprio de notificação com o e-mail e uma mensagem amigável. O serviço de notificação consome esse evento e envia o e-mail via SMTP (Mailpit na demonstração). O processador não recebe dados do usuário, e eventos duplicados ou atrasados não geram e-mail | RF08, RL10, RL16 |
@@ -506,8 +509,8 @@ Se o prazo apertar, o que é desejável sai ou encolhe sem descumprir o PDF.
 
 | Faixa | Itens |
 |---|---|
-| **Obrigatório** | RF01 a RF08, RT01 a RT05 e os entregáveis da p. 4; os requisitos levantados RL01 a RL11 e RL13 a RL17; as decisões de confiabilidade do RF05 (seção 8.2) |
-| **Desejável** | Cache no Redis (o sistema funciona lendo direto do PostgreSQL); escala pelo tamanho da fila com KEDA (o mínimo é escala automática por CPU); painéis elaborados no Grafana (o mínimo são poucas métricas simples, RL12); OpenAPI completa com exemplos (o mínimo são as rotas e os formatos); limite de tentativas de login (RL18); teste de ponta a ponta no kind dentro do CI |
+| **Obrigatório** | RF01 a RF08, RT01 a RT05 e os entregáveis da p. 4; os requisitos levantados RL01 a RL11 e RL13 a RL18; as decisões de confiabilidade do RF05 e os controles de segurança da versão enxuta (seção 8.2) |
+| **Desejável** | Cache no Redis (o sistema funciona lendo direto do PostgreSQL); escala pelo tamanho da fila com KEDA (o mínimo é escala automática por CPU); painéis elaborados no Grafana (o mínimo são poucas métricas simples, RL12); OpenAPI completa com exemplos (o mínimo são as rotas e os formatos); teste de ponta a ponta no kind dentro do CI; endurecimento extra de segurança (sistema de arquivos somente leitura nos containers, limite de resolução do vídeo, Actions fixadas por SHA, senha no Redis, `govulncheck` no CI, alertas do Dependabot) |
 
 ### 10.6 Roteiro do vídeo (máximo de 10 minutos, p. 4)
 

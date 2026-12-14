@@ -40,6 +40,19 @@ Convenções do time para todo código, teste, commit e Pull Request deste repos
 - Design system próprio em CSS (variáveis de cores, tipografia e espaçamentos, e componentes reutilizáveis), usado em todas as telas.
 - Nunca injete texto vindo do servidor ou do usuário com `innerHTML`; use `textContent` e criação de elementos.
 
+## Segurança
+
+As regras abaixo são a forma de escrever o código, não funcionalidades à parte. Detalhes e motivos no [ADR 0016](docs/adr/0016-controles-de-seguranca.md).
+
+- Toda rota exige token por padrão; rotas públicas são exceções explícitas.
+- O usuário vem sempre do token, nunca do corpo nem da URL. Vídeo de outro usuário responde "não encontrado".
+- SQL sempre com parâmetros, nunca montado por concatenação.
+- O nome do arquivo enviado nunca vira caminho, e é limpo antes de ir para um cabeçalho.
+- Nunca registre em log senha, token nem o cabeçalho `Authorization`.
+- Comparações de segredos com `hmac.Equal` ou `subtle.ConstantTimeCompare`.
+- Comandos externos (ffmpeg, ffprobe) sempre com `exec.CommandContext` e lista de argumentos, nunca por shell.
+- Nada de credenciais padrão nos serviços de infraestrutura, nem portas expostas além do necessário.
+
 ## Clean Code
 
 - Funções, tipos e componentes pequenos, cada um com uma única responsabilidade.

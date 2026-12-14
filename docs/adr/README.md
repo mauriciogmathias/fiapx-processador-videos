@@ -21,5 +21,6 @@ Uma decisão aceita não é editada: se mudar, um novo ADR a substitui, e o anti
 | [0013](0013-retencao-por-rotina-periodica.md) | Retenção por rotina periódica | Aceita |
 | [0014](0014-lint-com-golangci-lint.md) | Lint com golangci-lint | Aceita |
 | [0015](0015-docker-compose-e-kubernetes-local.md) | Docker Compose e Kubernetes local com kind | Aceita |
+| [0016](0016-controles-de-seguranca.md) | Controles de segurança da aplicação | Aceita |
 
 A escala automática (KEDA ou HPA, DP08) ganha um ADR quando for decidida, no início da etapa do Kubernetes.
