@@ -1,0 +1,111 @@
+# Modelo de dados
+
+Tabelas de cada serviço, chaves do cache e organização dos arquivos no armazenamento de objetos. Decisões em [ADR 0012](../adr/0012-banco-por-servico-e-migracoes-sql.md), [ADR 0013](../adr/0013-retencao-por-rotina-periodica.md) e [ADR 0017](../adr/0017-armazenamento-de-objetos-seaweedfs.md). As migrações em SQL, escritas na implementação, seguem este modelo e formam o entregável "script de criação do banco" (PDF, p. 4).
+
+## Organização do PostgreSQL
+
+| Schema | Usuário de banco | Dono |
+|---|---|---|
+| `autenticacao` | `usuario_autenticacao` | Serviço de autenticação |
+| `videos` | `usuario_videos` | Serviço de vídeos |
+| `notificacao` | `usuario_notificacao` | Serviço de notificação |
+
+Cada usuário de banco só tem permissão no próprio schema. O processador não tem banco. Não há chave estrangeira entre schemas: o `id_usuario` guardado pelo serviço de vídeos é uma referência lógica, vinda do token.
+
+Cada schema tem a sua tabela de controle das migrações, `migracoes_aplicadas` (`versao` inteiro como chave, `nome` e `aplicada_em`).
+
+Todas as datas são `timestamptz`, em UTC.
+
+## Schema `autenticacao`
+
+```mermaid
+erDiagram
+    usuarios {
+        uuid id PK "UUID v7"
+        text nome_usuario UK "minusculas, 3 a 30 caracteres"
+        text email UK "unico sem diferenciar maiusculas"
+        text hash_senha "algoritmo, iteracoes, salt e hash"
+        timestamptz criado_em
+    }
+```
+
+| Coluna | Regra |
+|---|---|
+| `nome_usuario` | Único |
+| `email` | Único por `lower(email)` |
+| `hash_senha` | Texto no formato `pbkdf2-sha256$600000$<salt em base64>$<hash em base64>`, para permitir trocar os parâmetros no futuro ([ADR 0006](../adr/0006-hash-de-senha-pbkdf2.md)) |
+
+## Schema `videos`
+
+```mermaid
+erDiagram
+    videos {
+        uuid id PK "UUID v7"
+        uuid id_usuario "referencia logica, vinda do token"
+        text nome_usuario "para a notificacao"
+        text email_usuario "para a notificacao"
+        text nome_arquivo "so para exibicao"
+        bigint tamanho_bytes
+        text chave_objeto_video
+        text chave_objeto_zip "preenchida em CONCLUIDO"
+        text status "RECEBIDO, PROCESSANDO, CONCLUIDO ou ERRO"
+        integer quantidade_frames "preenchida em CONCLUIDO"
+        text codigo_motivo_erro "preenchido em ERRO"
+        timestamptz recebido_em
+        timestamptz atualizado_em
+        timestamptz finalizado_em "CONCLUIDO ou ERRO"
+        timestamptz video_original_apagado_em
+        timestamptz arquivos_expirados_em
+    }
+    outbox {
+        uuid id PK "igual ao idEvento"
+        text chave_roteamento
+        jsonb conteudo "envelope completo"
+        timestamptz criado_em
+        timestamptz publicado_em "vazio enquanto pendente"
+    }
+```
+
+| Item | Regra |
+|---|---|
+| `status` | `CHECK` com os quatro valores. A máquina de estados fica no domínio; o banco só garante valores válidos |
+| `codigo_motivo_erro` | Um dos códigos de `video.falhou` ([eventos](eventos.md)). A `mensagemErro` da API é derivada dele, não é gravada |
+| `disponivelAte` da API | Derivado: `finalizado_em` + prazo de retenção |
+| `arquivoExpirado` da API | Derivado: `arquivos_expirados_em` preenchido |
+| Índice `(id_usuario, recebido_em DESC)` | Listagem do usuário |
+| Índice parcial em `finalizado_em`, onde `arquivos_expirados_em` é nulo | Busca da limpeza periódica |
+| Índice parcial em `criado_em`, onde `publicado_em` é nulo | Busca do publicador da outbox |
+| Linhas da outbox já publicadas | Apagadas pela limpeza periódica depois do prazo de retenção, para a tabela não crescer sem limite |
+
+O registro do vídeo e o evento da outbox são gravados na mesma transação. O publicador busca os pendentes com `FOR UPDATE SKIP LOCKED`, para várias réplicas publicarem sem disputar as mesmas linhas.
+
+## Schema `notificacao`
+
+```mermaid
+erDiagram
+    notificacoes_enviadas {
+        uuid id_video PK "chave da idempotencia"
+        timestamptz enviada_em
+    }
+```
+
+A tabela guarda só o identificador do vídeo e a data, sem dados pessoais: o e-mail chega no pedido de notificação e não precisa ser gravado de novo.
+
+## Cache no Redis
+
+| Chave | Conteúdo | Validade |
+|---|---|---|
+| `videos:listagem:<idUsuario>` | A resposta da listagem do usuário, em JSON | 60 segundos, e apagada a cada mudança de status de um vídeo do usuário |
+
+A validade curta é uma rede de segurança: mesmo se uma invalidação falhar, a lista se corrige sozinha em até 1 minuto. Se o Redis estiver fora do ar, o serviço lê direto do PostgreSQL.
+
+## Arquivos no armazenamento de objetos
+
+Um bucket, `fiapx-arquivos`, com dois prefixos:
+
+| Prefixo | Chave | Quem grava | Quem lê | Quem apaga |
+|---|---|---|---|---|
+| `videos/` | `videos/<idVideo><extensao>` (ex.: `videos/0193...7f30.mp4`) | Serviço de vídeos | Processador | Serviço de vídeos: na conclusão ou pela limpeza periódica |
+| `zips/` | `zips/<idVideo>.zip` | Processador | Serviço de vídeos, no download | Serviço de vídeos, pela limpeza periódica |
+
+As chaves usam sempre o identificador do vídeo, nunca o nome do arquivo enviado. Um objeto em `videos/` sem registro no banco, mais antigo que a margem de segurança, é órfão e é apagado pela limpeza periódica.
