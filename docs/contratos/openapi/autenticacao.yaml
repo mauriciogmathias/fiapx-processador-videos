@@ -1,0 +1,157 @@
+openapi: 3.1.0
+info:
+  title: FIAP X - Serviço de Autenticação
+  version: 1.0.0
+  description: |
+    Cadastro de usuários e login. O login devolve um token JWT assinado com
+    Ed25519, usado nas rotas do serviço de vídeos (RF06, RL01, RL02).
+    As rotas passam pelo nginx, que limita as tentativas de login por IP (RL18).
+servers:
+  - url: http://localhost
+    description: nginx no ambiente local
+paths:
+  /api/autenticacao/cadastro:
+    post:
+      operationId: cadastrarUsuario
+      summary: Cadastra um novo usuário
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PedidoCadastro'
+      responses:
+        '201':
+          description: Usuário cadastrado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UsuarioCadastrado'
+        '400':
+          description: |
+            Campos inválidos. Códigos: `CORPO_INVALIDO`, `NOME_USUARIO_INVALIDO`,
+            `EMAIL_INVALIDO`, `SENHA_INVALIDA`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '409':
+          description: 'Já cadastrado. Códigos: `NOME_USUARIO_EM_USO`, `EMAIL_EM_USO`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+  /api/autenticacao/login:
+    post:
+      operationId: autenticarUsuario
+      summary: Faz login com nome de usuário e senha
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PedidoLogin'
+      responses:
+        '200':
+          description: Credenciais corretas
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenAcesso'
+        '400':
+          description: 'Corpo inválido. Código: `CORPO_INVALIDO`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '401':
+          description: |
+            Nome de usuário ou senha incorretos. Código: `CREDENCIAIS_INVALIDAS`.
+            A mensagem é a mesma nos dois casos.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '429':
+          description: |
+            Tentativas demais a partir do mesmo IP. Resposta do nginx
+            (`limit_req_status 429`); a página pede para aguardar.
+components:
+  schemas:
+    PedidoCadastro:
+      type: object
+      additionalProperties: false
+      required: [nomeUsuario, email, senha]
+      properties:
+        nomeUsuario:
+          type: string
+          minLength: 3
+          maxLength: 30
+          pattern: '^[a-z0-9._-]+$'
+          description: Letras minúsculas, números, ponto, hífen e sublinhado. Único.
+          example: maria.silva
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          description: Único, sem diferenciar maiúsculas de minúsculas.
+          example: maria@exemplo.com
+        senha:
+          type: string
+          minLength: 8
+          maxLength: 128
+          description: Sem regras de composição (NIST SP 800-63B).
+          example: uma frase longa e facil de lembrar
+    UsuarioCadastrado:
+      type: object
+      required: [id, nomeUsuario, email]
+      properties:
+        id:
+          type: string
+          format: uuid
+          example: 0193f0d2-5c1e-7a3b-9d4f-2b6c8e1a7f30
+        nomeUsuario:
+          type: string
+          example: maria.silva
+        email:
+          type: string
+          example: maria@exemplo.com
+    PedidoLogin:
+      type: object
+      additionalProperties: false
+      required: [nomeUsuario, senha]
+      properties:
+        nomeUsuario:
+          type: string
+          maxLength: 30
+          example: maria.silva
+        senha:
+          type: string
+          maxLength: 128
+          example: uma frase longa e facil de lembrar
+    TokenAcesso:
+      type: object
+      required: [token, tipo, expiraEm]
+      properties:
+        token:
+          type: string
+          description: JWT assinado com Ed25519. Formato das claims em docs/contratos/README.md.
+        tipo:
+          type: string
+          const: Bearer
+        expiraEm:
+          type: string
+          format: date-time
+          example: '2026-12-14T19:30:00Z'
+    Erro:
+      type: object
+      required: [codigo, mensagem]
+      properties:
+        codigo:
+          type: string
+          description: Código estável, para a página decidir o que fazer.
+          example: NOME_USUARIO_EM_USO
+        mensagem:
+          type: string
+          description: Texto pronto para mostrar ao usuário.
+          example: Este nome de usuário já está em uso.
