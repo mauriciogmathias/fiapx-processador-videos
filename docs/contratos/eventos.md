@@ -1,0 +1,161 @@
+# Eventos e topologia do RabbitMQ
+
+Como os serviços conversam pela fila: exchanges, filas e o formato de cada mensagem. Decisões em [ADR 0003](../adr/0003-mensageria-sem-perda-de-pedidos.md), [ADR 0004](../adr/0004-maquina-de-estados-e-idempotencia.md), [ADR 0010](../adr/0010-notificacao-pedida-pelo-servico-de-videos.md) e [ADR 0018](../adr/0018-amqp-1-0-e-espera-embutida-nas-novas-tentativas.md).
+
+Os serviços usam o protocolo **AMQP 1.0**, com o cliente oficial `rabbitmq-amqp-go-client`, num RabbitMQ da série **4.4**. A topologia abaixo é criada pelo arquivo de definições do RabbitMQ, carregado na subida do broker; os serviços não declaram filas.
+
+## Topologia
+
+```mermaid
+flowchart LR
+    videos["Serviço de Vídeos"] -->|"video.enviado<br/>notificacao.solicitada"| eventos{{"fiapx.eventos<br/>topic"}}
+    processador["Processador"] -->|"video.processando<br/>video.processado<br/>video.falhou"| eventos
+    eventos -->|"video.enviado"| filaProcessador[["processador.videos-enviados"]]
+    eventos -->|"video.processando<br/>video.processado<br/>video.falhou"| filaStatus[["videos.eventos-status"]]
+    eventos -->|"notificacao.solicitada"| filaNotificacao[["notificacao.pedidos"]]
+    filaProcessador --> processador
+    filaStatus --> videos
+    filaNotificacao --> notificacao["Serviço de Notificação"]
+    filaProcessador -.->|"descarte ou limite de entregas"| mortas{{"fiapx.mensagens-mortas<br/>topic"}}
+    filaStatus -.-> mortas
+    filaNotificacao -.-> mortas
+    mortas -->|"video.enviado"| filaMortasVideos[["videos.mensagens-mortas"]]
+    mortas -->|"#"| filaInspecao[["inspecao.mensagens-mortas"]]
+    filaMortasVideos --> videos
+```
+
+| Elemento | Tipo | Configuração |
+|---|---|---|
+| `fiapx.eventos` | Exchange topic, durável | Recebe todos os eventos |
+| `processador.videos-enviados` | Fila quorum | `video.enviado`; consumida pelo processador |
+| `videos.eventos-status` | Fila quorum | `video.processando`, `video.processado`, `video.falhou`; consumida pelo serviço de vídeos |
+| `notificacao.pedidos` | Fila quorum | `notificacao.solicitada`; consumida pelo serviço de notificação |
+| `fiapx.mensagens-mortas` | Exchange topic, durável | Recebe as mensagens descartadas ou que passaram do limite de entregas, mantendo a chave de roteamento original |
+| `videos.mensagens-mortas` | Fila quorum | `video.enviado` morto; o serviço de vídeos marca o vídeo como `ERRO` |
+| `inspecao.mensagens-mortas` | Fila quorum | `#` (todas); guardadas para inspeção, ninguém consome |
+
+Argumentos das três filas de trabalho:
+
+| Argumento | Valor | Por quê |
+|---|---|---|
+| `x-queue-type` | `quorum` | Fila replicada e durável |
+| `x-delivery-limit` | `3` | Até 4 entregas: a primeira e 3 novas tentativas. A quarta falha manda a mensagem para as mensagens mortas |
+| `x-delayed-retry-type` | `all` | Toda devolução espera antes de ser reentregue |
+| `x-delayed-retry-min` | `30000` (30 s) | Espera de 30 s × número de falhas: 30 s, 60 s, 90 s |
+| `x-delayed-retry-max` | `300000` (5 min) | Teto da espera |
+| `x-dead-letter-exchange` | `fiapx.mensagens-mortas` | Destino das mensagens mortas |
+| `x-dead-letter-strategy` | `at-least-once` | A mensagem não se perde nem no caminho para as mensagens mortas |
+| `x-overflow` | `reject-publish` | Exigido pela estratégia `at-least-once` |
+| `x-consumer-timeout` | `600000` (10 min), só na fila do processador | Sempre maior que o tempo máximo do ffmpeg (3 min), cobrindo também o download do vídeo e o envio do zip |
+
+A fila `videos.mensagens-mortas` tem os mesmos argumentos (sem o tempo de consumo), com duas diferenças:
+
+- `x-delivery-limit: 7`: a mensagem morta chega **com a contagem de entregas herdada** da fila de origem (até 4). Com o limite 3, a primeira falha do serviço de vídeos já a mandaria para a inspeção, sem nova tentativa, e o vídeo nunca chegaria a `ERRO`. O limite 7 garante pelo menos 3 novas tentativas (150 s, 180 s e 210 s de espera, já que a espera usa a contagem herdada).
+- `x-dead-letter-routing-key: inspecao`: se o serviço de vídeos falhar repetidamente ao tratar uma mensagem morta, ela vai só para `inspecao.mensagens-mortas`, sem voltar para a própria fila.
+
+A fila `inspecao.mensagens-mortas` é quorum, não tem consumidor e é ligada com `#`: toda mensagem morta tem pelo menos esse destino. Sem nenhuma ligação que combine com a chave, o broker descartaria a mensagem morta em silêncio.
+
+## Publicação
+
+- Toda mensagem é publicada no exchange `fiapx.eventos` com a chave de roteamento igual ao `tipo` do envelope, usando o endereço AMQP 1.0 `/exchanges/fiapx.eventos/<tipo>`.
+- A mensagem é durável, tem `message-id` igual ao `idEvento` e `content-type` igual a `application/json`.
+- Só o resultado `accepted` do broker conta como publicada. `released` (não chegou a nenhuma fila) e `rejected` são falhas: o serviço de vídeos mantém o evento pendente na outbox, e o processador devolve a mensagem de entrada marcando falha.
+
+## Envelope
+
+Toda mensagem tem o mesmo envelope, em JSON:
+
+```json
+{
+  "idEvento": "0193f0d4-1a2b-7c3d-8e4f-5a6b7c8d9e0f",
+  "tipo": "video.enviado",
+  "versao": 1,
+  "ocorridoEm": "2026-12-14T18:30:00Z",
+  "dados": { }
+}
+```
+
+- `tipo` é igual à chave de roteamento.
+- `versao` muda só em mudanças incompatíveis; campos novos opcionais não mudam a versão, e o consumidor ignora campos que não conhece.
+
+## Mensagens
+
+### `video.enviado`
+
+Publicada pelo serviço de vídeos, pela outbox, quando o vídeo é aceito. É o pedido de processamento.
+
+| Campo | Tipo | Descrição |
+|---|---|---|
+| `idVideo` | UUID | Vídeo a processar |
+| `chaveObjetoVideo` | texto | Localização do vídeo original no armazenamento de objetos |
+
+### `video.processando`
+
+Publicada pelo processador ao começar uma tentativa.
+
+| Campo | Tipo | Descrição |
+|---|---|---|
+| `idVideo` | UUID | Vídeo em processamento |
+| `tentativa` | inteiro | Número da tentativa, vindo do contador de entregas com falha do broker (anotação `x-delivery-count` + 1; a anotação não vem na primeira entrega, que conta como tentativa 1) |
+
+### `video.processado`
+
+Publicada pelo processador quando o zip foi gravado.
+
+| Campo | Tipo | Descrição |
+|---|---|---|
+| `idVideo` | UUID | Vídeo processado |
+| `chaveObjetoZip` | texto | Localização do zip no armazenamento de objetos |
+| `quantidadeFrames` | inteiro | Quantidade de PNGs no zip |
+| `tamanhoZipBytes` | inteiro | Tamanho do zip |
+| `tentativa` | inteiro | Número da tentativa |
+
+### `video.falhou`
+
+Publicada pelo processador em **falha permanente**, que não adianta repetir.
+
+| Campo | Tipo | Descrição |
+|---|---|---|
+| `idVideo` | UUID | Vídeo que falhou |
+| `codigoMotivo` | texto | Um dos códigos abaixo |
+| `tentativa` | inteiro | Número da tentativa |
+
+| `codigoMotivo` | Quando | Origem |
+|---|---|---|
+| `VIDEO_ILEGIVEL` | O `ffprobe` não reconhece o arquivo como vídeo | `video.falhou` |
+| `FORMATO_NAO_PERMITIDO` | O formato real do arquivo não está na lista de formatos permitidos | `video.falhou` |
+| `DURACAO_EXCEDIDA` | O vídeo passa da duração máxima | `video.falhou` |
+| `FALHA_PROCESSAMENTO` | Falhas temporárias ou quedas do processador que esgotaram as tentativas | Mensagem morta de `video.enviado` |
+
+O serviço de vídeos traduz o código numa mensagem amigável para o usuário; a saída do ffmpeg nunca sai do processador, só vai para o log dele.
+
+### `notificacao.solicitada`
+
+Publicada pelo serviço de vídeos, pela outbox, quando confirma a transição para `ERRO`.
+
+| Campo | Tipo | Descrição |
+|---|---|---|
+| `idVideo` | UUID | Vídeo que falhou; chave da idempotência da notificação |
+| `email` | texto | E-mail do dono, guardado no envio a partir do token |
+| `nomeUsuario` | texto | Para a saudação do e-mail |
+| `nomeArquivo` | texto | Para o usuário saber qual vídeo falhou |
+| `mensagem` | texto | Mensagem amigável do erro |
+
+### Mensagem morta de `video.enviado`
+
+Não é um evento novo: é a própria mensagem `video.enviado` que esgotou as tentativas ou foi descartada pelo processador. O serviço de vídeos a recebe em `videos.mensagens-mortas` e marca o vídeo como `ERRO` com `codigoMotivo` igual a `FALHA_PROCESSAMENTO`. Se o vídeo já estiver em `ERRO` (falha permanente, com `video.falhou` publicado antes do descarte), nada muda.
+
+## Como cada consumidor responde a uma mensagem
+
+| Situação | Resposta (`rabbitmq-amqp-go-client`) | Efeito |
+|---|---|---|
+| Trabalho concluído e resultado gravado | `Accept` | O broker apaga a mensagem |
+| Falha temporária (armazenamento ou SMTP indisponível, ffmpeg acima do tempo máximo, publicação não aceita) | `RequeueWithAnnotationsAndDeliveryFailed` com falha marcada | Conta para o limite; a reentrega espera |
+| Falha permanente, JSON inválido ou `versao` desconhecida | `Discard` | Vai direto para as mensagens mortas |
+| Queda do consumidor sem responder | — | Conta para o limite, como uma falha |
+
+- **Nunca use `Requeue` simples:** essa devolução não conta para o limite de entregas e repetiria uma mensagem problemática para sempre (a cada 30 s, por causa da espera embutida). O mesmo vale para o estouro do tempo de consumo: o broker libera a entrega sem contar, por isso o tempo máximo do ffmpeg é menor que ele.
+- Responder só depois de terminar o trabalho e gravar o resultado.
+- Todo consumidor é idempotente: a mesma mensagem pode chegar mais de uma vez.
+- O processador consome uma mensagem por vez (crédito de 1 no link).
+- O serviço de vídeos aplica a máquina de estados: descarta eventos que fariam o status voltar e aceita pular o `PROCESSANDO`.

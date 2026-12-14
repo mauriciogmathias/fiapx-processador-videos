@@ -1,6 +1,6 @@
 # Diagramas de sequência
 
-Os fluxos principais do sistema, do cadastro ao download. Os nomes exatos das rotas, dos códigos de resposta e dos eventos ficam nos contratos (OpenAPI e formato dos eventos); aqui o foco é a ordem dos passos e o que garante que nenhum pedido se perde (RF05).
+Os fluxos principais do sistema, do cadastro ao download. Os nomes exatos das rotas, dos códigos de resposta e dos eventos ficam nos [contratos](../contratos/README.md) (OpenAPI e formato dos eventos); aqui o foco é a ordem dos passos e o que garante que nenhum pedido se perde (RF05).
 
 1. [Cadastro e login](#1-cadastro-e-login)
 2. [Envio de vídeo](#2-envio-de-vídeo)
