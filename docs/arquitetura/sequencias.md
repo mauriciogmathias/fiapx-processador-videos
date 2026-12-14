@@ -1,0 +1,260 @@
+# Diagramas de sequência
+
+Os fluxos principais do sistema, do cadastro ao download. Os nomes exatos das rotas, dos códigos de resposta e dos eventos ficam nos contratos (OpenAPI e formato dos eventos); aqui o foco é a ordem dos passos e o que garante que nenhum pedido se perde (RF05).
+
+1. [Cadastro e login](#1-cadastro-e-login)
+2. [Envio de vídeo](#2-envio-de-vídeo)
+3. [Processamento com sucesso](#3-processamento-com-sucesso)
+4. [Falhas e notificação de erro](#4-falhas-e-notificação-de-erro)
+5. [Acompanhamento e download](#5-acompanhamento-e-download)
+6. [Limpeza periódica](#6-limpeza-periódica)
+
+## 1. Cadastro e login
+
+Atende RF06, RL01, RL02 e RL18.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as Usuário
+    participant P as Página web
+    participant N as nginx
+    participant A as Serviço de Autenticação
+    participant B as PostgreSQL
+
+    U->>P: preenche nome de usuário, e-mail e senha
+    P->>N: pede o cadastro
+    N->>A: repassa
+    A->>A: valida os campos e gera o hash PBKDF2 com salt aleatório
+    A->>B: grava o usuário
+    alt nome de usuário ou e-mail já cadastrado
+        A-->>P: erro com mensagem clara
+    else cadastrado
+        A-->>P: usuário criado
+    end
+
+    U->>P: informa nome de usuário e senha
+    P->>N: pede o login
+    N->>N: limita as tentativas por IP (desejável)
+    N->>A: repassa
+    A->>B: busca o usuário pelo nome de usuário
+    A->>A: recalcula o hash e compara em tempo constante
+    alt credenciais corretas
+        A-->>P: token assinado com Ed25519, válido por 60 minutos
+    else credenciais incorretas
+        A-->>P: erro com mensagem genérica
+    end
+```
+
+O token leva o identificador do usuário, o nome de usuário e o e-mail. Os outros serviços o validam com a chave pública, sem consultar a autenticação.
+
+## 2. Envio de vídeo
+
+Atende RF01, RF04, RF05, RL04, RL05, RL08 e RL17.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as Usuário
+    participant P as Página web
+    participant N as nginx
+    participant V as Serviço de Vídeos
+    participant S as MinIO
+    participant B as PostgreSQL
+    participant R as RabbitMQ
+
+    U->>P: seleciona um ou mais vídeos
+    loop para cada vídeo, mostrando o progresso do envio
+        P->>N: envia o vídeo com o token
+        N->>V: repassa em streaming, sem gravar em disco
+        V->>V: valida o token, a extensão, o tamanho e a assinatura do arquivo
+        alt token inválido ou expirado
+            V-->>P: erro de autenticação
+        else arquivo recusado
+            V-->>P: erro com a mensagem na tela
+        else serviço saturado
+            V-->>P: 503 com Retry-After
+            Note over P: a página reenvia depois do tempo indicado
+        else aceito
+            V->>S: grava o vídeo em streaming
+            V->>B: numa transação, grava o vídeo em RECEBIDO e o evento video.enviado na outbox
+            V-->>P: 202 Accepted com o identificador do vídeo
+        end
+    end
+
+    loop publicador da outbox, em segundo plano
+        V->>B: busca eventos pendentes, sem disputa entre réplicas
+        V->>R: publica video.enviado como mensagem persistente
+        R-->>V: confirmação de publicação
+        V->>B: marca o evento como publicado
+    end
+```
+
+- O vídeo só é aceito (`202`) depois de gravado no MinIO e registrado no banco. A partir daí, o pedido sobrevive à queda de qualquer serviço.
+- Se o serviço cair entre gravar no banco e publicar, o evento continua pendente na outbox e é publicado quando o serviço voltar.
+- Se o MinIO gravar e a transação falhar, sobra um objeto órfão, apagado pela limpeza periódica (fluxo 6).
+- O nginx recusa sozinho arquivos acima do limite de tamanho, antes de chegar ao serviço.
+
+## 3. Processamento com sucesso
+
+Atende RF02, RF04, RF05, RF07, RL06, RL07, RL14 e RL15.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant R as RabbitMQ
+    participant PR as Processador
+    participant S as MinIO
+    participant V as Serviço de Vídeos
+    participant B as PostgreSQL
+    participant C as Redis
+
+    R->>PR: entrega video.enviado
+    PR->>R: publica video.processando com o número da tentativa
+    R->>V: entrega video.processando
+    V->>B: RECEBIDO para PROCESSANDO
+    V->>C: invalida a listagem do usuário
+    V->>R: ack
+
+    PR->>S: baixa o vídeo para uma pasta temporária
+    PR->>PR: ffprobe confere se é legível e está dentro da duração máxima
+    PR->>PR: ffmpeg extrai 1 frame por segundo em PNG
+    PR->>PR: gera o zip sem recompressão
+    PR->>S: grava o zip
+    PR->>R: publica video.processado
+    R-->>PR: confirmação de publicação
+    PR->>R: ack da mensagem de entrada
+    PR->>PR: apaga a pasta temporária
+
+    R->>V: entrega video.processado
+    V->>B: PROCESSANDO para CONCLUIDO
+    V->>S: apaga o vídeo original
+    V->>C: invalida a listagem do usuário
+    V->>R: ack
+```
+
+- O processador só confirma (*ack*) a mensagem de entrada depois que o broker confirmou o `video.processado`. Se ele cair antes, a mensagem é entregue a outra réplica.
+- Se a mensagem chegar de novo e o zip já existir no MinIO, o processador só republica o `video.processado` (idempotência).
+- A máquina de estados só anda para a frente: um evento repetido ou atrasado é descartado. Ela aceita pular o `PROCESSANDO` (por exemplo, `RECEBIDO` direto para `CONCLUIDO`) quando esse evento chega depois do resultado, para o vídeo nunca ficar preso.
+- Se apagar o vídeo original falhar, a limpeza periódica tenta de novo (fluxo 6).
+
+## 4. Falhas e notificação de erro
+
+Atende RF05, RF08, RL09, RL10 e RL16.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant R as RabbitMQ
+    participant PR as Processador
+    participant V as Serviço de Vídeos
+    participant B as PostgreSQL
+    participant NT as Serviço de Notificação
+    participant M as Servidor SMTP
+    actor U as Usuário
+
+    alt falha temporária com tentativas restantes
+        PR->>R: publica na fila de nova tentativa do próximo degrau
+        PR->>R: ack da mensagem original
+        Note over R: depois do TTL, a mensagem volta à fila principal
+    else falha permanente ou tentativas esgotadas
+        PR->>R: publica video.falhou com o código do motivo
+        PR->>R: rejeita a mensagem, que vai para as mensagens mortas
+        R->>V: entrega video.falhou
+    else processador cai repetidamente com o mesmo vídeo
+        Note over R: a mensagem é reentregue até o limite de entregas da fila quorum
+        R->>V: entrega a mensagem morta
+    end
+
+    V->>B: numa transação, muda para ERRO e grava o pedido de notificação na outbox
+    V->>R: publicador da outbox envia o pedido, com confirmação
+    R->>NT: entrega o pedido de notificação
+    NT->>B: este vídeo já foi notificado?
+    alt ainda não
+        NT->>M: envia o e-mail com a mensagem amigável
+        NT->>B: registra a notificação enviada
+    end
+    NT->>R: ack
+    M-->>U: e-mail de erro
+```
+
+- **Falha temporária** (por exemplo, MinIO indisponível): nova tentativa com espera crescente, por filas com TTL. **Falha permanente** (vídeo ilegível ou longo demais): vai direto para `ERRO`, sem repetir.
+- **Mensagens mortas:** o exchange de mensagens mortas entrega uma cópia ao serviço de vídeos, que marca o vídeo como `ERRO`, e guarda outra numa fila para inspeção. Assim, nem um vídeo que derruba o processador fica preso em `PROCESSANDO`.
+- O serviço de vídeos pede a notificação **só quando confirma** a transição para `ERRO`. Como `ERRO` é final, eventos repetidos não geram um segundo pedido.
+- O e-mail traz uma mensagem do sistema, nunca a saída do ffmpeg. O e-mail do dono foi gravado com o vídeo no envio, a partir do token.
+- Se o SMTP falhar, o pedido volta para nova tentativa pelo mesmo mecanismo de filas com TTL. Se o serviço de notificação cair entre enviar o e-mail e registrá-lo, o e-mail pode sair duas vezes: o sistema garante "pelo menos uma vez", que é o aceitável para uma notificação.
+
+## 5. Acompanhamento e download
+
+Atende RF03, RF07, RL03, RL06 e RL15.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as Usuário
+    participant P as Página web
+    participant N as nginx
+    participant V as Serviço de Vídeos
+    participant C as Redis
+    participant B as PostgreSQL
+    participant S as MinIO
+
+    loop a cada 5 s, enquanto houver vídeo em andamento e a aba estiver visível
+        P->>N: pede a lista de vídeos com o token
+        N->>V: repassa
+        V->>C: busca a listagem do usuário
+        alt não está no cache
+            V->>B: consulta os vídeos do usuário
+            V->>C: guarda a listagem
+        end
+        V-->>P: lista com o status de cada vídeo
+    end
+
+    U->>P: clica em baixar um vídeo CONCLUIDO
+    P->>N: pede o link de download com o token
+    N->>V: repassa
+    V->>B: o vídeo é do usuário, está CONCLUIDO e o zip não expirou?
+    alt sim
+        V-->>P: URL com token de download, válida por poucos minutos e só para este vídeo
+        P->>N: o navegador abre a URL
+        N->>V: repassa
+        V->>V: valida o token de download
+        V->>S: lê o zip
+        V-->>P: transmite o zip em streaming
+    else zip expirado
+        V-->>P: 410 Gone com mensagem clara
+    else vídeo de outro usuário ou inexistente
+        V-->>P: não encontrado, sem revelar se o vídeo existe
+    end
+```
+
+- O token de download é assinado com HMAC pelo próprio serviço de vídeos e não serve para nenhuma outra rota. O MinIO nunca fica exposto ao navegador.
+- Se o Redis estiver fora do ar, o serviço consulta direto o PostgreSQL: o cache acelera, mas não é obrigatório para funcionar.
+
+## 6. Limpeza periódica
+
+Atende RL15 e RF05.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant V as Serviço de Vídeos
+    participant B as PostgreSQL
+    participant S as MinIO
+
+    loop a cada intervalo configurado, em todas as réplicas
+        V->>B: tenta obter o advisory lock da limpeza
+        alt obteve o lock
+            V->>B: busca zips e vídeos com ERRO fora do prazo de retenção
+            V->>S: apaga os arquivos vencidos
+            V->>B: registra a expiração, sem mudar o status
+            V->>S: apaga os objetos órfãos e os vídeos originais que ficaram para trás
+            V->>B: libera o lock
+        else outra réplica está limpando
+            Note over V: não faz nada neste ciclo
+        end
+    end
+```
+
+- Só uma réplica limpa por vez, graças ao *advisory lock* do PostgreSQL.
+- Objetos órfãos só são apagados depois de uma margem de segurança, para não apagar um vídeo cujo envio ainda está em andamento.
