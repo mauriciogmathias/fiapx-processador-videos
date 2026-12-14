@@ -8,9 +8,9 @@ Uma decisão aceita não é editada: se mudar, um novo ADR a substitui, e o anti
 |---|---|---|
 | [0001](0001-microsservicos-em-go.md) | Microsserviços em Go, priorizando a biblioteca padrão | Aceita |
 | [0002](0002-interface-web-sem-frameworks.md) | Interface web em HTML, CSS e JavaScript puros | Aceita |
-| [0003](0003-mensageria-sem-perda-de-pedidos.md) | RabbitMQ com filas quorum, outbox e confirmação de publicação | Aceita |
+| [0003](0003-mensageria-sem-perda-de-pedidos.md) | RabbitMQ com filas quorum, outbox e confirmação de publicação | Aceita, com novas tentativas substituídas pela 0018 |
 | [0004](0004-maquina-de-estados-e-idempotencia.md) | Máquina de estados só para a frente e idempotência por serviço | Aceita |
-| [0005](0005-armazenamento-de-objetos-minio.md) | MinIO para vídeos e zips | Aceita |
+| [0005](0005-armazenamento-de-objetos-minio.md) | MinIO para vídeos e zips | Substituída pela 0017 |
 | [0006](0006-hash-de-senha-pbkdf2.md) | Senha com PBKDF2-HMAC-SHA256 | Aceita |
 | [0007](0007-token-jwt-ed25519.md) | Token JWT assinado com Ed25519 | Aceita |
 | [0008](0008-nginx-como-proxy-reverso.md) | nginx como proxy reverso | Aceita |
@@ -22,5 +22,8 @@ Uma decisão aceita não é editada: se mudar, um novo ADR a substitui, e o anti
 | [0014](0014-lint-com-golangci-lint.md) | Lint com golangci-lint | Aceita |
 | [0015](0015-docker-compose-e-kubernetes-local.md) | Docker Compose e Kubernetes local com kind | Aceita |
 | [0016](0016-controles-de-seguranca.md) | Controles de segurança da aplicação | Aceita |
+| [0017](0017-armazenamento-de-objetos-seaweedfs.md) | Armazenamento de objetos com SeaweedFS | Aceita |
+| [0018](0018-amqp-1-0-e-espera-embutida-nas-novas-tentativas.md) | Cliente AMQP 1.0 e espera embutida nas novas tentativas | Aceita |
+| [0019](0019-identificador-ed25519-no-jwt.md) | Identificador `Ed25519` no cabeçalho do JWT | Aceita |
 
 A escala automática (KEDA ou HPA, DP08) ganha um ADR quando for decidida, no início da etapa do Kubernetes.

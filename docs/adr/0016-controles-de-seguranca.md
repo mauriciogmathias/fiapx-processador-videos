@@ -3,6 +3,7 @@
 - **Status:** aceita em 14/12/2026
 - **Atende:** RF06, RL03, RL18, RC03
 - **Complementa:** [ADR 0008](0008-nginx-como-proxy-reverso.md), cujo limite de tentativas de login passa de desejável a obrigatório
+- **Complementada por:** [ADR 0017](0017-armazenamento-de-objetos-seaweedfs.md) (o MinIO dá lugar ao SeaweedFS) e [ADR 0019](0019-identificador-ed25519-no-jwt.md) (`alg` passa a ser `Ed25519`)
 
 ## Contexto
 

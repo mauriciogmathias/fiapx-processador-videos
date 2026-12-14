@@ -1,6 +1,6 @@
 # ADR 0005 — MinIO para vídeos e zips
 
-- **Status:** aceita em 14/12/2026
+- **Status:** substituída pelo [ADR 0017](0017-armazenamento-de-objetos-seaweedfs.md) em 14/12/2026 (o MinIO foi descontinuado)
 - **Atende:** RT01, RT02
 
 ## Contexto

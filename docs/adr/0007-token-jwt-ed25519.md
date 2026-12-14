@@ -1,6 +1,7 @@
 # ADR 0007 — Token JWT assinado com Ed25519
 
 - **Status:** aceita em 14/12/2026
+- **Complementada por:** [ADR 0019](0019-identificador-ed25519-no-jwt.md), que troca o identificador `EdDSA` por `Ed25519`
 - **Atende:** RF06, RL02, RL03 (DP03)
 
 ## Contexto
