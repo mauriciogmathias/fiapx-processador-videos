@@ -74,6 +74,22 @@ Convenções do time para todo código, teste, commit e Pull Request deste repos
   - com cobertura: `go test -cover ./...`
   - um subteste: `go test ./internal/casosdeuso -run 'TestEnviarVideo/deve_rejeitar_video_maior_que_o_limite_de_tamanho'` (no `-run`, os espaços do nome viram `_`)
 
+## Branches
+
+- `main` e `develop` são **permanentes** e ninguém faz commit direto nelas.
+  - `main`: versão estável, a que será entregue. Recebe código **só por PR vindo da `develop`**.
+  - `develop`: integração do trabalho do time. Recebe código **só por PR vindo das branches de trabalho**.
+- Todo trabalho começa numa branch criada a partir da `develop` atualizada e volta para ela por PR:
+
+  ```bash
+  git switch develop
+  git pull
+  git switch -c feat/envio-varios-videos
+  ```
+
+- Nome da branch: `<tipo>/<descricao>`, com os mesmos tipos dos commits (`feat`, `fix`, `test`, `docs`, `chore`...), em português, sem acento, com as palavras separadas por hífen. Exemplos: `feat/envio-varios-videos`, `fix/transicao-status-fora-de-ordem`, `docs/fluxo-de-branches`.
+- A branch de trabalho é apagada depois do merge.
+
 ## Git e Pull Requests
 
 - Commits pequenos, cada um com uma única mudança lógica.
