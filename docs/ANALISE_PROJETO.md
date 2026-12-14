@@ -261,7 +261,7 @@ Dizem **o que** o sistema faz, além do que está escrito no PDF.
 | RL15 | **Retenção:** o vídeo original é apagado quando o status chega a `CONCLUIDO`, como no projeto base. O zip, e o vídeo original quando o status é `ERRO`, ficam guardados por um prazo configurável e depois são apagados. | RF03 (p. 2), RT01 (p. 3), projeto base (`main.go:119-121`) |
 | RL16 | O status de um vídeo **nunca regride**: `CONCLUIDO` e `ERRO` são finais. A mensagem de erro mostrada ao usuário é um texto do sistema, nunca a saída do ffmpeg. | RF07, RF08 (p. 3); corrige `main.go:146`, `main.go:437` e `main.go:448` |
 | RL17 | A página mostra o **progresso do envio** de cada vídeo. Sem isso, o usuário acha que travou e reenvia, gerando duplicatas. | RF01 (p. 2), RL04 |
-| RL18 | *(Desejável)* Limite de tentativas de login por usuário e por IP, contra ataque de força bruta. | RF06 (p. 3) |
+| RL18 | *(Desejável)* Limite de tentativas de login por IP, contra ataque de força bruta, aplicado no nginx (`limit_req`), sem código. | RF06 (p. 3) |
 
 ### 8.2 Decisões técnicas aprovadas
 
@@ -290,12 +290,17 @@ Dizem **como** os requisitos (do PDF e levantados) são atendidos.
 |---|---|
 | Identificador **UUID v7** por vídeo (pacote `uuid` da biblioteca padrão do Go 1.27; ordenado pelo tempo, melhor para os índices do PostgreSQL), no lugar de timestamp | RF04 (corrige a colisão do projeto base) |
 | Senha com **PBKDF2-HMAC-SHA256** (`crypto/pbkdf2`, biblioteca padrão), 600.000 iterações (recomendação da OWASP), salt aleatório de 16 bytes por usuário, comparação em tempo constante (`crypto/subtle`). O algoritmo, as iterações e o salt são gravados junto com o hash, para permitir trocar de algoritmo no futuro sem invalidar as senhas | RF06, RL02 |
-| Autenticação por token JWT, assinado e validado sem dependência externa (o algoritmo de assinatura é a decisão pendente DP03) | RF06, RL02, RL03 |
+| **Token JWT assinado com Ed25519** (`crypto/ed25519`, biblioteca padrão) (DP03): só o serviço de autenticação tem a chave privada; os demais validam com a chave pública e não conseguem emitir tokens. O validador aceita **somente** o algoritmo `EdDSA`, ignorando o que o cabeçalho do token declarar (protege contra troca de algoritmo e `alg: none`). Validade de 60 minutos, configurável, sem refresh token. Claims: identificador do usuário, nome de usuário e e-mail. Chave privada em Secret; chave pública distribuída por configuração. Limitação aceita: o token não pode ser revogado antes de expirar | RF06, RL02, RL03 |
+| **Download por link temporário** (DP02): a página pede o link com o token; o serviço de vídeos confere se o vídeo é do usuário e está `CONCLUIDO` e devolve uma URL com um token de download (HMAC, biblioteca padrão) válido por poucos minutos e só para aquele vídeo; o navegador abre a URL e o serviço transmite o zip do MinIO em streaming. O MinIO não fica exposto ao navegador | RF03, RL03 |
+| Cabeçalho `Content-Security-Policy` restritivo servido pelo nginx, reduzindo o risco de roubo do token guardado no navegador | RF06, RC03 |
 | Cadastro **aberto** e e-mail **não verificado**: qualquer pessoa cria conta, e o e-mail de erro pode ir para um endereço de terceiro. Decisão consciente, aceitável para a demonstração | RF06, RL01 |
 | Status persistido no PostgreSQL, com cache da listagem no Redis | RF07, RT01, RL06 |
 | Armazenamento de objetos (MinIO) no lugar do disco local | RT02 |
-| Evento de falha consumido pelo serviço de notificação, que envia o e-mail via SMTP (Mailpit na demonstração) | RF08, RL10 |
-| Banco por serviço (schemas separados) e migrações versionadas | RC02, entregável "script do banco" |
+| **O serviço de vídeos pede a notificação** (DP01): o e-mail vem do token no envio e fica gravado com o vídeo. Quando a máquina de estados **confirma** a transição final para `ERRO`, o serviço publica, pela outbox, um evento próprio de notificação com o e-mail e uma mensagem amigável. O serviço de notificação consome esse evento e envia o e-mail via SMTP (Mailpit na demonstração). O processador não recebe dados do usuário, e eventos duplicados ou atrasados não geram e-mail | RF08, RL10, RL16 |
+| Banco por serviço (schemas separados), com **um usuário de banco por serviço, com permissão só no próprio schema**: a regra "serviços não acessam o banco uns dos outros" é garantida pelo banco | RC02 |
+| **Migrações em SQL puro** (DP06): arquivos numerados por serviço, só para a frente, aplicados na inicialização do serviço por uma rotina própria em Go com tabela de controle e *advisory lock* do PostgreSQL (evita que várias réplicas apliquem a mesma migração ao mesmo tempo). Os arquivos formam o entregável "script de criação do banco" | RT01, entregável (p. 4) |
+| **Retenção** (DP09): rotina periódica no serviço de vídeos, com *advisory lock*, que apaga do MinIO os arquivos vencidos e registra a expiração. O status continua `CONCLUIDO` ou `ERRO` (o ciclo de vida do RL06 não muda); o download de um zip expirado responde `410 Gone` com mensagem clara | RL15 |
+| **Atualização da lista por polling** (DP04): a página consulta a lista a cada 5 segundos (configurável) só enquanto houver vídeo em `RECEBIDO` ou `PROCESSANDO`, para quando todos estão em status final e pausa com a aba oculta. Sem código extra no servidor e compatível com várias réplicas | RF07, RL06 |
 | Validação no upload pela extensão, pelo tamanho e pela assinatura do arquivo; o processador confirma com o `ffprobe` (parte do ffmpeg) que o arquivo é um vídeo legível e dentro da duração máxima | RL08, RL14, RC03 (corrige o projeto base, que só olha a extensão) |
 | PNGs gravados no zip **sem recompressão** (`zip.Store`): o PNG já é comprimido, então Deflate só gasta CPU | RF02, RC03 |
 
@@ -305,6 +310,8 @@ Dizem **como** os requisitos (do PDF e levantados) são atendidos.
 |---|---|
 | Processador sem estado, várias réplicas, escala automática no Kubernetes (mecanismo: decisão pendente DP08) | RF04, RT02, RL11 |
 | Serviços de API com mais de uma réplica atrás do proxy reverso | RF05, RT02 |
+| **Proxy reverso nginx** (DP05), imagem oficial com versão fixada: serve a página web, encaminha as rotas aos serviços, aplica timeouts e o limite de tamanho (`client_max_body_size` um pouco acima de 500 MB, porque o padrão é 1 MB) e **desliga o buffering na rota de upload** (`proxy_request_buffering off`; pelo padrão, o nginx gravaria o arquivo inteiro em disco antes de repassar). No Kubernetes, roda como um Deployment comum: o controlador ingress-nginx foi aposentado pelo projeto (sem correções desde março de 2026). Como o nginx gratuito não valida JWT, cada serviço valida o próprio token | RF05, RT02, RL08 |
+| **Lint com golangci-lint** (DP07), versão fixada (v2.16.0, com suporte ao Go 1.27), só com `errcheck`, `unused`, `staticcheck`, `govet` e `ineffassign`: liga às ferramentas as regras de não ignorar erros, não deixar código morto e não usar APIs depreciadas. Ferramenta de CI, fora do código e do `go.mod` | RT04, RC03 |
 | Métricas expostas por cada serviço, coletadas pelo Prometheus e exibidas no Grafana | RL12 |
 | Clean Architecture em cada serviço, testes unitários de domínio e casos de uso, testes de integração dos adaptadores, teste de carga | RC01, RC03, RT04 |
 | Cobertura medida com `go test -cover` (biblioteca padrão) e exibida no resumo do pipeline | RL13 |
@@ -318,20 +325,21 @@ Dizem **como** os requisitos (do PDF e levantados) são atendidos.
 | API documentada em OpenAPI | RC01, apresentação |
 | Imagens Docker com build multi-stage, usuário não root e versões fixas; a versão do ffmpeg que vale é a da imagem, fixada e documentada | RC03 (corrige o projeto base) |
 
-### 8.3 Decisões pendentes
+### 8.3 Decisões da etapa 2 e pendentes
 
-Precisam ser tomadas antes da implementação da parte afetada. Cada uma será apresentada com as alternativas e a recomendação.
+Cada decisão foi apresentada com as alternativas e a recomendação. As aprovadas estão detalhadas na seção 8.2.
 
-| ID | Decisão | Quando | Opções | Recomendação inicial |
-|---|---|---|---|---|
-| DP01 | De onde vem o e-mail para a notificação | Etapa 2 (contratos) | (a) o serviço de vídeos inclui o e-mail no evento `video.falhou`, a partir do token do usuário; (b) o serviço de notificação consulta o de autenticação por HTTP; (c) o serviço de notificação mantém a própria cópia dos e-mails a partir de um evento `usuario.cadastrado` | (a): simples, sem chamada síncrona |
-| DP02 | Download autenticado (um link `<a href>` não envia o cabeçalho `Authorization`) | Etapa 2 (contratos) | (a) `fetch` com blob, que carrega o zip inteiro na memória do navegador; (b) token em cookie HttpOnly, que exige proteção contra CSRF; (c) rota autenticada que confere o dono do vídeo e devolve um link temporário assinado | (c) |
-| DP03 | Algoritmo de assinatura do JWT | Etapa 2 (contratos) | (a) HMAC (HS256): todo serviço que valida tem o segredo e poderia emitir tokens; (b) validação só no gateway; (c) **Ed25519** (`crypto/ed25519`, biblioteca padrão): só a autenticação tem a chave privada, e os demais validam com a chave pública | (c) |
-| DP04 | Atualização da lista de status | Etapa 2 (contratos) | Polling com intervalo definido ou Server-Sent Events (só com `net/http`) | Polling: mais simples com várias réplicas |
-| DP05 | Proxy reverso / API Gateway | Etapa 2 | nginx (só configuração) ou gateway próprio em Go (`net/http/httputil.ReverseProxy`) | A decidir |
-| DP06 | Migrações do banco | Etapa 2 | Ferramenta externa ou arquivos SQL puros aplicados na inicialização ou por um job | SQL puro |
-| DP07 | Lint no CI | Etapa 2 | `gofmt` + `go vet` (já obrigatórios) ou também o `golangci-lint` (ferramenta externa) | A decidir |
-| DP08 | Mecanismo de escala automática | Início da etapa do Kubernetes | KEDA, escalando pelo tamanho da fila (reduz até zero réplicas), ou HPA nativo, escalando pela CPU (sem componente extra; não reduz até zero por padrão) | KEDA |
+| ID | Decisão | Alternativas avaliadas | Resultado |
+|---|---|---|---|
+| DP01 | De onde vem o e-mail da notificação | E-mail em todos os eventos desde o envio; notificação consulta a autenticação por HTTP; notificação mantém cópia dos usuários; **serviço de vídeos pede a notificação ao confirmar o `ERRO`** | Aprovada em 14/12/2026 |
+| DP02 | Download autenticado (um link `<a href>` não envia o cabeçalho `Authorization`) | `fetch` com blob (zip inteiro na memória); token em cookie HttpOnly (muda a autenticação de toda a API); URL pré-assinada do MinIO (expõe o MinIO; assinatura quebra atrás de proxy); **link temporário servido pelo serviço de vídeos** | Aprovada em 14/12/2026 |
+| DP03 | Assinatura do token | HMAC (todo serviço que valida pode emitir); validação só no gateway (inviável com nginx gratuito); sessão no servidor (acoplamento, Redis obrigatório); **Ed25519** | Aprovada em 14/12/2026 |
+| DP04 | Atualização da lista de status | **Polling inteligente**; Server-Sent Events (exige distribuir eventos entre réplicas); WebSocket | Aprovada em 14/12/2026 |
+| DP05 | Proxy reverso / API Gateway | **nginx**; gateway próprio em Go (quinto serviço para manter); Traefik, Envoy ou Kong (tecnologia nova sem necessidade) | Aprovada em 14/12/2026 |
+| DP06 | Migrações do banco | Ferramenta externa; scripts de inicialização do container (só rodam com banco vazio); **SQL puro aplicado pelo serviço, com advisory lock** | Aprovada em 14/12/2026 |
+| DP07 | Lint no CI | Só `gofmt` e `go vet`; **golangci-lint com cinco linters**; staticcheck sozinho (não pega erro ignorado) | Aprovada em 14/12/2026 |
+| DP08 | Mecanismo de escala automática | KEDA, escalando pelo tamanho da fila (reduz até zero réplicas); HPA nativo, escalando pela CPU (sem componente extra; não reduz até zero por padrão) | **Pendente:** início da etapa do Kubernetes. Recomendação inicial: KEDA |
+| DP09 | Como fazer a retenção (RL15) | Regras de ciclo de vida do MinIO (o banco não fica sabendo); **rotina periódica no serviço de vídeos** | Aprovada em 14/12/2026 |
 
 ### 8.4 Dependências externas
 
@@ -341,13 +349,16 @@ A regra do projeto é usar a biblioteca padrão e só aceitar dependência exter
 |---|---|---|
 | Hash de senha | `crypto/pbkdf2` (biblioteca padrão) | Aprovado, sem dependência |
 | UUID | Pacote `uuid` (biblioteca padrão do Go 1.27), versão 7 | Aprovado, sem dependência |
-| JWT | `crypto/ed25519` ou `crypto/hmac` + `encoding/base64` + `encoding/json` (biblioteca padrão), com testes de assinatura e expiração | Aprovado, sem dependência (algoritmo em DP03) |
+| JWT | `crypto/ed25519` + `encoding/base64` + `encoding/json` (biblioteca padrão), com testes de assinatura, algoritmo e expiração | Aprovado, sem dependência (DP03) |
+| Token de download | `crypto/hmac` (biblioteca padrão) | Aprovado, sem dependência (DP02) |
+| Migrações | Arquivos SQL e rotina própria em Go, com *advisory lock* | Aprovado, sem dependência (DP06) |
 | Redis | Cliente mínimo escrito à mão (o protocolo RESP é texto simples), na camada de infraestrutura | Aprovado, sem dependência (faixa desejável) |
 | Métricas Prometheus | Formato de exposição em texto, escrito à mão (contadores, medidores e histogramas simples) | Aprovado, sem dependência (painéis elaborados na faixa desejável) |
 | PostgreSQL | Driver externo (por exemplo, `pgx`): protocolo binário | A propor na etapa |
 | RabbitMQ (AMQP 0-9-1) | Cliente externo (por exemplo, `amqp091-go`): protocolo binário | A propor na etapa |
 | MinIO (S3) | Cliente externo (por exemplo, `minio-go`): a assinatura SigV4 é criptográfica e arriscada de fazer à mão | A propor na etapa |
-| Migrações, proxy e lint | Veja DP05, DP06 e DP07 | Pendente |
+| Proxy reverso | nginx, imagem oficial com versão fixada: componente de infraestrutura, fora do código | Aprovado (DP05) |
+| Lint | golangci-lint v2.16.0: ferramenta de CI, fora do código e do `go.mod` | Aprovado (DP07) |
 
 ---
 
@@ -357,19 +368,19 @@ A regra do projeto é usar a biblioteca padrão e só aceitar dependência exter
 
 ```mermaid
 flowchart LR
-    usuario(["Usuário no navegador"]) --> proxy["Proxy reverso / API Gateway<br/>serve a página web"]
+    usuario(["Usuário no navegador"]) --> proxy["nginx: proxy reverso / API Gateway<br/>serve a página web"]
     proxy --> autenticacao["Serviço de Autenticação"]
     proxy --> videos["Serviço de Vídeos"]
     autenticacao --> postgres[("PostgreSQL")]
     videos --> postgres
     videos --> redis[("Redis<br/>cache de status")]
     videos --> armazenamento[("MinIO<br/>vídeos e zips")]
-    videos -->|"video.enviado, via outbox"| rabbitmq{{"RabbitMQ<br/>filas quorum"}}
+    videos -->|"vídeo enviado e pedido de notificação de erro, via outbox"| rabbitmq{{"RabbitMQ<br/>filas quorum"}}
     rabbitmq --> processador["Processador de Vídeos<br/>N réplicas + ffmpeg"]
     processador --> armazenamento
     processador -->|"video.processando, video.processado, video.falhou"| rabbitmq
     rabbitmq -->|"eventos de status"| videos
-    rabbitmq -->|"video.falhou"| notificacao["Serviço de Notificação"]
+    rabbitmq -->|"pedido de notificação de erro"| notificacao["Serviço de Notificação"]
     notificacao --> postgres
     notificacao --> email["SMTP<br/>Mailpit na demonstração"]
     escalador["Escala automática<br/>KEDA ou HPA, a decidir"] -.->|"ajusta réplicas"| processador
@@ -382,15 +393,15 @@ flowchart LR
 
 ### 9.2 Fluxo de um vídeo (sem perda de pedido)
 
-1. O usuário faz login (nome de usuário e senha) e recebe um token.
+1. O usuário faz login (nome de usuário e senha) e recebe um token assinado com Ed25519, que cada serviço valida com a chave pública.
 2. Ele envia um ou mais vídeos, vendo o progresso de cada envio. Para cada um, o serviço de vídeos valida extensão, tamanho e assinatura, grava o arquivo no MinIO em streaming e, **numa única transação**, grava o registro (`RECEBIDO`) e o evento `video.enviado` na tabela de outbox. Responde `202`.
 3. Um publicador lê a outbox e envia o evento ao RabbitMQ, marcando como publicado só depois da confirmação do broker.
 4. Uma réplica do processador consome a mensagem, publica `video.processando`, confere o vídeo com o `ffprobe` (legível e dentro da duração máxima), roda o ffmpeg, gera o zip e grava no MinIO. Publica `video.processado` com confirmação do broker e **só então** confirma (*ack*) a mensagem de entrada. Se cair no meio, a mensagem volta para a fila, e o limite de entregas da fila quorum impede um loop infinito.
 5. Em caso de falha temporária, a mensagem vai para uma fila de nova tentativa com espera crescente e depois volta à fila principal. Esgotadas as tentativas, o processador publica `video.falhou` e a mensagem vai para a fila de mensagens mortas. Falhas permanentes (vídeo ilegível ou longo demais) não são repetidas: publicam `video.falhou` direto.
-6. O serviço de vídeos consome os eventos de status, aplica só as transições para a frente (eventos atrasados são descartados) e atualiza o banco e o cache. O serviço de notificação consome `video.falhou`, confere na sua tabela se já notificou aquele vídeo e envia o e-mail.
-7. O usuário vê os status na lista e baixa o zip quando estiver `CONCLUIDO`. O vídeo original é apagado na conclusão; o zip expira depois do prazo de retenção.
+6. O serviço de vídeos consome os eventos de status, aplica só as transições para a frente (eventos atrasados são descartados) e atualiza o banco e o cache. Quando confirma a transição para `ERRO`, grava na outbox, na mesma transação, um pedido de notificação com o e-mail do dono (guardado no envio, a partir do token) e uma mensagem amigável. O serviço de notificação consome esse pedido, confere na sua tabela se já notificou aquele vídeo e envia o e-mail.
+7. A página atualiza a lista por polling enquanto houver vídeo em andamento. Para baixar um zip `CONCLUIDO`, ela pede um link temporário ao serviço de vídeos, que confere o dono e devolve uma URL válida por poucos minutos; o serviço transmite o zip do MinIO em streaming. O vídeo original é apagado na conclusão; uma rotina periódica apaga os arquivos vencidos, e o download de um zip expirado responde `410 Gone`.
 
-Os detalhes pendentes (DP01 a DP04) serão definidos na etapa de contratos, antes da implementação.
+Os nomes e formatos exatos das rotas e dos eventos serão definidos nos contratos (etapa 2).
 
 ### 9.3 Estrutura de pastas (monorepo)
 
@@ -408,11 +419,11 @@ fiapx-processador-videos/
 │   ├── processador/
 │   └── notificacao/
 ├── infra/
-│   ├── banco_de_dados/            # Scripts SQL de criação e migrações
+│   ├── banco_de_dados/            # Criação dos schemas e de um usuário de banco por serviço
 │   ├── mensageria/                # Exchanges, filas, filas de nova tentativa e DLQ
 │   ├── armazenamento/             # Criação do bucket do MinIO
 │   ├── monitoramento/             # Prometheus e painéis do Grafana
-│   ├── proxy/                     # Configuração do proxy reverso
+│   ├── proxy/                     # Configuração do nginx
 │   └── kubernetes/                # Manifestos e configuração da escala automática
 └── .github/workflows/             # CI/CD
 ```
@@ -424,6 +435,7 @@ servicos/videos/
 ├── go.mod
 ├── Dockerfile
 ├── cmd/servidor/main.go           # Só monta as dependências e inicia o serviço
+├── migracoes/                     # Arquivos SQL numerados, só para a frente, do schema deste serviço
 └── internal/
     ├── dominio/                   # Go puro: entidades, máquina de estados, regras, erros, interfaces de repositório
     ├── casosdeuso/                # Go puro: EnviarVideo, ListarStatusVideos, BaixarArquivoFrames...
@@ -438,13 +450,13 @@ servicos/videos/
 ### 10.1 Etapas
 
 1. **Ambiente, repositório e convenções:** Go, ffmpeg, Git, GitHub, `CONTRIBUTING.md` com as convenções do time e **CI básico** (`gofmt`, `go vet`, `go test -cover` com o resumo da cobertura), ativado assim que existir o primeiro módulo Go.
-2. **Arquitetura e contratos:** documentação (C4, sequências, ADRs), OpenAPI das rotas, formato dos eventos, modelo de dados e as decisões pendentes DP01 a DP07. Com os contratos prontos, as frentes trabalham em paralelo.
+2. **Arquitetura e contratos:** decisões DP01 a DP07 e DP09 (aprovadas em 14/12/2026), documentação (C4, sequências, ADRs), OpenAPI das rotas, formato dos eventos e modelo de dados. Com os contratos prontos, as frentes trabalham em paralelo.
 3. **Infraestrutura local:** `docker-compose.yml` com PostgreSQL, RabbitMQ, Redis, MinIO e Mailpit, volumes persistentes, script de criação do banco, topologia do RabbitMQ e criação do bucket.
 4. Serviço de autenticação.
-5. Serviço de vídeos (upload, outbox, máquina de estados, status, cache, download, retenção).
+5. Serviço de vídeos (upload, outbox, máquina de estados, status, cache, link temporário de download, pedido de notificação, retenção).
 6. Processador de vídeos (consumo, ffprobe, ffmpeg, zip, tentativas, desligamento gracioso).
 7. Serviço de notificação.
-8. Proxy reverso e página web (com progresso do envio).
+8. nginx e página web (com progresso do envio, polling da lista e download por link temporário).
 9. Monitoramento (métricas, Prometheus, painéis do Grafana).
 10. Entrega contínua: imagens multi-arquitetura publicadas no GHCR (e, se houver tempo, o teste de ponta a ponta no kind dentro do CI).
 11. Kubernetes com kind e escala automática (DP08 no início desta etapa).
