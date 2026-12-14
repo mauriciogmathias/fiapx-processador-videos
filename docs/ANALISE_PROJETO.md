@@ -309,6 +309,7 @@ Dizem **como** os requisitos (do PDF e levantados) são atendidos.
 | Clean Architecture em cada serviço, testes unitários de domínio e casos de uso, testes de integração dos adaptadores, teste de carga | RC01, RC03, RT04 |
 | Cobertura medida com `go test -cover` (biblioteca padrão) e exibida no resumo do pipeline | RL13 |
 | CI desde a primeira etapa: `gofmt`, `go vet` e `go test -cover` a cada push e PR | RT04, RT05 |
+| **Fluxo de branches:** `main` e `develop` permanentes, sem commits diretos. O trabalho é feito em branches `<tipo>/<descricao>` criadas a partir da `develop`, que voltam a ela por PR; a `develop` chega à `main` por PR. Detalhes no `CONTRIBUTING.md` | RT03, RT05, RC03 |
 | Entrega contínua das imagens no GitHub Container Registry a cada merge na `main`, com **imagens multi-arquitetura** (`linux/amd64` e `linux/arm64`, com `docker buildx`), porque o desenvolvimento é em Mac arm64 e o avaliador pode usar qualquer uma das duas. Conferir que os pacotes publicados no GHCR estão **públicos** (podem nascer privados mesmo com o repositório público) | RT05, entregáveis |
 | Deploy no kind por comando documentado | RT05 |
 | *(Desejável)* Job no GitHub Actions que cria um cluster kind, faz o deploy das imagens recém-publicadas e roda um teste de ponta a ponta: cadastro → envio → `CONCLUIDO` → download; vídeo inválido → `ERRO` → e-mail no Mailpit | RT04, RT05 |

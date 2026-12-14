@@ -74,6 +74,23 @@ Convenções do time para todo código, teste, commit e Pull Request deste repos
   - com cobertura: `go test -cover ./...`
   - um subteste: `go test ./internal/casosdeuso -run 'TestEnviarVideo/deve_rejeitar_video_maior_que_o_limite_de_tamanho'` (no `-run`, os espaços do nome viram `_`)
 
+## Branches
+
+- `main` e `develop` são **permanentes** e ninguém faz commit direto nelas. As duas são protegidas no GitHub: o push direto é recusado, inclusive para administradores, e push forçado e exclusão estão bloqueados. O merge do PR não exige aprovação.
+  - `main`: versão estável, a que será entregue. Recebe código **só por PR vindo da `develop`**.
+  - `develop`: integração do trabalho do time. Recebe código **só por PR vindo das branches de trabalho**.
+- Todo trabalho começa numa branch criada a partir da `develop` atualizada e volta para ela por PR:
+
+  ```bash
+  git switch develop
+  git pull
+  git switch -c feat/envio-varios-videos
+  ```
+
+- Nome da branch: `<tipo>/<descricao>`, com os mesmos tipos dos commits (`feat`, `fix`, `test`, `docs`, `chore`...), em português, sem acento, com as palavras separadas por hífen. Exemplos: `feat/envio-varios-videos`, `fix/transicao-status-fora-de-ordem`, `docs/fluxo-de-branches`.
+- Todos os PRs são integrados com **merge commit**, que preserva os commits pequenos de cada branch. *Squash* e *rebase* estão desativados no repositório. No PR da `develop` para a `main`, o *squash* faria as duas branches divergirem e geraria conflitos nos PRs seguintes.
+- A branch de trabalho **não** é apagada automaticamente depois do merge. A exclusão é feita manualmente, depois, por quem for responsável por ela.
+
 ## Git e Pull Requests
 
 - Commits pequenos, cada um com uma única mudança lógica.
