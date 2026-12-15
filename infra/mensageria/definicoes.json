@@ -1,0 +1,155 @@
+{
+  "exchanges": [
+    {
+      "name": "fiapx.eventos",
+      "vhost": "/",
+      "type": "topic",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {}
+    },
+    {
+      "name": "fiapx.mensagens-mortas",
+      "vhost": "/",
+      "type": "topic",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {}
+    }
+  ],
+  "queues": [
+    {
+      "name": "processador.videos-enviados",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum",
+        "x-delivery-limit": 3,
+        "x-delayed-retry-type": "all",
+        "x-delayed-retry-min": 30000,
+        "x-delayed-retry-max": 300000,
+        "x-dead-letter-exchange": "fiapx.mensagens-mortas",
+        "x-dead-letter-strategy": "at-least-once",
+        "x-overflow": "reject-publish",
+        "x-consumer-timeout": 600000
+      }
+    },
+    {
+      "name": "videos.eventos-status",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum",
+        "x-delivery-limit": 3,
+        "x-delayed-retry-type": "all",
+        "x-delayed-retry-min": 30000,
+        "x-delayed-retry-max": 300000,
+        "x-dead-letter-exchange": "fiapx.mensagens-mortas",
+        "x-dead-letter-strategy": "at-least-once",
+        "x-overflow": "reject-publish"
+      }
+    },
+    {
+      "name": "notificacao.pedidos",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum",
+        "x-delivery-limit": 3,
+        "x-delayed-retry-type": "all",
+        "x-delayed-retry-min": 30000,
+        "x-delayed-retry-max": 300000,
+        "x-dead-letter-exchange": "fiapx.mensagens-mortas",
+        "x-dead-letter-strategy": "at-least-once",
+        "x-overflow": "reject-publish"
+      }
+    },
+    {
+      "name": "videos.mensagens-mortas",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum",
+        "x-delivery-limit": 7,
+        "x-delayed-retry-type": "all",
+        "x-delayed-retry-min": 30000,
+        "x-delayed-retry-max": 300000,
+        "x-dead-letter-exchange": "fiapx.mensagens-mortas",
+        "x-dead-letter-strategy": "at-least-once",
+        "x-overflow": "reject-publish",
+        "x-dead-letter-routing-key": "inspecao"
+      }
+    },
+    {
+      "name": "inspecao.mensagens-mortas",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {
+        "x-queue-type": "quorum"
+      }
+    }
+  ],
+  "bindings": [
+    {
+      "source": "fiapx.eventos",
+      "vhost": "/",
+      "destination": "processador.videos-enviados",
+      "destination_type": "queue",
+      "routing_key": "video.enviado",
+      "arguments": {}
+    },
+    {
+      "source": "fiapx.eventos",
+      "vhost": "/",
+      "destination": "videos.eventos-status",
+      "destination_type": "queue",
+      "routing_key": "video.processando",
+      "arguments": {}
+    },
+    {
+      "source": "fiapx.eventos",
+      "vhost": "/",
+      "destination": "videos.eventos-status",
+      "destination_type": "queue",
+      "routing_key": "video.processado",
+      "arguments": {}
+    },
+    {
+      "source": "fiapx.eventos",
+      "vhost": "/",
+      "destination": "videos.eventos-status",
+      "destination_type": "queue",
+      "routing_key": "video.falhou",
+      "arguments": {}
+    },
+    {
+      "source": "fiapx.eventos",
+      "vhost": "/",
+      "destination": "notificacao.pedidos",
+      "destination_type": "queue",
+      "routing_key": "notificacao.solicitada",
+      "arguments": {}
+    },
+    {
+      "source": "fiapx.mensagens-mortas",
+      "vhost": "/",
+      "destination": "videos.mensagens-mortas",
+      "destination_type": "queue",
+      "routing_key": "video.enviado",
+      "arguments": {}
+    },
+    {
+      "source": "fiapx.mensagens-mortas",
+      "vhost": "/",
+      "destination": "inspecao.mensagens-mortas",
+      "destination_type": "queue",
+      "routing_key": "#",
+      "arguments": {}
+    }
+  ]
+}
