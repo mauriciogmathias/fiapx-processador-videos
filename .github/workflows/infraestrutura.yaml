@@ -1,0 +1,53 @@
+name: Infraestrutura
+
+# Sobe a infraestrutura do compose.yaml e roda as verificacoes de infra/testes sempre que
+# ela muda. O runner e Linux x64; as imagens fixadas tem versoes para amd64 e arm64.
+on:
+  pull_request:
+    paths:
+      - compose.yaml
+      - .env.example
+      - infra/**
+      - .github/workflows/infraestrutura.yaml
+  push:
+    branches: [develop, main]
+    paths:
+      - compose.yaml
+      - .env.example
+      - infra/**
+      - .github/workflows/infraestrutura.yaml
+
+permissions:
+  contents: read
+
+jobs:
+  verificar:
+    name: Sobe e verifica a infraestrutura local
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Baixa o codigo
+        uses: actions/checkout@v7.0.1
+
+      - name: Verifica os scripts com o shellcheck
+        run: shellcheck infra/criar_arquivo_env.sh infra/banco_de_dados/*.sh infra/testes/*.sh
+
+      - name: Cria o .env com segredos aleatorios
+        run: infra/criar_arquivo_env.sh
+
+      - name: Valida o compose.yaml
+        run: docker compose config --quiet
+
+      - name: Sobe a infraestrutura
+        run: docker compose up --detach --wait
+
+      - name: Roda as verificacoes
+        run: infra/testes/verificar_infraestrutura.sh
+
+      - name: Mostra os logs em caso de falha
+        if: failure()
+        run: docker compose logs --no-color
+
+      - name: Derruba a infraestrutura e apaga os volumes
+        if: always()
+        run: docker compose down --volumes
