@@ -363,9 +363,9 @@ A regra do projeto é usar a biblioteca padrão e só aceitar dependência exter
 | Migrações | Arquivos SQL e rotina própria em Go, com *advisory lock* | Aprovado, sem dependência (DP06) |
 | Redis | Cliente mínimo escrito à mão (o protocolo RESP é texto simples), na camada de infraestrutura | Aprovado, sem dependência (faixa desejável) |
 | Métricas Prometheus | Formato de exposição em texto, escrito à mão (contadores, medidores e histogramas simples) | Aprovado, sem dependência (painéis elaborados na faixa desejável) |
-| PostgreSQL | Driver externo (por exemplo, `pgx`): protocolo binário | A propor na etapa |
+| PostgreSQL | `pgx` (MIT, 5 módulos indiretos), usado só como driver da interface `database/sql` da biblioteca padrão: o protocolo é binário e exige autenticação SCRAM | Aprovado em 14/12/2026 |
 | RabbitMQ (AMQP 1.0) | `rabbitmq-amqp-go-client`, cliente oficial recomendado pela equipe do RabbitMQ para aplicações novas, com reconexão automática; traz dependências indiretas (cliente AMQP 1.0 da Azure, OpenTelemetry, entre outras) | Aprovado em 14/12/2026 (DP11) |
-| Armazenamento S3 | Cliente externo, candidato `minio-go` (Apache 2.0, mantido, compatível com qualquer servidor S3): a assinatura SigV4 é criptográfica e arriscada de fazer à mão | A propor na etapa |
+| Armazenamento S3 | `minio-go` (Apache 2.0, mantido, compatível com qualquer servidor S3; 18 módulos indiretos, isolados na infraestrutura): a assinatura SigV4 e o envio em partes, necessário porque o tamanho do vídeo só é conhecido no fim do upload, são arriscados de fazer à mão | Aprovado em 14/12/2026 |
 | Proxy reverso | nginx, imagem oficial com versão fixada: componente de infraestrutura, fora do código | Aprovado (DP05) |
 | Lint | golangci-lint v2.16.0: ferramenta de CI, fora do código e do `go.mod` | Aprovado (DP07) |
 
@@ -430,7 +430,8 @@ fiapx-processador-videos/
 ├── infra/
 │   ├── banco_de_dados/            # Criação dos schemas e de um usuário de banco por serviço
 │   ├── mensageria/                # Arquivo de definições do RabbitMQ: exchanges, filas e mensagens mortas
-│   ├── armazenamento/             # Criação do bucket e das credenciais no armazenamento de objetos
+│   ├── testes/                    # Verificação da infraestrutura local, também rodada no CI
+│   ├── criar_arquivo_env.sh       # Cria o .env com segredos aleatórios a partir do .env.example
 │   ├── monitoramento/             # Prometheus e painéis do Grafana
 │   ├── proxy/                     # Configuração do nginx
 │   └── kubernetes/                # Manifestos e configuração da escala automática

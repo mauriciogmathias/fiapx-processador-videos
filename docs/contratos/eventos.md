@@ -2,7 +2,7 @@
 
 Como os serviços conversam pela fila: exchanges, filas e o formato de cada mensagem. Decisões em [ADR 0003](../adr/0003-mensageria-sem-perda-de-pedidos.md), [ADR 0004](../adr/0004-maquina-de-estados-e-idempotencia.md), [ADR 0010](../adr/0010-notificacao-pedida-pelo-servico-de-videos.md) e [ADR 0018](../adr/0018-amqp-1-0-e-espera-embutida-nas-novas-tentativas.md).
 
-Os serviços usam o protocolo **AMQP 1.0**, com o cliente oficial `rabbitmq-amqp-go-client`, num RabbitMQ da série **4.4**. A topologia abaixo é criada pelo arquivo de definições do RabbitMQ, carregado na subida do broker; os serviços não declaram filas.
+Os serviços usam o protocolo **AMQP 1.0**, com o cliente oficial `rabbitmq-amqp-go-client`, num RabbitMQ da série **4.4**. A topologia abaixo está em [`infra/mensageria/definicoes.json`](../../infra/mensageria/definicoes.json), importado pelo próprio container logo depois que o broker sobe (carregá-lo pela configuração impediria a criação do usuário da aplicação, que vem das variáveis de ambiente); os serviços não declaram filas.
 
 ## Topologia
 

@@ -20,12 +20,30 @@ A análise completa dos requisitos, as decisões de projeto e o plano de trabalh
 
 ## Como executar
 
-> Em construção. Esta seção será completada conforme os serviços forem implementados.
+> Em construção. Por enquanto, sobe só a infraestrutura; os serviços entram nas próximas etapas.
 
 ### Pré-requisitos
 
-- Docker (com Docker Compose)
+- Docker com Docker Compose 2.30 ou superior
 - Go 1.27 ou superior, para desenvolver e rodar os testes localmente
+
+### Infraestrutura local
+
+```sh
+infra/criar_arquivo_env.sh          # cria o .env com senhas aleatórias (só na primeira vez)
+docker compose up --detach --wait   # sobe e espera todos ficarem saudáveis
+infra/testes/verificar_infraestrutura.sh   # opcional: confere tudo (recria os containers)
+```
+
+| Componente | Endereço nesta máquina | Uso |
+|---|---|---|
+| PostgreSQL 18 | `127.0.0.1:5432`, banco `fiapx` | Um schema e um usuário por serviço |
+| RabbitMQ 4.4 | `127.0.0.1:5672` (AMQP) e http://127.0.0.1:15672 (painel) | Usuário e senha no `.env` |
+| Redis 8 | `127.0.0.1:6379` | Cache da listagem, com senha |
+| SeaweedFS | http://127.0.0.1:8333 (API S3) | Bucket `fiapx-arquivos` |
+| Mailpit | `127.0.0.1:1025` (SMTP) e http://127.0.0.1:8025 (caixa de entrada) | E-mails de teste |
+
+Para parar: `docker compose down`. Para apagar também os dados: `docker compose down --volumes`.
 
 ## Documentação
 

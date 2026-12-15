@@ -10,7 +10,7 @@ Tabelas de cada serviço, chaves do cache e organização dos arquivos no armaze
 | `videos` | `usuario_videos` | Serviço de vídeos |
 | `notificacao` | `usuario_notificacao` | Serviço de notificação |
 
-Cada usuário de banco só tem permissão no próprio schema. O processador não tem banco. Não há chave estrangeira entre schemas: o `id_usuario` guardado pelo serviço de vídeos é uma referência lógica, vinda do token.
+Cada usuário de banco só tem permissão no próprio schema. Os schemas e os usuários são criados por [`infra/banco_de_dados/criar_schemas_e_usuarios.sh`](../../infra/banco_de_dados/criar_schemas_e_usuarios.sh) na primeira subida do PostgreSQL; as tabelas, pelas migrações de cada serviço. O processador não tem banco. Não há chave estrangeira entre schemas: o `id_usuario` guardado pelo serviço de vídeos é uma referência lógica, vinda do token.
 
 Cada schema tem a sua tabela de controle das migrações, `migracoes_aplicadas` (`versao` inteiro como chave, `nome` e `aplicada_em`).
 

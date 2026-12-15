@@ -1,0 +1,121 @@
+# Infraestrutura local do FIAP X. Os servicos e o nginx entram neste arquivo nas proximas etapas.
+# Uso: infra/criar_arquivo_env.sh && docker compose up -d --wait
+# As portas ficam presas ao 127.0.0.1: acessiveis so desta maquina.
+name: fiapx
+
+services:
+  postgres:
+    image: postgres:18.7-alpine3.25
+    environment:
+      POSTGRES_DB: fiapx
+      POSTGRES_USER: administrador
+      POSTGRES_PASSWORD: ${SENHA_ADMINISTRADOR_BANCO:?defina no .env}
+      SENHA_BANCO_AUTENTICACAO: ${SENHA_BANCO_AUTENTICACAO:?defina no .env}
+      SENHA_BANCO_VIDEOS: ${SENHA_BANCO_VIDEOS:?defina no .env}
+      SENHA_BANCO_NOTIFICACAO: ${SENHA_BANCO_NOTIFICACAO:?defina no .env}
+    volumes:
+      # A partir do PostgreSQL 18, o volume da imagem oficial e /var/lib/postgresql (nao mais .../data)
+      - dados-postgres:/var/lib/postgresql
+      - ./infra/banco_de_dados:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      # Pela rede, e nao pelo socket, para nao dar pronto durante a criacao inicial do banco
+      test: ["CMD", "pg_isready", "--host", "127.0.0.1", "--username", "administrador", "--dbname", "fiapx"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  rabbitmq:
+    image: rabbitmq:4.4.1-management
+    # O nome do no do RabbitMQ vem do hostname; fixo, ele reencontra os dados do volume ao ser recriado
+    hostname: rabbitmq
+    # Todos os comandos rodam como o usuario do broker: um comando como root criaria o cookie
+    # do Erlang com o dono errado e derrubaria o broker na subida
+    user: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${USUARIO_RABBITMQ:?defina no .env}
+      RABBITMQ_DEFAULT_PASS: ${SENHA_RABBITMQ:?defina no .env}
+    volumes:
+      - dados-rabbitmq:/var/lib/rabbitmq
+      - ./infra/mensageria/definicoes.json:/etc/rabbitmq/definicoes.json:ro
+    # Carregar as definicoes na configuracao impediria a criacao do usuario acima;
+    # por isso a topologia e importada logo depois que o broker sobe (a importacao e idempotente).
+    # O await_startup desiste se o no ainda nao existe: tenta por ate 2 minutos (60 x 2 s)
+    post_start:
+      - command:
+          - sh
+          - -c
+          - >-
+            for tentativa in $$(seq 1 60); do
+            rabbitmqctl -q await_startup 2>/dev/null
+            && exec rabbitmqctl -q import_definitions /etc/rabbitmq/definicoes.json;
+            sleep 2;
+            done;
+            exit 1
+    ports:
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
+    healthcheck:
+      # So fica saudavel com a topologia importada
+      test: ["CMD-SHELL", "rabbitmq-diagnostics -q check_port_connectivity && rabbitmqctl -q list_queues name | grep -qx inspecao.mensagens-mortas"]
+      interval: 10s
+      timeout: 30s
+      retries: 12
+      start_period: 20s
+    restart: unless-stopped
+
+  redis:
+    image: redis:8.6.10-alpine
+    # So cache (a listagem le do PostgreSQL se o Redis cair): sem gravacao em disco
+    command: ["redis-server", "--requirepass", "${SENHA_REDIS:?defina no .env}", "--save", "", "--appendonly", "no"]
+    environment:
+      REDISCLI_AUTH: ${SENHA_REDIS:?defina no .env}
+    ports:
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -qx PONG"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.57
+    # Modo de no unico para desenvolvimento; cria o bucket na subida e desliga o que nao usamos
+    command:
+      - mini
+      - -dir=/data
+      - -bucket=fiapx-arquivos
+      - -s3.autoCreateBucket=false
+      - -admin.ui=false
+      - -webdav=false
+      - -mq.broker=false
+    environment:
+      # Com credencial definida, a API S3 exige autenticacao desde a subida
+      AWS_ACCESS_KEY_ID: ${CHAVE_ACESSO_ARMAZENAMENTO:?defina no .env}
+      AWS_SECRET_ACCESS_KEY: ${CHAVE_SECRETA_ARMAZENAMENTO:?defina no .env}
+    volumes:
+      - dados-seaweedfs:/data
+    ports:
+      - "127.0.0.1:8333:8333"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8333/healthz"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+    restart: unless-stopped
+
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    # SMTP de teste (1025) e caixa de entrada web (8025); a verificacao de saude vem da imagem
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
+    restart: unless-stopped
+
+volumes:
+  dados-postgres:
+  dados-rabbitmq:
+  dados-seaweedfs:

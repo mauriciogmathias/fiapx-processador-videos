@@ -29,4 +29,4 @@ Os serviços acessam o armazenamento só pela API S3, atrás de uma interface do
 
 - Como o acesso é só pela API S3, trocar o servidor não muda o código dos serviços.
 - Onde ADRs anteriores citam o MinIO, leia "armazenamento de objetos (SeaweedFS)".
-- A criação do bucket e das credenciais faz parte dos scripts de criação de recursos.
+- No `compose.yaml`, o SeaweedFS roda no modo de nó único para desenvolvimento (`weed mini`), que cria o bucket na subida. A credencial vem de variáveis de ambiente e, por estar definida desde a subida, a API S3 nunca fica aberta sem autenticação.
