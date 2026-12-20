@@ -1,0 +1,46 @@
+// Package respostahttp escreve as respostas JSON da API, com o corpo de erro comum a todos os
+// servicos (docs/contratos/README.md): um codigo estavel e uma mensagem para o usuario.
+package respostahttp
+
+import (
+	"encoding/json/v2"
+	"log/slog"
+	"net/http"
+)
+
+type CorpoErro struct {
+	Codigo   string `json:"codigo"`
+	Mensagem string `json:"mensagem"`
+}
+
+const (
+	CodigoErroInterno   = "ERRO_INTERNO"
+	mensagemErroInterno = "Ocorreu um erro inesperado. Tente novamente em instantes."
+)
+
+// Escritor registra no log as falhas de escrita, que nao tem mais como chegar ao cliente.
+type Escritor struct {
+	registrador *slog.Logger
+}
+
+func NovoEscritor(registrador *slog.Logger) *Escritor {
+	return &Escritor{registrador: registrador}
+}
+
+func (escritor *Escritor) EscreverJson(escritorResposta http.ResponseWriter, codigoStatus int, corpo any) {
+	escritorResposta.Header().Set("Content-Type", "application/json; charset=utf-8")
+	escritorResposta.WriteHeader(codigoStatus)
+	if erro := json.MarshalWrite(escritorResposta, corpo); erro != nil {
+		escritor.registrador.Warn("falha ao escrever a resposta JSON", "erro", erro)
+	}
+}
+
+func (escritor *Escritor) EscreverErro(escritorResposta http.ResponseWriter, codigoStatus int, codigo string, mensagem string) {
+	escritor.EscreverJson(escritorResposta, codigoStatus, CorpoErro{Codigo: codigo, Mensagem: mensagem})
+}
+
+// EscreverErroInterno registra a causa no log e devolve ao cliente so uma mensagem generica.
+func (escritor *Escritor) EscreverErroInterno(escritorResposta http.ResponseWriter, requisicao *http.Request, causa error) {
+	escritor.registrador.Error("erro interno", "metodo", requisicao.Method, "caminho", requisicao.URL.Path, "erro", causa)
+	escritor.EscreverErro(escritorResposta, http.StatusInternalServerError, CodigoErroInterno, mensagemErroInterno)
+}
