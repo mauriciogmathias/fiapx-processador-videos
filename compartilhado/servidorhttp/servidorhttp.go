@@ -60,7 +60,9 @@ func atenderAteEncerramento(contexto context.Context, servidor *http.Server, ouv
 	case <-contexto.Done():
 	}
 
-	contextoEncerramento, cancelar := context.WithTimeout(context.Background(), tempoMaximoEncerramento)
+	// O contexto recebido ja foi cancelado: usado direto, o Shutdown cortaria as requisicoes em
+	// andamento em vez de esperar por elas.
+	contextoEncerramento, cancelar := context.WithTimeout(context.WithoutCancel(contexto), tempoMaximoEncerramento)
 	defer cancelar()
 	if erro := servidor.Shutdown(contextoEncerramento); erro != nil {
 		return fmt.Errorf("encerrar servidor HTTP: %w", erro)
