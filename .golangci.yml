@@ -1,0 +1,15 @@
+# Configuracao do golangci-lint v2 para todos os modulos Go do repositorio (ADR 0014).
+version: "2"
+
+linters:
+  default: none
+  enable:
+    - errcheck
+    - govet
+    - ineffassign
+    - staticcheck
+    - unused
+
+formatters:
+  enable:
+    - gofmt

@@ -1,0 +1,146 @@
+name: Go
+
+# Para cada modulo Go: formatacao, go vet, golangci-lint e testes com cobertura no resumo do
+# pipeline (os de integracao usam um PostgreSQL descartavel). Depois, os testes ponta a ponta
+# do servico de autenticacao no ambiente do compose.yaml.
+on:
+  pull_request:
+    paths: &caminhos_go
+      - go.work
+      - go.work.sum
+      - .golangci.yml
+      - compartilhado/**
+      - servicos/**
+      - .dockerignore
+      - compose.yaml
+      - .env.example
+      - infra/criar_arquivo_env.sh
+      - infra/banco_de_dados/**
+      - .github/workflows/go.yaml
+  push:
+    branches: [develop, main]
+    paths: *caminhos_go
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    # Com bash explicito o GitHub liga o pipefail: uma falha antes do tee derruba o passo
+    shell: bash
+
+jobs:
+  verificar-modulo:
+    name: Verifica ${{ matrix.modulo }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        modulo: [compartilhado, servicos/autenticacao]
+    services:
+      postgres:
+        image: postgres:18.7-alpine3.25
+        env:
+          POSTGRES_DB: fiapx
+          POSTGRES_USER: administrador
+          # Banco descartavel, que so existe durante o job e so o runner alcanca: sem senha
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready --username administrador --dbname fiapx"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      URL_BANCO_TESTES: postgres://administrador@localhost:5432/fiapx?sslmode=disable
+    defaults:
+      run:
+        working-directory: ${{ matrix.modulo }}
+    steps:
+      - name: Baixa o codigo
+        uses: actions/checkout@v7.0.1
+
+      - name: Instala o Go do go.mod
+        uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: ${{ matrix.modulo }}/go.mod
+          cache-dependency-path: ${{ matrix.modulo }}/go.sum
+
+      - name: Confere a formatacao com o gofmt
+        run: |
+          arquivos_fora_do_padrao=$(gofmt -l .)
+          if [ -n "$arquivos_fora_do_padrao" ]; then
+            echo "Arquivos fora do padrao do gofmt:"
+            echo "$arquivos_fora_do_padrao"
+            exit 1
+          fi
+
+      - name: Roda o go vet
+        run: go vet ./...
+
+      - name: Roda o golangci-lint
+        uses: golangci/golangci-lint-action@v9.3.0
+        with:
+          version: v2.16.0
+          working-directory: ${{ matrix.modulo }}
+
+      - name: Roda os testes com cobertura
+        run: go test -count=1 -cover -coverprofile=cobertura.out ./... | tee resultado_testes.txt
+
+      - name: Publica a cobertura no resumo
+        run: |
+          {
+            echo "### Cobertura de \`${{ matrix.modulo }}\`"
+            echo
+            echo '```'
+            grep -E '^(ok|FAIL)' resultado_testes.txt
+            echo
+            go tool cover -func=cobertura.out | tail -1
+            echo '```'
+          } >>"$GITHUB_STEP_SUMMARY"
+
+  ponta-a-ponta:
+    name: Testa a autenticacao no ambiente do compose
+    needs: verificar-modulo
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Baixa o codigo
+        uses: actions/checkout@v7.0.1
+
+      - name: Instala o Go do go.mod
+        uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: servicos/autenticacao/go.mod
+          cache-dependency-path: servicos/autenticacao/go.sum
+
+      - name: Cria o .env com segredos e chaves do token
+        run: infra/criar_arquivo_env.sh
+
+      - name: Sobe o servico de autenticacao e o banco
+        run: docker compose up --detach --wait --build autenticacao
+
+      - name: Roda os testes ponta a ponta
+        working-directory: servicos/autenticacao
+        run: |
+          set -a
+          . ../../.env
+          set +a
+          export URL_SERVICO_AUTENTICACAO=http://127.0.0.1:8081
+          export URL_BANCO_TESTES="postgres://administrador:${SENHA_ADMINISTRADOR_BANCO}@127.0.0.1:5432/fiapx?sslmode=disable"
+          go test -count=1 -v ./testes/... | tee resultado_ponta_a_ponta.txt
+          # Um teste pulado aqui significa variavel faltando: deve falhar, nao passar em silencio
+          if grep -q -- '--- SKIP' resultado_ponta_a_ponta.txt; then
+            echo "Algum teste ponta a ponta foi pulado."
+            exit 1
+          fi
+
+      - name: Mostra os logs em caso de falha
+        if: failure()
+        run: docker compose logs --no-color
+
+      - name: Derruba o ambiente e apaga os volumes
+        if: always()
+        run: docker compose down --volumes
