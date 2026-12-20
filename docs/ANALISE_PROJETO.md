@@ -358,16 +358,22 @@ A regra do projeto é usar a biblioteca padrão e só aceitar dependência exter
 |---|---|---|
 | Hash de senha | `crypto/pbkdf2` (biblioteca padrão) | Aprovado, sem dependência |
 | UUID | Pacote `uuid` (biblioteca padrão do Go 1.27), versão 7 | Aprovado, sem dependência |
-| JWT | `crypto/ed25519` + `encoding/base64` + `encoding/json` (biblioteca padrão), com testes de assinatura, algoritmo e expiração | Aprovado, sem dependência (DP03) |
+| JWT | `crypto/ed25519` + `encoding/base64` + `encoding/json/v2` (biblioteca padrão; a documentação do Go recomenda o v2 para código novo, e ele recusa nomes repetidos e UTF-8 inválido), com testes de assinatura, algoritmo e expiração | Aprovado, sem dependência (DP03) |
 | Token de download | `crypto/hmac` (biblioteca padrão) | Aprovado, sem dependência (DP02) |
 | Migrações | Arquivos SQL e rotina própria em Go, com *advisory lock* | Aprovado, sem dependência (DP06) |
 | Redis | Cliente mínimo escrito à mão (o protocolo RESP é texto simples), na camada de infraestrutura | Aprovado, sem dependência (faixa desejável) |
 | Métricas Prometheus | Formato de exposição em texto, escrito à mão (contadores, medidores e histogramas simples) | Aprovado, sem dependência (painéis elaborados na faixa desejável) |
-| PostgreSQL | `pgx` (MIT, 5 módulos indiretos), usado só como driver da interface `database/sql` da biblioteca padrão: o protocolo é binário e exige autenticação SCRAM | Aprovado em 14/12/2026 |
+| PostgreSQL | `pgx` (MIT, 5 módulos indiretos), usado só como driver da interface `database/sql` da biblioteca padrão: o protocolo é binário e exige autenticação SCRAM. Importado em um único pacote, `compartilhado/bancodedados` | Aprovado em 14/12/2026 |
 | RabbitMQ (AMQP 1.0) | `rabbitmq-amqp-go-client`, cliente oficial recomendado pela equipe do RabbitMQ para aplicações novas, com reconexão automática; traz dependências indiretas (cliente AMQP 1.0 da Azure, OpenTelemetry, entre outras) | Aprovado em 14/12/2026 (DP11) |
 | Armazenamento S3 | `minio-go` (Apache 2.0, mantido, compatível com qualquer servidor S3; 18 módulos indiretos, isolados na infraestrutura): a assinatura SigV4 e o envio em partes, necessário porque o tamanho do vídeo só é conhecido no fim do upload, são arriscados de fazer à mão | Aprovado em 14/12/2026 |
 | Proxy reverso | nginx, imagem oficial com versão fixada: componente de infraestrutura, fora do código | Aprovado (DP05) |
 | Lint | golangci-lint v2.16.0: ferramenta de CI, fora do código e do `go.mod` | Aprovado (DP07) |
+
+**Versões fixadas (aprovadas em 14/12/2026):**
+
+- Módulos Go: `pgx` v5.11.0 e `minio-go` v7.4.1.
+- Imagens da infraestrutura: PostgreSQL 18.7 (não a 19.0, ainda fora dos testes do `pgx`), RabbitMQ 4.4.1 com o painel de gestão, SeaweedFS 4.57, Redis 8.6.10, nginx 1.30.9, Mailpit v1.35.1, Prometheus v3.17.0 e Grafana 13.3.3.
+- Imagens dos serviços: compilação em `golang:1.27.5-alpine3.25` e execução em `alpine:3.25`, com usuário sem privilégios de uid e gid fixos (10001); o processador usa o ffmpeg 9.1 do Alpine.
 
 ---
 
@@ -419,7 +425,9 @@ fiapx-processador-videos/
 ├── README.md
 ├── CONTRIBUTING.md                # Convenções do time
 ├── compose.yaml                   # Sistema completo para desenvolvimento
-├── go.work                        # Workspace Go com um módulo por serviço
+├── go.work                        # Workspace Go: o módulo compartilhado e um módulo por serviço
+├── .golangci.yml                  # Linters do golangci-lint, para todos os módulos
+├── compartilhado/                 # Código usado por mais de um serviço: token de acesso, migrações, HTTP, configuração, conexão com o banco
 ├── docs/                          # Análise, arquitetura (C4, sequências), ADRs, OpenAPI, roteiro do vídeo
 ├── web/                           # Página web (HTML, CSS e JS puros)
 ├── servicos/
@@ -431,7 +439,7 @@ fiapx-processador-videos/
 │   ├── banco_de_dados/            # Criação dos schemas e de um usuário de banco por serviço
 │   ├── mensageria/                # Arquivo de definições do RabbitMQ: exchanges, filas e mensagens mortas
 │   ├── testes/                    # Verificação da infraestrutura local, também rodada no CI
-│   ├── criar_arquivo_env.sh       # Cria o .env com segredos aleatórios a partir do .env.example
+│   ├── criar_arquivo_env.sh       # Cria ou completa o .env com segredos aleatórios e as chaves do token
 │   ├── monitoramento/             # Prometheus e painéis do Grafana
 │   ├── proxy/                     # Configuração do nginx
 │   └── kubernetes/                # Manifestos e configuração da escala automática
@@ -446,6 +454,7 @@ servicos/videos/
 ├── Dockerfile
 ├── cmd/servidor/main.go           # Só monta as dependências e inicia o serviço
 ├── migracoes/                     # Arquivos SQL numerados, só para a frente, do schema deste serviço
+├── testes/                        # Testes ponta a ponta, com o serviço rodando no compose
 └── internal/
     ├── dominio/                   # Go puro: entidades, máquina de estados, regras, erros, interfaces de repositório
     ├── casosdeuso/                # Go puro: EnviarVideo, ListarStatusVideos, BaixarArquivoFrames...

@@ -21,7 +21,8 @@ Os contratos são a referência entre as frentes de trabalho: com eles definidos
   { "codigo": "ARQUIVO_MUITO_GRANDE", "mensagem": "O vídeo excede o limite de 500 MB." }
   ```
 
-- **Rotas internas:** cada serviço expõe `GET /saude` e `GET /metricas` só na rede interna. Elas não passam pelo nginx e por isso não aparecem no OpenAPI.
+- **Erros comuns a todos os serviços:** `NAO_ENCONTRADO` (404) para rota inexistente e `ERRO_INTERNO` (500) para falha inesperada, com mensagem genérica; a causa fica só no log.
+- **Rotas internas:** cada serviço expõe `GET /saude` e `GET /metricas` só na rede interna. Elas não passam pelo nginx e por isso não aparecem no OpenAPI. A saúde responde `200 {"situacao": "disponivel"}` ou, sem as dependências (como o banco), `503 {"situacao": "indisponivel"}`.
 
 ## Token de acesso (JWT)
 

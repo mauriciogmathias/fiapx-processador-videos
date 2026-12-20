@@ -27,6 +27,7 @@ Convenções do time para todo código, teste, commit e Pull Request deste repos
 - Clean Architecture em cada serviço: `internal/dominio`, `internal/casosdeuso`, `internal/adaptadores`, `internal/infraestrutura`, com a composição das dependências em `cmd/`.
 - As dependências apontam sempre para dentro. O domínio é Go puro: não importa HTTP, banco, fila, frameworks nem módulos externos.
 - Cada serviço tem o seu próprio schema no banco. Serviços não acessam o banco uns dos outros; comunicam-se por HTTP ou por eventos.
+- Código usado por mais de um serviço fica no módulo `compartilhado` (token de acesso, migrações, respostas HTTP, servidor, configuração e conexão com o banco). Só vai para lá o que já é usado, ou certamente será, por dois serviços ou mais.
 
 ## Banco de dados
 
@@ -92,6 +93,7 @@ As regras abaixo são a forma de escrever o código, não funcionalidades à par
   - todos os testes: `go test ./...`
   - com cobertura: `go test -cover ./...`
   - um subteste: `go test ./internal/casosdeuso -run 'TestEnviarVideo/deve_rejeitar_video_maior_que_o_limite_de_tamanho'` (no `-run`, os espaços do nome viram `_`)
+- Testes de integração usam o pacote `compartilhado/bancodedados/bancodetestes`, que cria um schema temporário por teste; sem a variável `URL_BANCO_TESTES`, eles são pulados. Testes ponta a ponta ficam em `servicos/<servico>/testes/` e chamam o serviço rodando no compose. O README mostra como rodar os dois.
 
 ## Branches
 
