@@ -20,19 +20,19 @@ A análise completa dos requisitos, as decisões de projeto e o plano de trabalh
 
 ## Como executar
 
-> Em construção. Por enquanto, sobe só a infraestrutura; os serviços entram nas próximas etapas.
+> Em construção. Por enquanto, sobe a infraestrutura e o serviço de autenticação; os demais serviços entram nas próximas etapas.
 
 ### Pré-requisitos
 
 - Docker com Docker Compose 2.30 ou superior
-- Go 1.27 ou superior, para desenvolver e rodar os testes localmente
+- Go 1.27 ou superior, para desenvolver, rodar os testes e gerar as chaves do token no `.env`
 
-### Infraestrutura local
+### Ambiente local
 
 ```sh
-infra/criar_arquivo_env.sh          # cria o .env com senhas aleatórias (só na primeira vez)
-docker compose up --detach --wait   # sobe e espera todos ficarem saudáveis
-infra/testes/verificar_infraestrutura.sh   # opcional: confere tudo (recria os containers)
+infra/criar_arquivo_env.sh                   # cria o .env com segredos e chaves aleatórios; se ele já existe, só acrescenta as variáveis novas
+docker compose up --detach --wait --build    # compila os serviços, sobe e espera todos ficarem saudáveis
+infra/testes/verificar_infraestrutura.sh     # opcional: confere a infraestrutura (recria os containers)
 ```
 
 | Componente | Endereço nesta máquina | Uso |
@@ -42,8 +42,26 @@ infra/testes/verificar_infraestrutura.sh   # opcional: confere tudo (recria os c
 | Redis 8 | `127.0.0.1:6379` | Cache da listagem, com senha |
 | SeaweedFS | http://127.0.0.1:8333 (API S3) | Bucket `fiapx-arquivos` |
 | Mailpit | `127.0.0.1:1025` (SMTP) e http://127.0.0.1:8025 (caixa de entrada) | E-mails de teste |
+| Serviço de autenticação | http://127.0.0.1:8081 (até o nginx existir) | Cadastro e login ([contrato](docs/contratos/openapi/autenticacao.yaml)) |
 
 Para parar: `docker compose down`. Para apagar também os dados: `docker compose down --volumes`.
+
+### Testes
+
+Dentro da pasta de cada módulo (`compartilhado`, `servicos/autenticacao`):
+
+```sh
+go test ./...                     # unitários; os de integração e os ponta a ponta são pulados
+```
+
+Com o ambiente local no ar, os testes de integração usam um schema temporário no PostgreSQL, e os ponta a ponta chamam o serviço rodando:
+
+```sh
+set -a; . ../../.env; set +a      # a partir de servicos/autenticacao (em compartilhado: . ../.env)
+export URL_BANCO_TESTES="postgres://administrador:${SENHA_ADMINISTRADOR_BANCO}@127.0.0.1:5432/fiapx?sslmode=disable"
+export URL_SERVICO_AUTENTICACAO=http://127.0.0.1:8081
+go test -cover ./...
+```
 
 ## Documentação
 

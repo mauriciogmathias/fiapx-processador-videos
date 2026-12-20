@@ -1,5 +1,6 @@
-# Infraestrutura local do FIAP X. Os servicos e o nginx entram neste arquivo nas proximas etapas.
-# Uso: infra/criar_arquivo_env.sh && docker compose up -d --wait
+# Ambiente local do FIAP X: infraestrutura e servicos. Os demais servicos e o nginx entram neste
+# arquivo nas proximas etapas.
+# Uso: infra/criar_arquivo_env.sh && docker compose up -d --wait --build
 # As portas ficam presas ao 127.0.0.1: acessiveis so desta maquina.
 name: fiapx
 
@@ -113,6 +114,33 @@ services:
     ports:
       - "127.0.0.1:1025:1025"
       - "127.0.0.1:8025:8025"
+    restart: unless-stopped
+
+  autenticacao:
+    build:
+      context: .
+      dockerfile: servicos/autenticacao/Dockerfile
+    image: fiapx/autenticacao:local
+    environment:
+      ENDERECO_BANCO: postgres:5432
+      NOME_BANCO: fiapx
+      USUARIO_BANCO: usuario_autenticacao
+      SENHA_BANCO: ${SENHA_BANCO_AUTENTICACAO:?defina no .env}
+      CHAVE_PRIVADA_TOKEN: ${CHAVE_PRIVADA_TOKEN:?defina no .env}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    # Porta provisoria, so enquanto o nginx nao existe: na etapa do nginx ela sai, e o teste
+    # ponta a ponta passa a chamar a API pelo nginx (ADR 0016)
+    ports:
+      - "127.0.0.1:8081:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/saude"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    # O encerramento gracioso espera ate 15 s; o padrao do compose (10 s) cortaria antes
+    stop_grace_period: 20s
     restart: unless-stopped
 
 volumes:

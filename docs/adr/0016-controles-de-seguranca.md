@@ -38,7 +38,7 @@ O objetivo é cobrir os riscos reais com o menor custo: quase todos os controles
 
 **Infraestrutura e segredos**
 - Credenciais próprias para PostgreSQL, RabbitMQ e MinIO, nunca as padrão (`guest/guest`, `minioadmin`).
-- No Docker Compose, só o nginx e os painéis da demonstração ficam expostos, e só em `127.0.0.1`.
+- No Docker Compose, todas as portas ficam presas a `127.0.0.1`. A aplicação (página e API) tem uma única entrada, o nginx; as portas da infraestrutura e dos serviços servem só ao desenvolvimento e aos testes. No Kubernetes, só o nginx é acessível de fora do cluster.
 - Chaves Ed25519 e HMAC geradas por script local e nunca versionadas; `.env.example` sem valores reais; Secrets do Kubernetes criados por comando.
 - Detecção de segredos e bloqueio de push com segredo do GitHub ativos no repositório.
 

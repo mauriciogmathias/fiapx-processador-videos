@@ -8,6 +8,10 @@ on:
       - compose.yaml
       - .env.example
       - infra/**
+      # O compose tambem compila as imagens dos servicos
+      - compartilhado/**
+      - servicos/**
+      - .dockerignore
       - .github/workflows/infraestrutura.yaml
   push:
     branches: [develop, main]
@@ -15,6 +19,10 @@ on:
       - compose.yaml
       - .env.example
       - infra/**
+      # O compose tambem compila as imagens dos servicos
+      - compartilhado/**
+      - servicos/**
+      - .dockerignore
       - .github/workflows/infraestrutura.yaml
 
 permissions:
@@ -32,14 +40,21 @@ jobs:
       - name: Verifica os scripts com o shellcheck
         run: shellcheck infra/criar_arquivo_env.sh infra/banco_de_dados/*.sh infra/testes/*.sh
 
-      - name: Cria o .env com segredos aleatorios
+      # O script gera as chaves do token com um programa em Go
+      - name: Instala o Go do go.mod
+        uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: compartilhado/go.mod
+          cache-dependency-path: compartilhado/go.sum
+
+      - name: Cria o .env com segredos e chaves do token
         run: infra/criar_arquivo_env.sh
 
       - name: Valida o compose.yaml
         run: docker compose config --quiet
 
       - name: Sobe a infraestrutura
-        run: docker compose up --detach --wait
+        run: docker compose up --detach --wait --build
 
       - name: Roda as verificacoes
         run: infra/testes/verificar_infraestrutura.sh
