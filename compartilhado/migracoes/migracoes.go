@@ -14,6 +14,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/mauriciogmathias/fiapx-processador-videos/compartilhado/bancodedados"
 )
 
 // Migracao e um arquivo SQL numerado, como 0001_cria_tabela_usuarios.sql.
@@ -175,4 +177,21 @@ func fecharConexao(conexao *sql.Conn, erroFinal *error) {
 	if erro := conexao.Close(); erro != nil {
 		*erroFinal = errors.Join(*erroFinal, fmt.Errorf("devolver conexao das migracoes: %w", erro))
 	}
+}
+
+// AbrirBancoMigrado abre a conexao do servico e so a devolve depois de aplicar as migracoes:
+// nenhum servico atende com o schema desatualizado.
+func AbrirBancoMigrado(contexto context.Context, configuracaoBanco bancodedados.Configuracao, nomeTrava string, arquivosMigracoes fs.FS) (*sql.DB, error) {
+	banco, erro := bancodedados.Abrir(contexto, bancodedados.MontarUrlConexao(configuracaoBanco))
+	if erro != nil {
+		return nil, erro
+	}
+	migracoesLidas, erro := LerMigracoes(arquivosMigracoes)
+	if erro != nil {
+		return nil, errors.Join(fmt.Errorf("ler migracoes: %w", erro), banco.Close())
+	}
+	if erro := AplicarMigracoes(contexto, banco, nomeTrava, migracoesLidas); erro != nil {
+		return nil, errors.Join(fmt.Errorf("aplicar migracoes: %w", erro), banco.Close())
+	}
+	return banco, nil
 }

@@ -143,6 +143,42 @@ services:
     stop_grace_period: 20s
     restart: unless-stopped
 
+  videos:
+    build:
+      context: .
+      dockerfile: servicos/videos/Dockerfile
+    image: fiapx/videos:local
+    environment:
+      ENDERECO_BANCO: postgres:5432
+      NOME_BANCO: fiapx
+      USUARIO_BANCO: usuario_videos
+      SENHA_BANCO: ${SENHA_BANCO_VIDEOS:?defina no .env}
+      ENDERECO_RABBITMQ: rabbitmq:5672
+      USUARIO_RABBITMQ: ${USUARIO_RABBITMQ:?defina no .env}
+      SENHA_RABBITMQ: ${SENHA_RABBITMQ:?defina no .env}
+      ENDERECO_ARMAZENAMENTO: seaweedfs:8333
+      CHAVE_ACESSO_ARMAZENAMENTO: ${CHAVE_ACESSO_ARMAZENAMENTO:?defina no .env}
+      CHAVE_SECRETA_ARMAZENAMENTO: ${CHAVE_SECRETA_ARMAZENAMENTO:?defina no .env}
+      CHAVE_PUBLICA_TOKEN: ${CHAVE_PUBLICA_TOKEN:?defina no .env}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      seaweedfs:
+        condition: service_healthy
+    # Porta provisoria, como a 8081 da autenticacao: sai na etapa 8, quando o teste ponta a
+    # ponta passa a chamar a API pelo nginx (ADR 0016)
+    ports:
+      - "127.0.0.1:8082:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/saude"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    stop_grace_period: 20s
+    restart: unless-stopped
+
 volumes:
   dados-postgres:
   dados-rabbitmq:

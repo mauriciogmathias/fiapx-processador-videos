@@ -42,7 +42,7 @@
       "auto_delete": false,
       "arguments": {
         "x-queue-type": "quorum",
-        "x-delivery-limit": 3,
+        "x-delivery-limit": 10,
         "x-delayed-retry-type": "all",
         "x-delayed-retry-min": 30000,
         "x-delayed-retry-max": 300000,

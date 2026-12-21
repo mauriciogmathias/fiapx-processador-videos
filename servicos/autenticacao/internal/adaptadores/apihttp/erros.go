@@ -11,8 +11,6 @@ import (
 const (
 	codigoCorpoInvalido   = "CORPO_INVALIDO"
 	mensagemCorpoInvalido = "Não foi possível ler os dados enviados."
-	codigoNaoEncontrado   = "NAO_ENCONTRADO"
-	mensagemNaoEncontrado = "Rota não encontrada."
 )
 
 type respostaErro struct {
@@ -51,8 +49,4 @@ func (api *ApiAutenticacao) escreverErroCasoDeUso(escritorResposta http.Response
 
 func (api *ApiAutenticacao) escreverCorpoInvalido(escritorResposta http.ResponseWriter) {
 	api.escritor.EscreverErro(escritorResposta, http.StatusBadRequest, codigoCorpoInvalido, mensagemCorpoInvalido)
-}
-
-func (api *ApiAutenticacao) responderRotaInexistente(escritorResposta http.ResponseWriter, requisicao *http.Request) {
-	api.escritor.EscreverErro(escritorResposta, http.StatusNotFound, codigoNaoEncontrado, mensagemNaoEncontrado)
 }

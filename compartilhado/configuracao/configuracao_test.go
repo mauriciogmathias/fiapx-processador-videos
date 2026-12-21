@@ -48,4 +48,30 @@ func TestLeitorVariaveis(t *testing.T) {
 			}
 		}
 	})
+
+	t.Run("deve ler um inteiro positivo ou usar o padrao", func(t *testing.T) {
+		t.Setenv("LIMITE_TESTE", "524288000")
+		t.Setenv("LIMITE_AUSENTE", "")
+		var leitor LeitorVariaveis
+		if limite := leitor.LerInteiroPositivoOuPadrao("LIMITE_TESTE", 1); limite != 524288000 {
+			t.Fatalf("esperava 524288000, recebeu %d", limite)
+		}
+		if limite := leitor.LerInteiroPositivoOuPadrao("LIMITE_AUSENTE", 7); limite != 7 {
+			t.Fatalf("esperava o padrao 7, recebeu %d", limite)
+		}
+		if erro := leitor.Erro(); erro != nil {
+			t.Fatalf("nao esperava erro: %v", erro)
+		}
+	})
+
+	t.Run("deve recusar inteiro invalido ou nao positivo", func(t *testing.T) {
+		for _, valorInvalido := range []string{"quinhentos", "0", "-3", "1.5"} {
+			t.Setenv("LIMITE_TESTE", valorInvalido)
+			var leitor LeitorVariaveis
+			leitor.LerInteiroPositivoOuPadrao("LIMITE_TESTE", 1)
+			if leitor.Erro() == nil {
+				t.Fatalf("esperava erro para %q", valorInvalido)
+			}
+		}
+	})
 }

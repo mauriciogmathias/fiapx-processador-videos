@@ -20,7 +20,7 @@ A análise completa dos requisitos, as decisões de projeto e o plano de trabalh
 
 ## Como executar
 
-> Em construção. Por enquanto, sobe a infraestrutura e o serviço de autenticação; os demais serviços entram nas próximas etapas.
+> Em construção. Por enquanto, sobe a infraestrutura e os serviços de autenticação e de vídeos; os demais serviços entram nas próximas etapas.
 
 ### Pré-requisitos
 
@@ -43,23 +43,27 @@ infra/testes/verificar_infraestrutura.sh     # opcional: confere a infraestrutur
 | SeaweedFS | http://127.0.0.1:8333 (API S3) | Bucket `fiapx-arquivos` |
 | Mailpit | `127.0.0.1:1025` (SMTP) e http://127.0.0.1:8025 (caixa de entrada) | E-mails de teste |
 | Serviço de autenticação | http://127.0.0.1:8081 (até o nginx existir) | Cadastro e login ([contrato](docs/contratos/openapi/autenticacao.yaml)) |
+| Serviço de vídeos | http://127.0.0.1:8082 (até o nginx existir) | Envio e status dos vídeos ([contrato](docs/contratos/openapi/videos.yaml)) |
 
 Para parar: `docker compose down`. Para apagar também os dados: `docker compose down --volumes`.
 
 ### Testes
 
-Dentro da pasta de cada módulo (`compartilhado`, `servicos/autenticacao`):
+Dentro da pasta de cada módulo (`compartilhado`, `servicos/autenticacao`, `servicos/videos`):
 
 ```sh
 go test ./...                     # unitários; os de integração e os ponta a ponta são pulados
 ```
 
-Com o ambiente local no ar, os testes de integração usam um schema temporário no PostgreSQL, e os ponta a ponta chamam o serviço rodando:
+Com o ambiente local no ar, os testes de integração usam um schema temporário no PostgreSQL e filas e objetos próprios no RabbitMQ e no SeaweedFS, e os ponta a ponta chamam os serviços rodando:
 
 ```sh
-set -a; . ../../.env; set +a      # a partir de servicos/autenticacao (em compartilhado: . ../.env)
+set -a; . ../../.env; set +a      # a partir de servicos/<servico> (em compartilhado: . ../.env)
 export URL_BANCO_TESTES="postgres://administrador:${SENHA_ADMINISTRADOR_BANCO}@127.0.0.1:5432/fiapx?sslmode=disable"
+export URL_RABBITMQ_TESTES="amqp://${USUARIO_RABBITMQ}:${SENHA_RABBITMQ}@127.0.0.1:5672"
+export ENDERECO_ARMAZENAMENTO_TESTES=127.0.0.1:8333
 export URL_SERVICO_AUTENTICACAO=http://127.0.0.1:8081
+export URL_SERVICO_VIDEOS=http://127.0.0.1:8082
 go test -cover ./...
 ```
 

@@ -14,8 +14,10 @@ type CorpoErro struct {
 }
 
 const (
-	CodigoErroInterno   = "ERRO_INTERNO"
-	mensagemErroInterno = "Ocorreu um erro inesperado. Tente novamente em instantes."
+	CodigoErroInterno     = "ERRO_INTERNO"
+	mensagemErroInterno   = "Ocorreu um erro inesperado. Tente novamente em instantes."
+	CodigoNaoEncontrado   = "NAO_ENCONTRADO"
+	mensagemNaoEncontrado = "Rota não encontrada."
 )
 
 // Escritor registra no log as falhas de escrita, que nao tem mais como chegar ao cliente.
@@ -43,4 +45,10 @@ func (escritor *Escritor) EscreverErro(escritorResposta http.ResponseWriter, cod
 func (escritor *Escritor) EscreverErroInterno(escritorResposta http.ResponseWriter, requisicao *http.Request, causa error) {
 	escritor.registrador.Error("erro interno", "metodo", requisicao.Method, "caminho", requisicao.URL.Path, "erro", causa)
 	escritor.EscreverErro(escritorResposta, http.StatusInternalServerError, CodigoErroInterno, mensagemErroInterno)
+}
+
+// ResponderRotaInexistente atende o "/" de cada roteador: qualquer rota fora do contrato
+// responde 404 no formato de erro comum.
+func (escritor *Escritor) ResponderRotaInexistente(escritorResposta http.ResponseWriter, requisicao *http.Request) {
+	escritor.EscreverErro(escritorResposta, http.StatusNotFound, CodigoNaoEncontrado, mensagemNaoEncontrado)
 }

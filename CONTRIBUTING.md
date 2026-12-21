@@ -27,7 +27,7 @@ Convenções do time para todo código, teste, commit e Pull Request deste repos
 - Clean Architecture em cada serviço: `internal/dominio`, `internal/casosdeuso`, `internal/adaptadores`, `internal/infraestrutura`, com a composição das dependências em `cmd/`.
 - As dependências apontam sempre para dentro. O domínio é Go puro: não importa HTTP, banco, fila, frameworks nem módulos externos.
 - Cada serviço tem o seu próprio schema no banco. Serviços não acessam o banco uns dos outros; comunicam-se por HTTP ou por eventos.
-- Código usado por mais de um serviço fica no módulo `compartilhado` (token de acesso, migrações, respostas HTTP, servidor, configuração e conexão com o banco). Só vai para lá o que já é usado, ou certamente será, por dois serviços ou mais.
+- Código usado por mais de um serviço fica no módulo `compartilhado` (token de acesso, migrações, respostas HTTP, servidor, configuração, conexão com o banco, contrato dos eventos, mensageria com o RabbitMQ e armazenamento de objetos). Só vai para lá o que já é usado, ou certamente será, por dois serviços ou mais.
 
 ## Banco de dados
 

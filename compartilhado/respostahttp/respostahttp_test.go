@@ -39,3 +39,15 @@ func TestEscreverErro(t *testing.T) {
 		}
 	})
 }
+
+func TestResponderRotaInexistente(t *testing.T) {
+	t.Run("deve responder 404 no formato de erro comum", func(t *testing.T) {
+		gravador := httptest.NewRecorder()
+		escritor := NovoEscritor(slog.New(slog.DiscardHandler))
+		escritor.ResponderRotaInexistente(gravador, httptest.NewRequest(http.MethodGet, "/rota/que/nao/existe", nil))
+		corpoEsperado := `{"codigo":"NAO_ENCONTRADO","mensagem":"Rota não encontrada."}`
+		if gravador.Code != http.StatusNotFound || gravador.Body.String() != corpoEsperado {
+			t.Fatalf("resposta inesperada: %d %s", gravador.Code, gravador.Body.String())
+		}
+	})
+}

@@ -21,19 +21,14 @@ type autenticadorUsuarios interface {
 	Executar(contexto context.Context, nomeUsuario string, senha string) (casosdeuso.TokenAcesso, error)
 }
 
-// VerificadorBanco confirma que o banco responde; usado pela rota de saude.
-type VerificadorBanco interface {
-	PingContext(contexto context.Context) error
-}
-
 type ApiAutenticacao struct {
 	cadastrarUsuario  cadastradorUsuarios
 	autenticarUsuario autenticadorUsuarios
-	verificadorBanco  VerificadorBanco
+	verificadorBanco  servidorhttp.VerificadorDependencia
 	escritor          *respostahttp.Escritor
 }
 
-func NovaApiAutenticacao(cadastrarUsuario cadastradorUsuarios, autenticarUsuario autenticadorUsuarios, verificadorBanco VerificadorBanco, escritor *respostahttp.Escritor) *ApiAutenticacao {
+func NovaApiAutenticacao(cadastrarUsuario cadastradorUsuarios, autenticarUsuario autenticadorUsuarios, verificadorBanco servidorhttp.VerificadorDependencia, escritor *respostahttp.Escritor) *ApiAutenticacao {
 	return &ApiAutenticacao{
 		cadastrarUsuario:  cadastrarUsuario,
 		autenticarUsuario: autenticarUsuario,
@@ -47,7 +42,7 @@ func (api *ApiAutenticacao) Rotas(registrador *slog.Logger) http.Handler {
 	roteador := http.NewServeMux()
 	roteador.HandleFunc("POST /api/autenticacao/cadastro", api.cadastrar)
 	roteador.HandleFunc("POST /api/autenticacao/login", api.autenticar)
-	roteador.HandleFunc("GET /saude", api.informarSaude)
-	roteador.HandleFunc("/", api.responderRotaInexistente)
+	roteador.Handle("GET /saude", servidorhttp.NovoManipuladorSaude(api.verificadorBanco, api.escritor))
+	roteador.HandleFunc("/", api.escritor.ResponderRotaInexistente)
 	return servidorhttp.RegistrarRequisicoes(registrador, roteador)
 }
