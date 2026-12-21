@@ -14,7 +14,6 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/mauriciogmathias/fiapx-processador-videos/compartilhado/bancodedados"
 	"github.com/mauriciogmathias/fiapx-processador-videos/compartilhado/migracoes"
 	"github.com/mauriciogmathias/fiapx-processador-videos/compartilhado/respostahttp"
 	"github.com/mauriciogmathias/fiapx-processador-videos/compartilhado/servidorhttp"
@@ -51,7 +50,7 @@ func executar(registrador *slog.Logger) (erroFinal error) {
 	if erro != nil {
 		return fmt.Errorf("configuracao invalida: %w", erro)
 	}
-	banco, erro := prepararBanco(contexto, configuracao.Banco)
+	banco, erro := migracoes.AbrirBancoMigrado(contexto, configuracao.Banco, nomeTravaMigracoes, migracoesautenticacao.Arquivos)
 	if erro != nil {
 		return erro
 	}
@@ -72,28 +71,6 @@ func executar(registrador *slog.Logger) (erroFinal error) {
 		return erro
 	}
 	registrador.Info("servico encerrado")
-	return nil
-}
-
-func prepararBanco(contexto context.Context, configuracaoBanco bancodedados.Configuracao) (*sql.DB, error) {
-	banco, erro := bancodedados.Abrir(contexto, bancodedados.MontarUrlConexao(configuracaoBanco))
-	if erro != nil {
-		return nil, erro
-	}
-	if erro := aplicarMigracoesDoServico(contexto, banco); erro != nil {
-		return nil, errors.Join(erro, banco.Close())
-	}
-	return banco, nil
-}
-
-func aplicarMigracoesDoServico(contexto context.Context, banco *sql.DB) error {
-	migracoesLidas, erro := migracoes.LerMigracoes(migracoesautenticacao.Arquivos)
-	if erro != nil {
-		return fmt.Errorf("ler migracoes: %w", erro)
-	}
-	if erro := migracoes.AplicarMigracoes(contexto, banco, nomeTravaMigracoes, migracoesLidas); erro != nil {
-		return fmt.Errorf("aplicar migracoes: %w", erro)
-	}
 	return nil
 }
 

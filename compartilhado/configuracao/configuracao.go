@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"strconv"
 	"time"
 )
 
@@ -40,6 +41,19 @@ func (leitor *LeitorVariaveis) LerDuracaoOuPadrao(nomeVariavel string, valorPadr
 		return valorPadrao
 	}
 	return duracao
+}
+
+func (leitor *LeitorVariaveis) LerInteiroPositivoOuPadrao(nomeVariavel string, valorPadrao int64) int64 {
+	valor := os.Getenv(nomeVariavel)
+	if valor == "" {
+		return valorPadrao
+	}
+	inteiro, erro := strconv.ParseInt(valor, 10, 64)
+	if erro != nil || inteiro <= 0 {
+		leitor.errosEncontrados = append(leitor.errosEncontrados, fmt.Errorf("a variavel %s precisa ser um inteiro positivo", nomeVariavel))
+		return valorPadrao
+	}
+	return inteiro
 }
 
 func (leitor *LeitorVariaveis) RegistrarErro(erro error) {
