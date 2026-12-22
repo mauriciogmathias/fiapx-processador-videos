@@ -4,11 +4,14 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 	"uuid"
 
 	"github.com/mauriciogmathias/fiapx-processador-videos/compartilhado/eventos"
 	"github.com/mauriciogmathias/fiapx-processador-videos/servicos/videos/internal/dominio"
 )
+
+const prazoRetencaoTeste = 7 * 24 * time.Hour
 
 type cenarioStatus struct {
 	repositorio   *repositorioVideosEmMemoria
@@ -26,7 +29,7 @@ func novoCenarioStatus() cenarioStatus {
 	return cenarioStatus{
 		repositorio:   repositorio,
 		armazenamento: armazenamento,
-		atualizar:     NovoAtualizarStatusVideo(repositorio, armazenamento, obterMomentoFixo),
+		atualizar:     NovoAtualizarStatusVideo(repositorio, armazenamento, prazoRetencaoTeste, obterMomentoFixo),
 		video:         video,
 	}
 }
@@ -50,15 +53,20 @@ func TestAtualizarStatusVideo(t *testing.T) {
 		}
 	})
 
-	t.Run("deve concluir com o zip e os frames, sem gerar eventos", func(t *testing.T) {
+	t.Run("deve concluir com o zip e os frames e pedir um unico aviso, mesmo com o evento repetido (RL19)", func(t *testing.T) {
 		cenario := novoCenarioStatus()
-		if erro := cenario.atualizar.MarcarConcluido(contexto, cenario.video.Identificador, "zips/x.zip", 245); erro != nil {
-			t.Fatalf("marcar concluido: %v", erro)
+		for range 2 {
+			if erro := cenario.atualizar.MarcarConcluido(contexto, cenario.video.Identificador, "zips/x.zip", 245); erro != nil {
+				t.Fatalf("marcar concluido: %v", erro)
+			}
 		}
 		video := cenario.videoGravado()
-		if video.Status != dominio.StatusConcluido || video.QuantidadeFrames != 245 || video.FinalizadoEm != momentoFixo || len(cenario.repositorio.eventosGravados) != 0 {
-			t.Fatalf("video inesperado: %+v", video)
+		if video.Status != dominio.StatusConcluido || video.QuantidadeFrames != 245 || video.FinalizadoEm != momentoFixo || len(cenario.repositorio.eventosGravados) != 1 {
+			t.Fatalf("eventos=%d video inesperado: %+v", len(cenario.repositorio.eventosGravados), video)
 		}
+		verificarPedidoNotificacao(t, cenario.repositorio.eventosGravados[0], cenario.video, eventos.NotificacaoSolicitada{
+			Status: string(dominio.StatusConcluido), QuantidadeFrames: 245, DisponivelAte: momentoFixo.Add(prazoRetencaoTeste),
+		})
 	})
 
 	t.Run("deve recusar a conclusao sem zip", func(t *testing.T) {
@@ -78,7 +86,9 @@ func TestAtualizarStatusVideo(t *testing.T) {
 		if cenario.videoGravado().Status != dominio.StatusErro || len(cenario.repositorio.eventosGravados) != 1 {
 			t.Fatalf("status=%s eventos=%d", cenario.videoGravado().Status, len(cenario.repositorio.eventosGravados))
 		}
-		verificarPedidoNotificacao(t, cenario.repositorio.eventosGravados[0], cenario.video)
+		verificarPedidoNotificacao(t, cenario.repositorio.eventosGravados[0], cenario.video, eventos.NotificacaoSolicitada{
+			Status: string(dominio.StatusErro), Mensagem: dominio.MotivoVideoIlegivel.Mensagem(),
+		})
 	})
 
 	t.Run("nao deve pedir notificacao para uma falha que chega depois da conclusao", func(t *testing.T) {
@@ -89,8 +99,8 @@ func TestAtualizarStatusVideo(t *testing.T) {
 		if erro := cenario.atualizar.MarcarErro(contexto, cenario.video.Identificador, dominio.MotivoFalhaProcessamento); erro != nil {
 			t.Fatalf("marcar erro: %v", erro)
 		}
-		if cenario.videoGravado().Status != dominio.StatusConcluido || len(cenario.repositorio.eventosGravados) != 0 {
-			t.Fatal("a falha atrasada nao podia mudar o video nem pedir notificacao")
+		if cenario.videoGravado().Status != dominio.StatusConcluido || len(cenario.repositorio.eventosGravados) != 1 {
+			t.Fatal("a falha atrasada nao podia mudar o video nem pedir outra notificacao")
 		}
 	})
 
@@ -110,7 +120,7 @@ func TestAtualizarStatusVideo(t *testing.T) {
 	})
 }
 
-func verificarPedidoNotificacao(t *testing.T, evento EventoSaida, video dominio.Video) {
+func verificarPedidoNotificacao(t *testing.T, evento EventoSaida, video dominio.Video, esperado eventos.NotificacaoSolicitada) {
 	t.Helper()
 	envelope, erro := eventos.Decodificar(evento.Conteudo)
 	if erro != nil {
@@ -120,13 +130,8 @@ func verificarPedidoNotificacao(t *testing.T, evento EventoSaida, video dominio.
 	if erro := envelope.LerDados(&pedido); erro != nil {
 		t.Fatalf("ler dados: %v", erro)
 	}
-	esperado := eventos.NotificacaoSolicitada{
-		IdentificadorVideo: video.Identificador,
-		Email:              video.Dono.Email,
-		NomeUsuario:        video.Dono.NomeUsuario,
-		NomeArquivo:        video.NomeArquivo,
-		Mensagem:           dominio.MotivoVideoIlegivel.Mensagem(),
-	}
+	esperado.IdentificadorVideo, esperado.NomeArquivo = video.Identificador, video.NomeArquivo
+	esperado.Email, esperado.NomeUsuario = video.Dono.Email, video.Dono.NomeUsuario
 	if evento.ChaveRoteamento != eventos.TipoNotificacaoSolicitada || pedido != esperado {
 		t.Fatalf("pedido de notificacao inesperado: %+v", pedido)
 	}

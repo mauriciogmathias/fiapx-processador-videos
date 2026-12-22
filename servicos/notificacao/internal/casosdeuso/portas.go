@@ -1,4 +1,4 @@
-// Package casosdeuso envia a notificacao de erro uma unica vez por video.
+// Package casosdeuso avisa o dono do video finalizado uma unica vez por video.
 package casosdeuso
 
 import (

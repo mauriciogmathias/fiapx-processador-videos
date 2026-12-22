@@ -120,7 +120,7 @@ func montarTarefas(dependencias dependenciasServico, configuracao infraestrutura
 	repositorioVideos := cachelistagem.NovoRepositorioComCache(
 		repositoriopostgres.NovoRepositorioVideosPostgres(banco), dependencias.cache, validadeCacheListagem, registrador)
 	tratadorEventos := mensageriaeventos.NovoTratadorEventos(
-		casosdeuso.NovoAtualizarStatusVideo(repositorioVideos, dependencias.armazenamento, time.Now), registrador)
+		casosdeuso.NovoAtualizarStatusVideo(repositorioVideos, dependencias.armazenamento, configuracao.PrazoRetencao, time.Now), registrador)
 	publicarPendentes := casosdeuso.NovoPublicarEventosPendentes(
 		repositoriopostgres.NovoRepositorioOutboxPostgres(banco), mensageriaeventos.NovoPublicadorEventos(dependencias.publicador), configuracao.TamanhoLoteOutbox)
 	aplicarRetencao := casosdeuso.NovoAplicarRetencao(

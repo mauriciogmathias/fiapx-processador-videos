@@ -2,7 +2,7 @@
 
 Cada ADR registra uma decisão importante: o contexto, o que foi decidido, as alternativas avaliadas e as consequências. A análise completa, com a ligação de cada decisão aos requisitos do PDF, está em [`../ANALISE_PROJETO.md`](../ANALISE_PROJETO.md) (seção 8).
 
-Uma decisão aceita não é editada: se mudar, um novo ADR a substitui, e o antigo passa a ter o status "substituída por ADR nnnn".
+Se uma decisão aceita mudar, um novo ADR a substitui, e o antigo passa a ter o status "substituída por ADR nnnn". Um ajuste que mantém a decisão pode ser feito no próprio ADR, com a data e o motivo da revisão no status.
 
 | ADR | Decisão | Status |
 |---|---|---|
@@ -15,7 +15,7 @@ Uma decisão aceita não é editada: se mudar, um novo ADR a substitui, e o anti
 | [0007](0007-token-jwt-ed25519.md) | Token JWT assinado com Ed25519 | Aceita |
 | [0008](0008-nginx-como-proxy-reverso.md) | nginx como proxy reverso | Aceita |
 | [0009](0009-download-por-link-temporario.md) | Download por link temporário | Aceita |
-| [0010](0010-notificacao-pedida-pelo-servico-de-videos.md) | Notificação pedida pelo serviço de vídeos | Aceita |
+| [0010](0010-notificacao-pedida-pelo-servico-de-videos.md) | Notificação pedida pelo serviço de vídeos | Aceita, revisada em 22/12/2026 |
 | [0011](0011-atualizacao-da-lista-por-polling.md) | Atualização da lista por polling | Aceita |
 | [0012](0012-banco-por-servico-e-migracoes-sql.md) | Banco por serviço e migrações em SQL puro | Aceita |
 | [0013](0013-retencao-por-rotina-periodica.md) | Retenção por rotina periódica | Aceita |

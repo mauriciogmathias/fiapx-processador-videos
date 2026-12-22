@@ -2,7 +2,7 @@
 
 Sistema de processamento de vídeos desenvolvido para o Hackathon da Fase 5 da pós-graduação POSTECH SOAT, da FIAP.
 
-O usuário se cadastra, envia um ou mais vídeos e recebe, para cada um, um arquivo `.zip` com os frames extraídos (1 frame por segundo, em PNG). O sistema mostra o status de cada vídeo, avisa o usuário por e-mail em caso de erro e foi desenhado para processar vários vídeos ao mesmo tempo, escalar horizontalmente e não perder pedidos em picos de uso.
+O usuário se cadastra, envia um ou mais vídeos e recebe, para cada um, um arquivo `.zip` com os frames extraídos (1 frame por segundo, em PNG). O sistema mostra o status de cada vídeo, avisa o usuário por e-mail quando o vídeo fica pronto ou falha e foi desenhado para processar vários vídeos ao mesmo tempo, escalar horizontalmente e não perder pedidos em picos de uso.
 
 Este projeto é a evolução de um protótipo monolítico, reconstruído com microsserviços, mensageria, persistência, testes automatizados e CI/CD.
 
@@ -45,7 +45,7 @@ infra/testes/verificar_infraestrutura.sh     # opcional: confere a infraestrutur
 | Serviço de autenticação | http://127.0.0.1:8081 (até o nginx existir) | Cadastro e login ([contrato](docs/contratos/openapi/autenticacao.yaml)) |
 | Serviço de vídeos | http://127.0.0.1:8082 (até o nginx existir) | Envio, status e download dos vídeos, e a limpeza dos arquivos vencidos ([contrato](docs/contratos/openapi/videos.yaml)) |
 | Processador | sem porta: só consome a fila | Extrai 1 frame por segundo com o ffmpeg e gera o zip ([eventos](docs/contratos/eventos.md)). Para processar mais vídeos ao mesmo tempo: `docker compose up --detach --scale processador=3` |
-| Serviço de notificação | sem porta publicada: só consome a fila | Avisa por e-mail, uma vez por vídeo, o dono do vídeo que terminou em `ERRO` ([eventos](docs/contratos/eventos.md)). O e-mail aparece no Mailpit |
+| Serviço de notificação | sem porta publicada: só consome a fila | Avisa por e-mail, uma vez por vídeo, o dono do vídeo que ficou pronto ou falhou ([eventos](docs/contratos/eventos.md)). O e-mail aparece no Mailpit |
 
 Para parar: `docker compose down`. Para apagar também os dados: `docker compose down --volumes`.
 

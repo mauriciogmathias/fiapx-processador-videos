@@ -7,19 +7,19 @@ import (
 	"github.com/mauriciogmathias/fiapx-processador-videos/servicos/notificacao/internal/dominio"
 )
 
-type NotificarErroVideo struct {
+type NotificarVideoFinalizado struct {
 	registro   RegistroNotificacoes
 	enviador   EnviadorEmail
 	obterAgora func() time.Time
 }
 
-func NovoNotificarErroVideo(registro RegistroNotificacoes, enviador EnviadorEmail, obterAgora func() time.Time) *NotificarErroVideo {
-	return &NotificarErroVideo{registro: registro, enviador: enviador, obterAgora: obterAgora}
+func NovoNotificarVideoFinalizado(registro RegistroNotificacoes, enviador EnviadorEmail, obterAgora func() time.Time) *NotificarVideoFinalizado {
+	return &NotificarVideoFinalizado{registro: registro, enviador: enviador, obterAgora: obterAgora}
 }
 
 // Executar devolve false quando o video ja tinha sido notificado. A garantia e "pelo menos uma
 // vez": se o servico cair entre enviar e gravar o registro, o e-mail sai de novo (ADR 0004).
-func (casoDeUso *NotificarErroVideo) Executar(contexto context.Context, notificacao dominio.Notificacao) (enviada bool, erro error) {
+func (casoDeUso *NotificarVideoFinalizado) Executar(contexto context.Context, notificacao dominio.Notificacao) (enviada bool, erro error) {
 	if erro := notificacao.Validar(); erro != nil {
 		return false, erro
 	}

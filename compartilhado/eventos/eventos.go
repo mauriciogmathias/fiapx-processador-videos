@@ -68,12 +68,17 @@ type VideoFalhou struct {
 	Tentativa          int       `json:"tentativa"`
 }
 
+// NotificacaoSolicitada pede o aviso de um video finalizado. Status e CONCLUIDO, com os frames e o
+// prazo do zip, ou ERRO, com a mensagem.
 type NotificacaoSolicitada struct {
 	IdentificadorVideo uuid.UUID `json:"idVideo"`
 	Email              string    `json:"email"`
 	NomeUsuario        string    `json:"nomeUsuario"`
 	NomeArquivo        string    `json:"nomeArquivo"`
-	Mensagem           string    `json:"mensagem"`
+	Status             string    `json:"status"`
+	QuantidadeFrames   int       `json:"quantidadeFrames,omitzero"`
+	DisponivelAte      time.Time `json:"disponivelAte,omitzero"`
+	Mensagem           string    `json:"mensagem,omitzero"`
 }
 
 // Codificar monta o envelope completo, com a data em UTC, pronto para publicar.

@@ -35,7 +35,7 @@ Emitido pelo serviço de autenticação e validado por cada serviço com a chave
 | `aud` | `fiapx` |
 | `sub` | Identificador do usuário |
 | `nomeUsuario` | Nome de usuário |
-| `email` | E-mail do cadastro, usado na notificação de erro |
+| `email` | E-mail do cadastro, usado nos avisos de vídeo pronto e de erro |
 | `iat` e `exp` | Emissão e expiração, em segundos desde 1970; `exp` = `iat` + 60 minutos |
 
 O token de download é diferente: é opaco para a página, emitido e validado só pelo serviço de vídeos.

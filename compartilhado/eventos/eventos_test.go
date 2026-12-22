@@ -27,6 +27,24 @@ func TestCodificarEDecodificar(t *testing.T) {
 		}
 	})
 
+	t.Run("deve montar o pedido de notificacao so com os campos do status (RF08, RL19)", func(t *testing.T) {
+		pedido := NotificacaoSolicitada{IdentificadorVideo: identificadorVideoTeste, Email: "maria@exemplo.com", NomeUsuario: "maria", NomeArquivo: "aula.mp4"}
+		pedidoConcluido, pedidoErro := pedido, pedido
+		pedidoConcluido.Status, pedidoConcluido.QuantidadeFrames, pedidoConcluido.DisponivelAte = "CONCLUIDO", 245, time.Date(2026, 12, 21, 18, 30, 0, 0, time.UTC)
+		pedidoErro.Status, pedidoErro.Mensagem = "ERRO", "falhou"
+		camposComuns := `"dados":{"idVideo":"0193f0d2-5c1e-7a3b-9d4f-2b6c8e1a7f30","email":"maria@exemplo.com","nomeUsuario":"maria","nomeArquivo":"aula.mp4",`
+		casos := map[string]NotificacaoSolicitada{
+			camposComuns + `"status":"CONCLUIDO","quantidadeFrames":245,"disponivelAte":"2026-12-21T18:30:00Z"}}`: pedidoConcluido,
+			camposComuns + `"status":"ERRO","mensagem":"falhou"}}`:                                                pedidoErro,
+		}
+		for esperado, pedido := range casos {
+			conteudo, erro := Codificar(identificadorEventoTeste, TipoNotificacaoSolicitada, time.Now(), pedido)
+			if erro != nil || !strings.HasSuffix(string(conteudo), esperado) {
+				t.Errorf("esperava terminar com:\n%s\nrecebeu (erro %v):\n%s", esperado, erro, conteudo)
+			}
+		}
+	})
+
 	t.Run("deve ler de volta os dados de cada tipo de mensagem", func(t *testing.T) {
 		enviado := VideoProcessado{IdentificadorVideo: identificadorVideoTeste, ChaveObjetoZip: "zips/x.zip", QuantidadeFrames: 245, TamanhoZipBytes: 1024, Tentativa: 2}
 		conteudo, erro := Codificar(identificadorEventoTeste, TipoVideoProcessado, time.Now(), enviado)

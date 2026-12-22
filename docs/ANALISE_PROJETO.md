@@ -91,10 +91,10 @@ O que os investidores aprovaram deve ser mantido: **receber um vídeo, extrair 1
 
 Observações:
 - RF01 a RF03 vêm da narrativa da Introdução (o que os investidores querem), e não da lista de "Funcionalidades Essenciais". São requisitos derivados do objetivo de negócio.
-- O PDF apresenta esta lista como "**alguns** dos pré-requisitos esperados", para ajudar o grupo "nesta etapa de **levantamento de requisitos**" (p. 3). Ou seja, a lista não é exaustiva, e o próprio PDF espera que o grupo complete os requisitos. Os requisitos levantados pelo grupo estão na seção 8.1 (RL01 a RL18), separados destes e sempre ligados a um requisito do PDF.
+- O PDF apresenta esta lista como "**alguns** dos pré-requisitos esperados", para ajudar o grupo "nesta etapa de **levantamento de requisitos**" (p. 3). Ou seja, a lista não é exaustiva, e o próprio PDF espera que o grupo complete os requisitos. Os requisitos levantados pelo grupo estão na seção 8.1 (RL01 a RL19), separados destes e sempre ligados a um requisito do PDF.
 - RF05 exige que o recebimento do vídeo seja desacoplado do processamento por uma **fila durável**, e que nenhum passo entre "upload aceito" e "processamento concluído" possa perder o pedido (veja a seção 9.2).
 - RF07 diz "listagem de **status**". Os vídeos precisam de um ciclo de vida visível, e não só da lista dos prontos.
-- RF08 fala só de **erro**. O PDF não pede notificação de sucesso.
+- RF08 fala só de **erro**. O PDF não pede notificação de sucesso; ela entrou como requisito levantado (RL19).
 
 ---
 
@@ -177,7 +177,7 @@ O PDF **não exige** hospedagem pública nem link no ar. Ele recomenda container
 | Mensageria | RF05, RC04 | RabbitMQ em container |
 | Banco persistente e script de criação | RT01, entregável | PostgreSQL em container, com volume persistente |
 | Cache | Stack recomendada | Redis em container |
-| Notificação de erro por e-mail | RF08 | Serviço próprio + Mailpit (servidor SMTP de teste) em container |
+| Notificação por e-mail, de erro e de vídeo pronto | RF08, RL19 | Serviço próprio + Mailpit (servidor SMTP de teste) em container |
 | Armazenamento de vídeos e zips compartilhado entre réplicas | Consequência de RT02 (não está escrito no PDF) | Armazenamento de objetos compatível com S3 (SeaweedFS) em container, com volume persistente |
 | Monitoramento | Stack recomendada | Prometheus + Grafana em containers |
 
@@ -262,6 +262,7 @@ Dizem **o que** o sistema faz, além do que está escrito no PDF.
 | RL16 | O status de um vídeo **nunca regride**: `CONCLUIDO` e `ERRO` são finais. A mensagem de erro mostrada ao usuário é um texto do sistema, nunca a saída do ffmpeg. | RF07, RF08 (p. 3); corrige `main.go:146`, `main.go:437` e `main.go:448` |
 | RL17 | A página mostra o **progresso do envio** de cada vídeo. Sem isso, o usuário acha que travou e reenvia, gerando duplicatas. | RF01 (p. 2), RL04 |
 | RL18 | Limite de tentativas de login por IP, contra ataque de força bruta, aplicado no nginx (`limit_req`), sem código. Passou de desejável a obrigatório em 14/12/2026, por custar uma linha de configuração. | RF06 (p. 3) |
+| RL19 | O dono também recebe um **e-mail quando o vídeo fica pronto**, com a quantidade de imagens e a data até quando pode baixar o zip. É um e-mail por vídeo. Levantado e aprovado em 22/12/2026: o processamento é assíncrono, e sem o aviso o usuário precisaria voltar à página só para conferir. | Complementa RF07 e RF08 (p. 3); o PDF só pede o aviso de erro |
 
 ### 8.2 Decisões técnicas aprovadas
 
@@ -295,13 +296,13 @@ Dizem **como** os requisitos (do PDF e levantados) são atendidos.
 | **Token JWT assinado com Ed25519** (`crypto/ed25519`, biblioteca padrão) (DP03): só o serviço de autenticação tem a chave privada; os demais validam com a chave pública e não conseguem emitir tokens. O validador aceita **somente** o algoritmo `Ed25519` (identificador da RFC 9864, que tornou `EdDSA` obsoleto; ADR 0019), ignorando o que o cabeçalho do token declarar (protege contra troca de algoritmo e `alg: none`). Validade de 60 minutos, configurável, sem refresh token. Claims: identificador do usuário, nome de usuário e e-mail. Chave privada em Secret; chave pública distribuída por configuração. Limitação aceita: o token não pode ser revogado antes de expirar | RF06, RL02, RL03 |
 | **Download por link temporário** (DP02): a página pede o link com o token; o serviço de vídeos confere se o vídeo é do usuário e está `CONCLUIDO` e devolve uma URL com um token de download (HMAC, biblioteca padrão) válido por poucos minutos e só para aquele vídeo; o navegador abre a URL e o serviço transmite o zip do armazenamento de objetos em streaming. O armazenamento de objetos não fica exposto ao navegador | RF03, RL03 |
 | Cabeçalho `Content-Security-Policy` restritivo servido pelo nginx, reduzindo o risco de roubo do token guardado no navegador | RF06, RC03 |
-| Cadastro **aberto** e e-mail **não verificado**: qualquer pessoa cria conta, e o e-mail de erro pode ir para um endereço de terceiro. Decisão consciente, aceitável para a demonstração | RF06, RL01 |
+| Cadastro **aberto** e e-mail **não verificado**: qualquer pessoa cria conta, e os e-mails de aviso podem ir para um endereço de terceiro. Decisão consciente, aceitável para a demonstração | RF06, RL01 |
 | **Controles de segurança, versão enxuta** (aprovada em 14/12/2026, detalhes no ADR 0016): validação completa do token (`alg`, assinatura, `exp`, `iss`, `aud`, `sub`); rotas protegidas por padrão, com exceções explícitas; usuário sempre vindo do token; métricas e saúde fora do nginx; SQL com parâmetros; limites e validação das entradas (senha de 8 a 128 caracteres); nome do arquivo nunca usado como caminho e limpo no `Content-Disposition` (corrige `main.go:247`); logs sem senha nem token; cabeçalhos de segurança no nginx e sem CORS (corrige `main.go:35-46`); ffmpeg sem shell, com tempo máximo e lista de formatos permitidos no `ffprobe`; credenciais próprias para os serviços de infraestrutura e só o nginx e os painéis expostos, em `127.0.0.1` | RF06, RL03, RC03 |
 | Token guardado pela página no **`sessionStorage`**: sobrevive ao recarregar e some ao fechar a aba | RF06 |
 | **Só HTTP em `localhost`**, documentado como limitação: o tráfego não sai da máquina, e um ambiente real usaria TLS no nginx | RF06 |
 | Status persistido no PostgreSQL, com cache da listagem no Redis. O cache é opcional: se o Redis cair, o serviço consulta direto o PostgreSQL. A invalidação sobe uma versão por usuário em vez de apagar a chave, para uma consulta simultânea a uma mudança não deixar a listagem antiga no cache (aprovado em 21/12/2026; detalhes no modelo de dados) | RF07, RT01, RL06 |
 | **Armazenamento de objetos com SeaweedFS**, acessado só pela API S3, no lugar do disco local. Substitui o MinIO, cujo repositório foi arquivado e não é mais mantido (ADR 0017) | RT02 |
-| **O serviço de vídeos pede a notificação** (DP01): o e-mail vem do token no envio e fica gravado com o vídeo. Quando a máquina de estados **confirma** a transição final para `ERRO`, o serviço publica, pela outbox, um evento próprio de notificação com o e-mail e uma mensagem amigável. O serviço de notificação consome esse evento e envia o e-mail via SMTP (Mailpit na demonstração). O processador não recebe dados do usuário, e eventos duplicados ou atrasados não geram e-mail | RF08, RL10, RL16 |
+| **O serviço de vídeos pede a notificação** (DP01): o e-mail vem do token no envio e fica gravado com o vídeo. Quando a máquina de estados **confirma** a transição final, para `CONCLUIDO` ou `ERRO`, o serviço publica, pela outbox, um evento próprio de notificação com o e-mail e o resultado (quantidade de frames e prazo do zip, ou uma mensagem amigável). O serviço de notificação consome esse evento e envia o e-mail via SMTP (Mailpit na demonstração). O processador não recebe dados do usuário, e eventos duplicados ou atrasados não geram e-mail | RF08, RL10, RL16, RL19 |
 | Banco por serviço (schemas separados), com **um usuário de banco por serviço, com permissão só no próprio schema**: a regra "serviços não acessam o banco uns dos outros" é garantida pelo banco | RC02 |
 | **Migrações em SQL puro** (DP06): arquivos numerados por serviço, só para a frente, aplicados na inicialização do serviço por uma rotina própria em Go com tabela de controle e *advisory lock* do PostgreSQL (evita que várias réplicas apliquem a mesma migração ao mesmo tempo). Os arquivos formam o entregável "script de criação do banco" | RT01, entregável (p. 4) |
 | **Vídeo original apagado pelo serviço de vídeos** ao confirmar o `CONCLUIDO`; se não conseguir na hora, a rotina de retenção tenta de novo (aprovado em 14/12/2026) | RL15 |
@@ -390,12 +391,12 @@ flowchart LR
     videos --> postgres
     videos --> redis[("Redis<br/>cache de status")]
     videos --> armazenamento[("Armazenamento de objetos<br/>SeaweedFS: vídeos e zips")]
-    videos -->|"vídeo enviado e pedido de notificação de erro, via outbox"| rabbitmq{{"RabbitMQ<br/>filas quorum"}}
+    videos -->|"vídeo enviado e pedido de notificação, via outbox"| rabbitmq{{"RabbitMQ<br/>filas quorum"}}
     rabbitmq --> processador["Processador de Vídeos<br/>N réplicas + ffmpeg"]
     processador --> armazenamento
     processador -->|"video.processando, video.processado, video.falhou"| rabbitmq
     rabbitmq -->|"eventos de status"| videos
-    rabbitmq -->|"pedido de notificação de erro"| notificacao["Serviço de Notificação"]
+    rabbitmq -->|"pedido de notificação"| notificacao["Serviço de Notificação"]
     notificacao --> postgres
     notificacao --> email["SMTP<br/>Mailpit na demonstração"]
     escalador["Escala automática<br/>KEDA ou HPA, a decidir"] -.->|"ajusta réplicas"| processador
@@ -413,7 +414,7 @@ flowchart LR
 3. Um publicador lê a outbox e envia o evento ao RabbitMQ, marcando como publicado só depois da confirmação do broker.
 4. Uma réplica do processador consome a mensagem, publica `video.processando`, confere o vídeo com o `ffprobe` (legível e dentro da duração máxima), roda o ffmpeg (com tempo máximo), gera o zip e grava no armazenamento de objetos. Publica `video.processado` com confirmação do broker e **só então** confirma (*accept*) a mensagem de entrada. Se cair no meio, a mensagem volta para a fila, e o limite de entregas da fila quorum impede um loop infinito: ao passar do limite, a mensagem morta leva o vídeo a `ERRO`, com notificação.
 5. Em caso de falha temporária, o processador devolve a mensagem marcando falha, e o RabbitMQ espera antes de reentregá-la (30 s, 60 s, 90 s). Esgotadas as tentativas, a mensagem vai para as mensagens mortas, e o vídeo vai para `ERRO`. Falhas permanentes (vídeo ilegível, formato não permitido ou longo demais) não são repetidas: o processador publica `video.falhou` e confirma a mensagem.
-6. O serviço de vídeos consome os eventos de status, aplica só as transições para a frente (eventos atrasados são descartados) e atualiza o banco e o cache. Quando confirma a transição para `ERRO`, grava na outbox, na mesma transação, um pedido de notificação com o e-mail do dono (guardado no envio, a partir do token) e uma mensagem amigável. O serviço de notificação consome esse pedido, confere na sua tabela se já notificou aquele vídeo e envia o e-mail.
+6. O serviço de vídeos consome os eventos de status, aplica só as transições para a frente (eventos atrasados são descartados) e atualiza o banco e o cache. Quando confirma a transição para `CONCLUIDO` ou `ERRO`, grava na outbox, na mesma transação, um pedido de notificação com o e-mail do dono (guardado no envio, a partir do token) e o resultado. O serviço de notificação consome esse pedido, confere na sua tabela se já notificou aquele vídeo e envia o e-mail.
 7. A página atualiza a lista por polling enquanto houver vídeo em andamento. Para baixar um zip `CONCLUIDO`, ela pede um link temporário ao serviço de vídeos, que confere o dono e devolve uma URL válida por poucos minutos; o serviço transmite o zip do armazenamento de objetos em streaming. O vídeo original é apagado na conclusão; uma rotina periódica apaga os arquivos vencidos, e o download de um zip expirado responde `410 Gone`.
 
 Os nomes e formatos exatos das rotas, dos eventos e das tabelas estão nos [contratos](contratos/README.md). Os diagramas C4, os diagramas de sequência de cada fluxo e os ADRs estão em [`arquitetura/`](arquitetura/README.md) e [`adr/`](adr/README.md).
@@ -523,7 +524,7 @@ Se o prazo apertar, o que é desejável sai ou encolhe sem descumprir o PDF.
 
 | Faixa | Itens |
 |---|---|
-| **Obrigatório** | RF01 a RF08, RT01 a RT05 e os entregáveis da p. 4; os requisitos levantados RL01 a RL11 e RL13 a RL18; as decisões de confiabilidade do RF05 e os controles de segurança da versão enxuta (seção 8.2) |
+| **Obrigatório** | RF01 a RF08, RT01 a RT05 e os entregáveis da p. 4; os requisitos levantados RL01 a RL11 e RL13 a RL19; as decisões de confiabilidade do RF05 e os controles de segurança da versão enxuta (seção 8.2) |
 | **Desejável** | Cache no Redis (o sistema funciona lendo direto do PostgreSQL); escala pelo tamanho da fila com KEDA (o mínimo é escala automática por CPU); painéis elaborados no Grafana (o mínimo são poucas métricas simples, RL12); OpenAPI completa com exemplos (o mínimo são as rotas e os formatos); teste de ponta a ponta no kind dentro do CI; endurecimento extra de segurança (sistema de arquivos somente leitura nos containers, limite de resolução do vídeo, Actions fixadas por SHA, senha no Redis, `govulncheck` no CI, alertas do Dependabot); login com o Google (detalhado abaixo) |
 
 **Login com o Google (desejável, registrado em 21/12/2026; só depois da linha de corte):** não vem de requisito do PDF, que pede usuário e senha (RF06, p. 3), e o login com senha continua obrigatório. Seria uma opção a mais, com o ganho de o e-mail chegar já verificado pelo Google (RF08, p. 3). Se entrar, vira um requisito levantado (`RLnn`) e precisa destas decisões antes do código:

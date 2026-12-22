@@ -52,10 +52,10 @@ func tratar(notificador *notificadorTeste, corpo []byte) (mensageria.Resposta, s
 
 func TestTratarPedidoNotificacao(t *testing.T) {
 	corpoValido := codificarEvento(t, eventos.TipoNotificacaoSolicitada, eventos.NotificacaoSolicitada{
-		IdentificadorVideo: videoTeste, Email: emailTeste, NomeUsuario: "maria", NomeArquivo: "aula.mp4", Mensagem: "falhou",
+		IdentificadorVideo: videoTeste, Email: emailTeste, NomeUsuario: "maria", NomeArquivo: "aula.mp4", Status: dominio.StatusErro, Mensagem: "falhou",
 	})
 	esperada := dominio.Notificacao{
-		IdentificadorVideo: videoTeste, EmailDestinatario: emailTeste, NomeUsuario: "maria", NomeArquivo: "aula.mp4", MensagemErro: "falhou",
+		IdentificadorVideo: videoTeste, EmailDestinatario: emailTeste, NomeUsuario: "maria", NomeArquivo: "aula.mp4", Status: dominio.StatusErro, MensagemErro: "falhou",
 	}
 	casos := []struct {
 		nome     string
@@ -82,6 +82,36 @@ func TestTratarPedidoNotificacao(t *testing.T) {
 				t.Fatalf("tempo restante inesperado: %s", notificador.tempoRestante)
 			}
 		})
+	}
+}
+
+func TestLerStatusDoPedido(t *testing.T) {
+	disponivelAte := time.Date(2026, time.December, 29, 13, 0, 0, 0, time.UTC)
+	esperada := dominio.Notificacao{IdentificadorVideo: videoTeste, EmailDestinatario: emailTeste, NomeUsuario: "maria", NomeArquivo: "aula.mp4"}
+
+	t.Run("deve levar os frames e o prazo do video concluido (RL19)", func(t *testing.T) {
+		esperada := esperada
+		esperada.Status, esperada.QuantidadeFrames, esperada.DisponivelAte = dominio.StatusConcluido, 245, disponivelAte
+		verificarNotificacaoLida(t, codificarEvento(t, eventos.TipoNotificacaoSolicitada, eventos.NotificacaoSolicitada{
+			IdentificadorVideo: videoTeste, Email: emailTeste, NomeUsuario: "maria", NomeArquivo: "aula.mp4",
+			Status: dominio.StatusConcluido, QuantidadeFrames: 245, DisponivelAte: disponivelAte,
+		}), esperada)
+	})
+
+	t.Run("deve tratar como ERRO o pedido antigo, sem status (RF05)", func(t *testing.T) {
+		esperada := esperada
+		esperada.Status, esperada.MensagemErro = dominio.StatusErro, "falhou"
+		verificarNotificacaoLida(t, []byte(`{"idEvento":"0193f0d4-1a2b-7c3d-8e4f-5a6b7c8d9e0f","tipo":"notificacao.solicitada","versao":1,"ocorridoEm":"2026-12-22T13:00:00Z",`+
+			`"dados":{"idVideo":"0193f0d4-1a2b-7c3d-8e4f-5a6b7c8d9e0f","email":"maria@exemplo.com","nomeUsuario":"maria","nomeArquivo":"aula.mp4","mensagem":"falhou"}}`), esperada)
+	})
+}
+
+func verificarNotificacaoLida(t *testing.T, corpo []byte, esperada dominio.Notificacao) {
+	t.Helper()
+	notificador := &notificadorTeste{enviada: true}
+	resposta, _ := tratar(notificador, corpo)
+	if resposta != mensageria.Aceitar || len(notificador.notificacoes) != 1 || notificador.notificacoes[0] != esperada {
+		t.Fatalf("resposta=%v notificacoes=%+v", resposta, notificador.notificacoes)
 	}
 }
 
