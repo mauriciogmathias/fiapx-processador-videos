@@ -147,6 +147,20 @@ func TestEnviarComFalha(t *testing.T) {
 		}
 	})
 
+	t.Run("nao deve enviar a senha nem o e-mail quando o servidor nao oferece TLS", func(t *testing.T) {
+		servidor := iniciarServidorSmtpFalso(t, &servidorSmtpFalso{})
+		enviador, _ := montarEnviador(t, Configuracao{Endereco: servidor.endereco(), Usuario: "fiapx", Senha: "senha-de-teste"})
+		// O PlainAuth aceita enviar a senha sem TLS para 127.0.0.1, onde o servidor falso atende.
+		enviador.host = "smtp.exemplo.com"
+		if erro := enviador.Enviar(context.Background(), montarNotificacao()); erro == nil {
+			t.Fatal("esperava erro")
+		}
+		<-servidor.encerrado
+		if !slices.Equal(servidor.comandos, []string{"EHLO localhost", "QUIT"}) || servidor.mensagem != "" {
+			t.Fatalf("comandos=%q mensagem=%q", servidor.comandos, servidor.mensagem)
+		}
+	})
+
 	t.Run("deve recusar um endereco sem porta ao montar o servico", func(t *testing.T) {
 		if _, erro := NovoEnviadorSmtp(Configuracao{Endereco: "mailpit"}, slog.New(slog.DiscardHandler), time.Now); erro == nil {
 			t.Fatal("esperava erro")
