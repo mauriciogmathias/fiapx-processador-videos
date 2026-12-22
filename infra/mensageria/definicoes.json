@@ -58,7 +58,7 @@
       "apply-to": "quorum_queues",
       "priority": 0,
       "definition": {
-        "delivery-limit": 3,
+        "delivery-limit": 10,
         "delayed-retry-type": "all",
         "delayed-retry-min": 30000,
         "delayed-retry-max": 300000,
