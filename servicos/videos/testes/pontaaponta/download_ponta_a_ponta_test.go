@@ -1,10 +1,13 @@
 package pontaaponta
 
 import (
+	"archive/zip"
 	"bytes"
 	"context"
 	"encoding/json/v2"
 	"errors"
+	"fmt"
+	"image/png"
 	"mime"
 	"net/http"
 	"strings"
@@ -13,29 +16,30 @@ import (
 	"uuid"
 
 	"github.com/mauriciogmathias/fiapx-processador-videos/compartilhado/armazenamento"
-	"github.com/mauriciogmathias/fiapx-processador-videos/compartilhado/eventos"
-	"github.com/mauriciogmathias/fiapx-processador-videos/compartilhado/mensageria"
 )
-
-var conteudoZipTeste = []byte("PK\x03\x04 zip com os frames do teste")
 
 type linkDownload struct {
 	Url      string    `json:"url"`
 	ExpiraEm time.Time `json:"expiraEm"`
 }
 
-// concluirComZip grava o zip e publica o resultado, como o processador faria, e espera o CONCLUIDO.
-func (ambiente ambientePontaAPonta) concluirComZip(t *testing.T, token string, video videoResposta) {
+// conferirFramesDoZip abre o zip baixado e decodifica cada PNG: 1 por segundo de video (RL07).
+func conferirFramesDoZip(t *testing.T, conteudo []byte) {
 	t.Helper()
-	chaveZip := "zips/" + video.Identificador.String() + ".zip"
-	if _, erro := ambiente.armazenamento.GravarObjeto(context.Background(), chaveZip, bytes.NewReader(conteudoZipTeste)); erro != nil {
-		t.Fatalf("gravar o zip: %v", erro)
+	leitor, erro := zip.NewReader(bytes.NewReader(conteudo), int64(len(conteudo)))
+	if erro != nil || len(leitor.File) != quantidadeFramesTeste {
+		t.Fatalf("esperava um zip com %d frames, recebeu %d bytes (erro %v)", quantidadeFramesTeste, len(conteudo), erro)
 	}
-	ambiente.publicarEvento(t, mensageria.ExchangeEventos, eventos.TipoVideoProcessado, eventos.VideoProcessado{
-		IdentificadorVideo: video.Identificador, ChaveObjetoZip: chaveZip, QuantidadeFrames: quantidadeFramesTeste,
-		TamanhoZipBytes: int64(len(conteudoZipTeste)), Tentativa: 1,
-	})
-	ambiente.aguardarVideo(t, token, video.Identificador, func(listado videoResposta) bool { return listado.Status == "CONCLUIDO" })
+	for indice, arquivo := range leitor.File {
+		frame, erro := arquivo.Open()
+		if erro != nil {
+			t.Fatalf("abrir %s: %v", arquivo.Name, erro)
+		}
+		_, erro = png.Decode(frame)
+		if erro := errors.Join(erro, frame.Close()); erro != nil || arquivo.Name != fmt.Sprintf("frame_%04d.png", indice+1) {
+			t.Fatalf("frame %d inesperado: %s (erro %v)", indice+1, arquivo.Name, erro)
+		}
+	}
 }
 
 func (ambiente ambientePontaAPonta) pedirLink(t *testing.T, token string, identificadorVideo uuid.UUID) respostaHttp {
@@ -80,11 +84,11 @@ func conferirCodigoErro(t *testing.T, resposta respostaHttp, codigoStatus int, c
 func TestDownloadPontaAPonta(t *testing.T) {
 	ambiente := prepararAmbiente(t)
 	token := ambiente.entrarComUsuarioNovo(t)
-	concluido := ambiente.enviarVideoAceito(t, token, "aula técnica.mp4")
-	ambiente.concluirComZip(t, token, concluido)
+	concluido := ambiente.enviarVideoAceito(t, token, "aula técnica.mp4", videoTresSegundos)
+	ambiente.aguardarStatus(t, token, concluido.Identificador, "CONCLUIDO")
 
 	t.Run("deve apagar o video original depois de confirmar a conclusao", func(t *testing.T) {
-		chaveVideo := "videos/" + concluido.Identificador.String() + ".mp4"
+		chaveVideo := montarChaveOriginal(concluido.Identificador)
 		aguardar(t, func() bool {
 			objeto, _, erro := ambiente.armazenamento.AbrirObjeto(context.Background(), chaveVideo)
 			if erro == nil {
@@ -100,15 +104,16 @@ func TestDownloadPontaAPonta(t *testing.T) {
 		}, func() string { return "o video original nao foi apagado" })
 	})
 
-	t.Run("deve gerar o link e baixar o zip com o nome do video, sem o token de acesso", func(t *testing.T) {
+	t.Run("deve gerar o link e baixar o zip com os frames e o nome do video, sem o token de acesso (RF03)", func(t *testing.T) {
 		link := lerLink(t, ambiente.pedirLink(t, token, concluido.Identificador))
 		if !strings.HasPrefix(link.Url, "/api/videos/"+concluido.Identificador.String()+"/arquivo?token=") || time.Until(link.ExpiraEm) > 5*time.Minute {
 			t.Fatalf("link inesperado: %+v", link)
 		}
 		resposta := ambiente.baixar(t, link.Url)
-		if resposta.codigoStatus != http.StatusOK || !bytes.Equal(resposta.corpo, conteudoZipTeste) || resposta.cabecalhos.Get("Content-Type") != "application/zip" {
+		if resposta.codigoStatus != http.StatusOK || resposta.cabecalhos.Get("Content-Type") != "application/zip" {
 			t.Fatalf("download inesperado: %d %v", resposta.codigoStatus, resposta.cabecalhos)
 		}
+		conferirFramesDoZip(t, resposta.corpo)
 		_, parametros, erro := mime.ParseMediaType(resposta.cabecalhos.Get("Content-Disposition"))
 		if erro != nil || parametros["filename"] != "aula técnica.zip" {
 			t.Fatalf("nome do arquivo inesperado: %q (%v)", resposta.cabecalhos.Get("Content-Disposition"), erro)
@@ -126,9 +131,10 @@ func TestDownloadPontaAPonta(t *testing.T) {
 		conferirCodigoErro(t, ambiente.baixar(t, outroVideo), http.StatusForbidden, "LINK_INVALIDO")
 	})
 
-	t.Run("deve responder 409 ao pedir o link de um video que nao terminou", func(t *testing.T) {
-		recebido := ambiente.enviarVideoAceito(t, token, "aula pendente.mp4")
-		conferirCodigoErro(t, ambiente.pedirLink(t, token, recebido.Identificador), http.StatusConflict, "VIDEO_NAO_CONCLUIDO")
+	t.Run("deve responder 409 ao pedir o link de um video que nao foi concluido", func(t *testing.T) {
+		// Vale para RECEBIDO, PROCESSANDO e ERRO, entao nao importa em que ponto ele esta.
+		naoConcluido := ambiente.enviarVideoAceito(t, token, "aula ilegivel.mp4", videoIlegivel)
+		conferirCodigoErro(t, ambiente.pedirLink(t, token, naoConcluido.Identificador), http.StatusConflict, "VIDEO_NAO_CONCLUIDO")
 	})
 
 	t.Run("deve responder 404 ao pedir o link do video de outro usuario", func(t *testing.T) {

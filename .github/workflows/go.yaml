@@ -45,6 +45,9 @@ jobs:
             dependencias: postgres
           - modulo: servicos/videos
             dependencias: postgres redis
+          # Sem dependencias do compose: os testes usam o ffmpeg do Alpine, no container abaixo
+          - modulo: servicos/processador
+            dependencias: ""
     defaults:
       run:
         working-directory: ${{ matrix.modulo }}
@@ -84,10 +87,26 @@ jobs:
       # Pelo compose, e nao por containers de servico do GitHub: o SeaweedFS precisa de um
       # comando de inicializacao, que os containers de servico nao aceitam
       - name: Sobe as dependencias dos testes de integracao
+        if: matrix.dependencias != ''
         working-directory: .
         run: docker compose up --detach --wait ${{ matrix.dependencias }}
 
+      # No mesmo Alpine da imagem do processador, para testar com a mesma versao do ffmpeg
+      - name: Roda os testes do processador com o ffmpeg do Alpine
+        if: matrix.modulo == 'servicos/processador'
+        run: |
+          docker run --rm --volume "$GITHUB_WORKSPACE:/repositorio" --workdir "/repositorio/${{ matrix.modulo }}" \
+            --env GOFLAGS=-buildvcs=false golang:1.27.5-alpine3.25 \
+            sh -c 'apk add --no-cache --quiet "ffmpeg~9.1" && go test -count=1 -v -cover -coverprofile=cobertura.out ./...' \
+            | tee resultado_testes.txt
+          # Um teste pulado aqui significa ffmpeg ausente: deve falhar, nao passar em silencio
+          if grep -q -- '--- SKIP' resultado_testes.txt; then
+            echo "Algum teste do processador foi pulado."
+            exit 1
+          fi
+
       - name: Roda os testes com cobertura
+        if: matrix.modulo != 'servicos/processador'
         run: |
           set -a
           . "$GITHUB_WORKSPACE/.env"
@@ -141,7 +160,7 @@ jobs:
         run: infra/criar_arquivo_env.sh
 
       - name: Sobe os servicos e as dependencias
-        run: docker compose up --detach --wait --build autenticacao videos
+        run: docker compose up --detach --wait --build autenticacao videos processador
 
       - name: Roda os testes ponta a ponta
         run: |

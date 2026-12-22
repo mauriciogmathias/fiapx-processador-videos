@@ -1,7 +1,7 @@
-// Package pontaaponta testa o servico de videos ja rodando (docker compose), pelo HTTP, com o
-// login real da autenticacao, o banco, o RabbitMQ e o armazenamento. O que o processador faria
-// (gravar o zip e publicar os eventos) e feito pelo proprio teste. Sem as variaveis abaixo, os
-// testes sao pulados.
+// Package pontaaponta testa o fluxo do video com os servicos ja rodando (docker compose), pelo
+// HTTP: o login real da autenticacao, o servico de videos e o processador, com o ffmpeg. O banco,
+// o RabbitMQ e o armazenamento so sao acessados direto para conferir ou simular o que a API nao
+// mostra. Sem as variaveis abaixo, os testes sao pulados.
 package pontaaponta
 
 import (
@@ -9,6 +9,7 @@ import (
 	"context"
 	"crypto/rand"
 	"database/sql"
+	_ "embed"
 	"encoding/hex"
 	"encoding/json/v2"
 	"io"
@@ -37,14 +38,21 @@ const (
 	exchangeMensagensMortas = "fiapx.mensagens-mortas"
 	senhaTeste              = "uma frase longa e facil de lembrar"
 	tempoMaximoRequisicao   = 30 * time.Second
-	// A outbox publica a cada 1 s e o consumo e imediato: 20 s sobram mesmo num runner lento.
+	// A outbox publica a cada 1 s e o video de teste processa em menos de 1 s: 20 s sobram mesmo
+	// num runner lento.
 	tempoMaximoEspera      = 20 * time.Second
 	intervaloVerificacao   = 200 * time.Millisecond
 	tamanhoSufixoNomeBytes = 6
 )
 
-// cabecalhoMp4 comeca com uma caixa ftyp, a assinatura que o servico confere (RL07).
-var cabecalhoMp4 = append([]byte("\x00\x00\x00\x18ftypisom\x00\x00\x02\x00isomiso2"), bytes.Repeat([]byte{0}, 64)...)
+// videoTresSegundos e um mp4 real, gerado com a fonte testsrc do ffmpeg (64x48, 3 s): rende 3 frames.
+//
+//go:embed testdata/video_tres_segundos.mp4
+var videoTresSegundos []byte
+
+// videoIlegivel tem so a caixa ftyp, a assinatura que o envio confere (RL07): passa no envio, e o
+// ffprobe o recusa no processamento (RL08).
+var videoIlegivel = append([]byte("\x00\x00\x00\x18ftypisom\x00\x00\x02\x00isomiso2"), bytes.Repeat([]byte{0}, 64)...)
 
 type ambientePontaAPonta struct {
 	urlVideos       string
@@ -186,10 +194,10 @@ func (ambiente ambientePontaAPonta) enviarVideo(t *testing.T, token string, nome
 	return ambiente.enviarRequisicao(t, requisicao)
 }
 
-// enviarVideoAceito envia um mp4 valido e devolve o video do 202.
-func (ambiente ambientePontaAPonta) enviarVideoAceito(t *testing.T, token string, nomeArquivo string) videoResposta {
+// enviarVideoAceito devolve o video do 202.
+func (ambiente ambientePontaAPonta) enviarVideoAceito(t *testing.T, token string, nomeArquivo string, conteudo []byte) videoResposta {
 	t.Helper()
-	resposta := ambiente.enviarVideo(t, token, nomeArquivo, cabecalhoMp4)
+	resposta := ambiente.enviarVideo(t, token, nomeArquivo, conteudo)
 	var video videoResposta
 	if resposta.codigoStatus != http.StatusAccepted || json.Unmarshal(resposta.corpo, &video) != nil {
 		t.Fatalf("esperava 202 com o video, recebeu %d %s", resposta.codigoStatus, resposta.corpo)
@@ -230,6 +238,29 @@ func (ambiente ambientePontaAPonta) aguardarVideo(t *testing.T, token string, id
 		return "o video nao chegou ao estado esperado; ultimo: " + string(converterParaJson(ultimo))
 	})
 	return ultimo
+}
+
+func (ambiente ambientePontaAPonta) aguardarStatus(t *testing.T, token string, identificador uuid.UUID, status string) videoResposta {
+	t.Helper()
+	return ambiente.aguardarVideo(t, token, identificador, func(listado videoResposta) bool { return listado.Status == status })
+}
+
+func montarChaveOriginal(identificador uuid.UUID) string {
+	return "videos/" + identificador.String() + ".mp4"
+}
+
+// registrarVideoForaDaFila copia um video do usuario direto no banco, como RECEBIDO e sem o evento
+// video.enviado: o processador nunca o ve, e o teste simula sozinho o que acontece com ele.
+func (ambiente ambientePontaAPonta) registrarVideoForaDaFila(t *testing.T, modelo uuid.UUID) uuid.UUID {
+	t.Helper()
+	identificador := uuid.NewV7()
+	if _, erro := ambiente.banco.ExecContext(context.Background(), `INSERT INTO videos.videos
+		(id, id_usuario, nome_usuario, email_usuario, nome_arquivo, tamanho_bytes, chave_objeto_video, status, recebido_em, atualizado_em)
+		SELECT $1, id_usuario, nome_usuario, email_usuario, nome_arquivo, tamanho_bytes, $3, 'RECEBIDO', now(), now()
+		FROM videos.videos WHERE id = $2`, identificador.String(), modelo.String(), montarChaveOriginal(identificador)); erro != nil {
+		t.Fatalf("registrar o video fora da fila: %v", erro)
+	}
+	return identificador
 }
 
 // aguardarEventoPublicado confirma, pela outbox, que o broker aceitou o evento do video (RF05).

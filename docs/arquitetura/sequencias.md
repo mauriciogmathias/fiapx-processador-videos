@@ -155,7 +155,7 @@ sequenceDiagram
 
     alt falha permanente
         PR->>R: publica video.falhou com o código do motivo
-        PR->>R: descarta a mensagem (discard), que vai para as mensagens mortas
+        PR->>R: confirma a mensagem (accept), porque o motivo já está na fila
         R->>V: entrega video.falhou
     else falha temporária ou queda do processador
         PR->>R: devolve a mensagem marcando falha, ou cai sem confirmar

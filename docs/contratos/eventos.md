@@ -124,10 +124,10 @@ Publicada pelo processador em **falha permanente**, que não adianta repetir.
 
 | `codigoMotivo` | Quando | Origem |
 |---|---|---|
-| `VIDEO_ILEGIVEL` | O `ffprobe` não reconhece o arquivo como vídeo | `video.falhou` |
+| `VIDEO_ILEGIVEL` | O `ffprobe` não reconhece o arquivo como vídeo, o arquivo só tem áudio ou nenhum frame sai dele | `video.falhou` |
 | `FORMATO_NAO_PERMITIDO` | O formato real do arquivo não está na lista de formatos permitidos | `video.falhou` |
-| `DURACAO_EXCEDIDA` | O vídeo passa da duração máxima | `video.falhou` |
-| `FALHA_PROCESSAMENTO` | Falhas temporárias ou quedas do processador que esgotaram as tentativas | Mensagem morta de `video.enviado` |
+| `DURACAO_EXCEDIDA` | O vídeo, arredondado para o segundo, passa da duração máxima | `video.falhou` |
+| `FALHA_PROCESSAMENTO` | Falhas temporárias ou quedas do processador que esgotaram as tentativas, ou vídeo original ausente no armazenamento | Mensagem morta de `video.enviado` |
 
 O serviço de vídeos traduz o código numa mensagem amigável para o usuário; a saída do ffmpeg nunca sai do processador, só vai para o log dele.
 
@@ -145,18 +145,20 @@ Publicada pelo serviço de vídeos, pela outbox, quando confirma a transição p
 
 ### Mensagem morta de `video.enviado`
 
-Não é um evento novo: é a própria mensagem `video.enviado` que esgotou as tentativas ou foi descartada pelo processador. O serviço de vídeos a recebe em `videos.mensagens-mortas` e marca o vídeo como `ERRO` com `codigoMotivo` igual a `FALHA_PROCESSAMENTO`. Se o vídeo já estiver em `ERRO` (falha permanente, com `video.falhou` publicado antes do descarte), nada muda.
+Não é um evento novo: é a própria mensagem `video.enviado` que esgotou as tentativas ou foi descartada pelo processador. O serviço de vídeos a recebe em `videos.mensagens-mortas` e marca o vídeo como `ERRO` com `codigoMotivo` igual a `FALHA_PROCESSAMENTO`. Se o vídeo já estiver num status final, nada muda.
+
+Uma falha permanente **não** passa por aqui: depois que o broker aceita o `video.falhou`, o processador confirma a mensagem de entrada. Se ele a descartasse, a mensagem morta chegaria por outra fila, às vezes antes do `video.falhou`, e o usuário veria a mensagem genérica em vez do motivo real.
 
 ## Como cada consumidor responde a uma mensagem
 
 | Situação | Resposta (`rabbitmq-amqp-go-client`) | Efeito |
 |---|---|---|
-| Trabalho concluído e resultado gravado | `Accept` | O broker apaga a mensagem |
+| Trabalho concluído e resultado gravado, ou falha permanente com o `video.falhou` aceito pelo broker | `Accept` | O broker apaga a mensagem |
 | Falha temporária (armazenamento ou SMTP indisponível, ffmpeg acima do tempo máximo, publicação não aceita) | `RequeueWithAnnotationsAndDeliveryFailed` com falha marcada | Conta para o limite; a reentrega espera |
-| Falha permanente, JSON inválido ou `versao` desconhecida | `Discard` | Vai direto para as mensagens mortas |
+| JSON inválido, `versao` desconhecida ou vídeo original ausente no armazenamento | `Discard` | Vai direto para as mensagens mortas |
 | Queda do consumidor sem responder | — | Conta para o limite, como uma falha |
 
-- **Nunca use `Requeue` simples:** essa devolução não conta para o limite de entregas e repetiria uma mensagem problemática para sempre (a cada 30 s, por causa da espera embutida). O mesmo vale para o estouro do tempo de consumo: o broker libera a entrega sem contar, por isso o tempo máximo do ffmpeg é menor que ele.
+- **Nunca use `Requeue` simples:** essa devolução não conta para o limite de entregas e repetiria uma mensagem problemática para sempre (a cada 30 s, por causa da espera embutida). O mesmo vale para o estouro do tempo de consumo: o broker libera a entrega sem contar, por isso o tempo máximo do ffmpeg (3 min) e o do tratamento inteiro no processador (9 min) são menores que ele.
 - Responder só depois de terminar o trabalho e gravar o resultado.
 - Todo consumidor é idempotente: a mesma mensagem pode chegar mais de uma vez.
 - O processador consome uma mensagem por vez (crédito de 1 no link).

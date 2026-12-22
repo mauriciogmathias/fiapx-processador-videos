@@ -3,5 +3,6 @@ go 1.27.5
 use (
 	./compartilhado
 	./servicos/autenticacao
+	./servicos/processador
 	./servicos/videos
 )
