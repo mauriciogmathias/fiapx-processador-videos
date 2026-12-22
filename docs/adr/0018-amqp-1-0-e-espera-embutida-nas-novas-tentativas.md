@@ -17,7 +17,8 @@ A revisão do manual do RabbitMQ, em 14/12/2026, mostrou três problemas e uma s
 
 - **Cliente `rabbitmq-amqp-go-client`** (AMQP 1.0, oficial), isolado na camada de infraestrutura. Ele reconecta sozinho, cria entidades duráveis e mensagens persistentes por padrão, e só considera publicada a mensagem que o broker aceitou.
 - **RabbitMQ fixado na série 4.4** (a espera embutida exige 4.3 ou superior).
-- **Espera embutida** nas filas de trabalho: `x-delayed-retry-type: all`, mínimo de 30 s e máximo de 5 min. A espera cresce de forma linear com o número de falhas (30 s, 60 s, 90 s). Com o limite de 3, a mensagem tem até 4 entregas (a primeira e 3 novas tentativas); a quarta falha a manda para as mensagens mortas, e o caminho já aprovado leva o vídeo a `ERRO`. A fila `videos.mensagens-mortas` usa limite 7, porque a mensagem morta chega com a contagem herdada da fila de origem.
+- **Espera embutida** nas filas de trabalho: `delayed-retry-type: all`, mínimo de 30 s e máximo de 5 min. A espera cresce de forma linear com o número de falhas (30 s, 60 s, 90 s). Com o limite de 3, a mensagem tem até 4 entregas (a primeira e 3 novas tentativas); a quarta falha a manda para as mensagens mortas, e o caminho já aprovado leva o vídeo a `ERRO`. A fila `videos.mensagens-mortas` usa limite 7, porque a mensagem morta chega com a contagem herdada da fila de origem.
+- **Regras das filas em *policies*** (revisto em 22/12/2026): limite de entregas, espera, mensagens mortas e tempo de consumo ficam numa policy por fila, e só o tipo `quorum` é argumento. Como argumentos, eles eram fixados na criação, e mudar um limite exigia apagar a fila com as mensagens dela.
 - **Como cada consumidor responde a uma mensagem:**
   - sucesso: `Accept`;
   - falha temporária: `RequeueWithAnnotationsAndDeliveryFailed` com falha marcada, que conta para o limite e aciona a espera;
@@ -31,6 +32,7 @@ A revisão do manual do RabbitMQ, em 14/12/2026, mostrou três problemas e uma s
 
 - **Filas de nova tentativa com TTL** (desenho original do ADR 0003): padrão antigo e muito usado, mas exige 6 filas extras e código de republicação no processador e na notificação. Continua documentado como alternativa, caso a espera embutida não se comporte como o manual descreve.
 - **`amqp091-go`:** sem dependências, mantido, mas sem reconexão automática. A reconexão teria de ser escrita à mão, justamente no requisito central (RF05).
+- **Regras como argumentos das filas** (como estava até 22/12/2026): tudo num lugar só, mas o RabbitMQ não altera os argumentos de uma fila que já existe e ignora, sem avisar, a importação com valores novos.
 
 ## Consequências
 
@@ -43,3 +45,4 @@ A revisão do manual do RabbitMQ, em 14/12/2026, mostrou três problemas e uma s
   - `Requeue` simples e estouro do tempo de consumo também esperam 30 s, mas **não contam**, confirmando as regras acima;
   - publicar sem fila de destino retorna `released`;
   - o teste revelou que a mensagem morta herda a contagem de entregas: com limite 3, `videos.mensagens-mortas` não faria nenhuma nova tentativa. Com limite 7, fez as 3 previstas antes da inspeção.
+- As policies foram validadas em 22/12/2026 com o mesmo broker: esperas de 30 s, 60 s e 90 s, mensagens mortas depois da quarta entrega e limite trocado com uma mensagem na fila, sem perdê-la.
