@@ -47,6 +47,28 @@ infra/testes/verificar_infraestrutura.sh     # opcional: confere a infraestrutur
 
 Para parar: `docker compose down`. Para apagar também os dados: `docker compose down --volumes`.
 
+### Variáveis de ambiente (`.env`)
+
+O `.env` fica só na sua máquina e nunca vai para o Git; o modelo versionado é o `.env.example`. O `infra/criar_arquivo_env.sh` cria o `.env` com segredos aleatórios e o par de chaves do token. O mesmo arquivo serve para o compose e para os testes.
+
+- **Depois de cada `git pull`**, rode o script de novo e suba os containers outra vez. Ele acrescenta só as variáveis novas do `.env.example`, com segredos aleatórios, e não altera nenhuma das que já existem. Quando não há nada novo, ele avisa e não muda o arquivo, então pode rodar sempre:
+
+  ```sh
+  infra/criar_arquivo_env.sh
+  docker compose up --detach --wait --build
+  ```
+
+- **Se o compose recusar subir** com `defina no .env`, falta no seu `.env` a variável indicada na mensagem: rode o script.
+- **Se o script recusar** por variáveis vazias, o `.env` tem linhas como `NOME=` sem valor (por exemplo, copiadas à mão do `.env.example`). Preencha ou apague essas linhas e rode de novo.
+- **Para recriar o `.env` do zero**, apague também os dados locais. As senhas do PostgreSQL e do RabbitMQ só são aplicadas quando os volumes são criados, então senhas novas com os volumes antigos impedem os serviços de conectar:
+
+  ```sh
+  docker compose down --volumes
+  rm .env
+  infra/criar_arquivo_env.sh
+  docker compose up --detach --wait --build
+  ```
+
 ### Testes
 
 Dentro da pasta de cada módulo (`compartilhado`, `servicos/autenticacao`, `servicos/videos`):

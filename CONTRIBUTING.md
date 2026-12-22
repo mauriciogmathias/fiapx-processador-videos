@@ -35,6 +35,15 @@ Convenções do time para todo código, teste, commit e Pull Request deste repos
 - As migrações ficam em `servicos/<servico>/migracoes/`, em SQL puro, numeradas em ordem (`0001_cria_tabela_usuarios.sql`, `0002_...`), e são aplicadas pelo próprio serviço na inicialização.
 - Migrações são **só para a frente**: nunca altere uma migração que já foi integrada à `develop`. Para mudar o esquema, crie uma nova.
 
+## Variáveis de ambiente
+
+- Toda variável nova que precise estar no `.env` entra no `.env.example`, com um comentário dizendo para que serve: **sem valor** quando for segredo (o `infra/criar_arquivo_env.sh` gera um aleatório) e **com valor** quando for uma configuração sem segredo.
+- Configuração com valor padrão no código (como `INTERVALO_RETENCAO`) não precisa entrar no `.env.example`.
+- No `compose.yaml`, use `${VARIAVEL:?defina no .env}`: sem a variável, o compose recusa subir e diz qual falta.
+- O CI roda o mesmo script, então uma variável nova do `.env.example` chega ao CI sem mudança no workflow.
+- Nunca reaproveite o nome de uma variável com outro significado. O script não altera valores que já existem, e o `.env` de cada integrante ficaria com o valor antigo.
+- No PR que acrescenta uma variável, a seção **Como verificar** avisa o time para rodar `infra/criar_arquivo_env.sh` depois do merge. O passo a passo completo está no README, em "Variáveis de ambiente".
+
 ## Interface web
 
 - HTML, CSS e JavaScript puros (módulos ES), sem frameworks nem bibliotecas.
