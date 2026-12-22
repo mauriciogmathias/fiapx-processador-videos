@@ -44,7 +44,7 @@ jobs:
           - modulo: servicos/autenticacao
             dependencias: postgres
           - modulo: servicos/videos
-            dependencias: postgres
+            dependencias: postgres redis
     defaults:
       run:
         working-directory: ${{ matrix.modulo }}
@@ -95,6 +95,7 @@ jobs:
           export URL_BANCO_TESTES="postgres://administrador:${SENHA_ADMINISTRADOR_BANCO}@127.0.0.1:5432/fiapx?sslmode=disable"
           export URL_RABBITMQ_TESTES="amqp://${USUARIO_RABBITMQ}:${SENHA_RABBITMQ}@127.0.0.1:5672"
           export ENDERECO_ARMAZENAMENTO_TESTES=127.0.0.1:8333
+          export ENDERECO_REDIS_TESTES=127.0.0.1:6379
           go test -count=1 -cover -coverprofile=cobertura.out ./... | tee resultado_testes.txt
 
       - name: Publica a cobertura no resumo
@@ -151,6 +152,7 @@ jobs:
           export URL_SERVICO_VIDEOS=http://127.0.0.1:8082
           export URL_BANCO_TESTES="postgres://administrador:${SENHA_ADMINISTRADOR_BANCO}@127.0.0.1:5432/fiapx?sslmode=disable"
           export URL_RABBITMQ_TESTES="amqp://${USUARIO_RABBITMQ}:${SENHA_RABBITMQ}@127.0.0.1:5672"
+          export ENDERECO_ARMAZENAMENTO_TESTES=127.0.0.1:8333
           for servico in autenticacao videos; do
             (cd "servicos/$servico" && go test -count=1 -v ./testes/...) | tee -a resultado_ponta_a_ponta.txt
           done
