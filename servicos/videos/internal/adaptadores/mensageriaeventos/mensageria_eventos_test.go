@@ -3,6 +3,7 @@ package mensageriaeventos
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"testing"
 	"time"
@@ -116,6 +117,15 @@ func TestTratarEventoStatus(t *testing.T) {
 			}
 		})
 	}
+
+	t.Run("deve aceitar a conclusao gravada quando so a exclusao do original ficou para depois", func(t *testing.T) {
+		atualizador := &atualizadorTeste{erroDevolvido: fmt.Errorf("%w: armazenamento fora do ar", casosdeuso.ErroApagarOriginalAdiado)}
+		resposta := novoTratador(atualizador).TratarEventoStatus(context.Background(),
+			codificarEvento(t, eventos.TipoVideoProcessado, eventos.VideoProcessado{IdentificadorVideo: identificadorVideoTeste, ChaveObjetoZip: "zips/x.zip", QuantidadeFrames: 10}))
+		if resposta != mensageria.Aceitar {
+			t.Fatalf("esperava Aceitar, recebeu %v", resposta)
+		}
+	})
 
 	t.Run("deve repetir com falha marcada quando o banco falha", func(t *testing.T) {
 		atualizador := &atualizadorTeste{erroDevolvido: errors.New("banco fora do ar")}

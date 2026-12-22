@@ -1,11 +1,13 @@
-// Package armazenamento grava e apaga objetos no armazenamento S3 (SeaweedFS, ADR 0017) com o
-// cliente minio-go, isolado aqui atras de tipos proprios.
+// Package armazenamento grava, le, lista e apaga objetos no armazenamento S3 (SeaweedFS, ADR
+// 0017) com o cliente minio-go, isolado aqui atras de tipos proprios.
 package armazenamento
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
+	"time"
 
 	"github.com/minio/minio-go/v7"
 	"github.com/minio/minio-go/v7/pkg/credentials"
@@ -16,6 +18,8 @@ import (
 const tamanhoParteEnvioBytes = 16 << 20
 
 const tipoConteudoBinario = "application/octet-stream"
+
+var ErroObjetoInexistente = errors.New("o objeto nao existe no armazenamento")
 
 type Configuracao struct {
 	Endereco     string
@@ -68,4 +72,44 @@ func (armazenamento *Armazenamento) ApagarObjeto(contexto context.Context, chave
 		return fmt.Errorf("apagar o objeto %s: %w", chave, erro)
 	}
 	return nil
+}
+
+// AbrirObjeto devolve o conteudo para leitura em streaming, que quem chama precisa fechar, e o
+// tamanho. Devolve ErroObjetoInexistente se nao ha objeto com a chave.
+func (armazenamento *Armazenamento) AbrirObjeto(contexto context.Context, chave string) (io.ReadCloser, int64, error) {
+	objeto, erro := armazenamento.cliente.GetObject(contexto, armazenamento.bucket, chave, minio.GetObjectOptions{})
+	if erro != nil {
+		return nil, 0, traduzirErroLeitura(chave, erro)
+	}
+	// O GetObject so faz a requisicao na primeira leitura; o Stat a antecipa para o erro aparecer aqui.
+	informacoes, erro := objeto.Stat()
+	if erro != nil {
+		return nil, 0, errors.Join(traduzirErroLeitura(chave, erro), objeto.Close())
+	}
+	return objeto, informacoes.Size, nil
+}
+
+func traduzirErroLeitura(chave string, erro error) error {
+	if minio.ToErrorResponse(erro).Code == minio.NoSuchKey {
+		return fmt.Errorf("abrir o objeto %s: %w", chave, ErroObjetoInexistente)
+	}
+	return fmt.Errorf("abrir o objeto %s: %w", chave, erro)
+}
+
+// ListarChavesAntigas devolve as chaves do prefixo modificadas antes da data, em todos os niveis
+// abaixo dele.
+func (armazenamento *Armazenamento) ListarChavesAntigas(contexto context.Context, prefixo string, modificadasAntesDe time.Time) ([]string, error) {
+	// Cancelar ao sair encerra a listagem em andamento quando ela para no meio por erro.
+	contextoListagem, cancelarListagem := context.WithCancel(contexto)
+	defer cancelarListagem()
+	var chaves []string
+	for objeto := range armazenamento.cliente.ListObjectsIter(contextoListagem, armazenamento.bucket, minio.ListObjectsOptions{Prefix: prefixo, Recursive: true}) {
+		if objeto.Err != nil {
+			return nil, fmt.Errorf("listar os objetos de %s: %w", prefixo, objeto.Err)
+		}
+		if objeto.LastModified.Before(modificadasAntesDe) {
+			chaves = append(chaves, objeto.Key)
+		}
+	}
+	return chaves, nil
 }

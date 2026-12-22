@@ -59,7 +59,7 @@ func (api *ApiVideos) montarVideoResposta(video dominio.Video) videoResposta {
 }
 
 func (api *ApiVideos) listar(escritorResposta http.ResponseWriter, requisicao *http.Request) {
-	videos, erro := api.listarVideos.Executar(requisicao.Context(), lerDono(requisicao).IdentificadorUsuario)
+	videos, erro := api.casosDeUso.ListarVideos.Executar(requisicao.Context(), lerDono(requisicao).IdentificadorUsuario)
 	if erro != nil {
 		api.escritor.EscreverErroInterno(escritorResposta, requisicao, erro)
 		return

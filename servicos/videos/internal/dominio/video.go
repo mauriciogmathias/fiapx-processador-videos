@@ -46,6 +46,8 @@ type Video struct {
 	AtualizadoEm     time.Time
 	// FinalizadoEm fica zerado ate o video chegar a CONCLUIDO ou ERRO.
 	FinalizadoEm time.Time
+	// VideoOriginalApagadoEm fica zerado enquanto o video enviado estiver no armazenamento.
+	VideoOriginalApagadoEm time.Time
 	// ArquivosExpiradosEm fica zerado ate a retencao apagar os arquivos (RL15).
 	ArquivosExpiradosEm time.Time
 }

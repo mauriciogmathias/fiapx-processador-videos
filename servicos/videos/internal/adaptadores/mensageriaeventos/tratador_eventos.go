@@ -12,6 +12,7 @@ import (
 
 	"github.com/mauriciogmathias/fiapx-processador-videos/compartilhado/eventos"
 	"github.com/mauriciogmathias/fiapx-processador-videos/compartilhado/mensageria"
+	"github.com/mauriciogmathias/fiapx-processador-videos/servicos/videos/internal/casosdeuso"
 	"github.com/mauriciogmathias/fiapx-processador-videos/servicos/videos/internal/dominio"
 )
 
@@ -100,6 +101,12 @@ func (tratador *TratadorEventos) aplicarMensagemMorta(contexto context.Context, 
 
 func (tratador *TratadorEventos) responder(entrega mensageria.Entrega, erro error) mensageria.Resposta {
 	if erro == nil {
+		return mensageria.Aceitar
+	}
+	// A conclusao ja foi gravada; repetir o evento nao apagaria o original, que fica para a
+	// limpeza periodica (RL15).
+	if errors.Is(erro, casosdeuso.ErroApagarOriginalAdiado) {
+		tratador.registrador.Warn("video concluido; o original sera apagado pela limpeza periodica", "erro", erro)
 		return mensageria.Aceitar
 	}
 	for _, erroPermanente := range errosPermanentes {

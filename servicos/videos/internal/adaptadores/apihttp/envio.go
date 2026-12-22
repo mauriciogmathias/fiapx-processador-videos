@@ -46,7 +46,7 @@ func (api *ApiVideos) enviar(escritorResposta http.ResponseWriter, requisicao *h
 		api.escreverErroEnvio(escritorResposta, requisicao, erro)
 		return
 	}
-	video, erro := api.receberVideo.Executar(requisicao.Context(), casosdeuso.PedidoEnvio{
+	video, erro := api.casosDeUso.ReceberVideo.Executar(requisicao.Context(), casosdeuso.PedidoEnvio{
 		Dono:        lerDono(requisicao),
 		NomeArquivo: parteArquivo.FileName(),
 		Conteudo:    parteArquivo,

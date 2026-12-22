@@ -90,8 +90,17 @@ func (listador *listadorTeste) Executar(contexto context.Context, identificadorU
 }
 
 func montarApi(receptor *receptorTeste, listador *listadorTeste, maximoEnviosSimultaneos int) http.Handler {
+	return montarApiComCasosDeUso(CasosDeUso{
+		ReceberVideo:      receptor,
+		ListarVideos:      listador,
+		GerarLinkDownload: &geradorLinkTeste{},
+		BaixarArquivo:     &baixadorArquivoTeste{},
+	}, maximoEnviosSimultaneos)
+}
+
+func montarApiComCasosDeUso(casosDeUso CasosDeUso, maximoEnviosSimultaneos int) http.Handler {
 	registrador := slog.New(slog.DiscardHandler)
-	api := NovaApiVideos(receptor, listador, validadorTeste{}, verificadorSaudavel{}, respostahttp.NovoEscritor(registrador), Configuracao{
+	api := NovaApiVideos(casosDeUso, validadorTeste{}, verificadorSaudavel{}, respostahttp.NovoEscritor(registrador), Configuracao{
 		TamanhoMaximoVideoBytes: tamanhoMaximoVideoTeste,
 		MaximoEnviosSimultaneos: maximoEnviosSimultaneos,
 		PrazoRetencao:           prazoRetencaoTeste,

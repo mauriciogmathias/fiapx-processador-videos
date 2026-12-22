@@ -11,6 +11,7 @@ import (
 	"github.com/mauriciogmathias/fiapx-processador-videos/compartilhado/configuracao"
 	"github.com/mauriciogmathias/fiapx-processador-videos/compartilhado/mensageria"
 	"github.com/mauriciogmathias/fiapx-processador-videos/compartilhado/tokenacesso"
+	"github.com/mauriciogmathias/fiapx-processador-videos/servicos/videos/internal/infraestrutura/clienteredis"
 )
 
 const (
@@ -25,12 +26,24 @@ const (
 	intervaloPublicacaoOutboxPadrao = time.Second
 	tamanhoLoteOutboxPadrao         = 100
 	creditosConsumoPadrao           = 10
+	intervaloRetencaoPadrao         = time.Hour
+	// Maior que o tempo maximo de um envio (10 min): o objeto gravado ainda sem registro no banco
+	// nao e confundido com um orfao.
+	margemObjetosOrfaosPadrao = time.Hour
+	tamanhoLoteRetencaoPadrao = 100
+	// Um Redis lento nao pode atrasar a listagem, que tem o PostgreSQL como reserva.
+	tempoMaximoRedis    = 200 * time.Millisecond
+	maximoConexoesRedis = 10
+	// 32 caracteres: o que o infra/criar_arquivo_env.sh gera (16 bytes aleatorios em hexadecimal).
+	tamanhoMinimoChaveLinkDownload = 32
 )
 
 type Configuracao struct {
 	Banco                     bancodedados.Configuracao
 	Mensageria                mensageria.Configuracao
 	Armazenamento             armazenamento.Configuracao
+	Redis                     clienteredis.Configuracao
+	ChaveLinkDownload         []byte
 	PortaHttp                 string
 	ChavePublicaToken         ed25519.PublicKey
 	TamanhoMaximoVideoBytes   int64
@@ -39,10 +52,13 @@ type Configuracao struct {
 	IntervaloPublicacaoOutbox time.Duration
 	TamanhoLoteOutbox         int
 	CreditosConsumo           int32
+	IntervaloRetencao         time.Duration
+	MargemObjetosOrfaos       time.Duration
+	TamanhoLoteRetencao       int
 }
 
-// LerConfiguracao falha com a lista de todas as variaveis com problema; sem a chave publica o
-// servico nao sobe, porque nao teria como validar o token (ADR 0016).
+// LerConfiguracao falha com a lista de todas as variaveis com problema; sem a chave publica ou a
+// chave do link o servico nao sobe, porque nao teria como validar o token nem o link (ADR 0016).
 func LerConfiguracao() (Configuracao, error) {
 	var leitor configuracao.LeitorVariaveis
 	configuracaoLida := Configuracao{
@@ -63,6 +79,12 @@ func LerConfiguracao() (Configuracao, error) {
 			ChaveSecreta: leitor.LerTextoObrigatorio("CHAVE_SECRETA_ARMAZENAMENTO"),
 			Bucket:       leitor.LerTextoOuPadrao("BUCKET_ARMAZENAMENTO", bucketPadrao),
 		},
+		Redis: clienteredis.Configuracao{
+			Endereco:       leitor.LerTextoObrigatorio("ENDERECO_REDIS"),
+			Senha:          leitor.LerTextoObrigatorio("SENHA_REDIS"),
+			TempoMaximo:    tempoMaximoRedis,
+			MaximoConexoes: maximoConexoesRedis,
+		},
 		PortaHttp:                 leitor.LerTextoOuPadrao("PORTA_HTTP", portaHttpPadrao),
 		TamanhoMaximoVideoBytes:   leitor.LerInteiroPositivoOuPadrao("TAMANHO_MAXIMO_VIDEO_BYTES", tamanhoMaximoVideoPadraoBytes),
 		MaximoEnviosSimultaneos:   int(leitor.LerInteiroPositivoOuPadrao("MAXIMO_ENVIOS_SIMULTANEOS", maximoEnviosSimultaneosPadrao)),
@@ -70,6 +92,15 @@ func LerConfiguracao() (Configuracao, error) {
 		IntervaloPublicacaoOutbox: leitor.LerDuracaoOuPadrao("INTERVALO_PUBLICACAO_OUTBOX", intervaloPublicacaoOutboxPadrao),
 		TamanhoLoteOutbox:         int(leitor.LerInteiroPositivoOuPadrao("TAMANHO_LOTE_OUTBOX", tamanhoLoteOutboxPadrao)),
 		CreditosConsumo:           int32(leitor.LerInteiroPositivoOuPadrao("CREDITOS_CONSUMO", creditosConsumoPadrao)),
+		IntervaloRetencao:         leitor.LerDuracaoOuPadrao("INTERVALO_RETENCAO", intervaloRetencaoPadrao),
+		MargemObjetosOrfaos:       leitor.LerDuracaoOuPadrao("MARGEM_OBJETOS_ORFAOS", margemObjetosOrfaosPadrao),
+		TamanhoLoteRetencao:       int(leitor.LerInteiroPositivoOuPadrao("TAMANHO_LOTE_RETENCAO", tamanhoLoteRetencaoPadrao)),
+	}
+	if chaveLinkDownload := leitor.LerTextoObrigatorio("CHAVE_LINK_DOWNLOAD"); chaveLinkDownload != "" {
+		if len(chaveLinkDownload) < tamanhoMinimoChaveLinkDownload {
+			leitor.RegistrarErro(fmt.Errorf("a variavel CHAVE_LINK_DOWNLOAD precisa de pelo menos %d caracteres", tamanhoMinimoChaveLinkDownload))
+		}
+		configuracaoLida.ChaveLinkDownload = []byte(chaveLinkDownload)
 	}
 	if chaveCodificada := leitor.LerTextoObrigatorio("CHAVE_PUBLICA_TOKEN"); chaveCodificada != "" {
 		chavePublica, erro := tokenacesso.DecodificarChavePublica(chaveCodificada)

@@ -128,3 +128,22 @@ func TestLimparNomeArquivo(t *testing.T) {
 		}
 	})
 }
+
+func TestExtrairIdentificadorDaChaveVideo(t *testing.T) {
+	identificador := uuid.MustParse("0193f0d2-5c1e-7a3b-9d4f-2b6c8e1a7f30")
+
+	t.Run("deve recuperar o identificador da chave montada pelo servico", func(t *testing.T) {
+		obtido, valido := ExtrairIdentificadorDaChaveVideo(MontarChaveObjetoVideo(identificador, ".webm"))
+		if !valido || obtido != identificador {
+			t.Fatalf("esperava %s, recebeu %s valido=%v", identificador, obtido, valido)
+		}
+	})
+
+	for _, chave := range []string{"zips/" + identificador.String() + ".zip", "videos/nao-e-uuid.mp4", "outro/" + identificador.String() + ".mp4", "videos/"} {
+		t.Run("deve recusar a chave fora do formato "+chave, func(t *testing.T) {
+			if _, valido := ExtrairIdentificadorDaChaveVideo(chave); valido {
+				t.Fatalf("nao esperava chave valida: %s", chave)
+			}
+		})
+	}
+}

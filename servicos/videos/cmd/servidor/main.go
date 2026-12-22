@@ -1,6 +1,7 @@
 // Comando servidor sobe o servico de videos: le a configuracao, conecta ao banco, ao
-// armazenamento e ao RabbitMQ, e roda juntos a API HTTP, os consumidores de eventos e o
-// publicador da outbox ate receber o sinal de parada.
+// armazenamento e ao RabbitMQ, e roda juntos a API HTTP, os consumidores de eventos, o
+// publicador da outbox e a limpeza periodica ate receber o sinal de parada. O Redis e so cache:
+// o servico sobe e funciona sem ele.
 package main
 
 import (
@@ -24,15 +25,24 @@ import (
 	"github.com/mauriciogmathias/fiapx-processador-videos/compartilhado/servidorhttp"
 	"github.com/mauriciogmathias/fiapx-processador-videos/compartilhado/tokenacesso"
 	"github.com/mauriciogmathias/fiapx-processador-videos/servicos/videos/internal/adaptadores/apihttp"
+	"github.com/mauriciogmathias/fiapx-processador-videos/servicos/videos/internal/adaptadores/armazenamentoobjetos"
+	"github.com/mauriciogmathias/fiapx-processador-videos/servicos/videos/internal/adaptadores/cachelistagem"
+	"github.com/mauriciogmathias/fiapx-processador-videos/servicos/videos/internal/adaptadores/linkdownload"
 	"github.com/mauriciogmathias/fiapx-processador-videos/servicos/videos/internal/adaptadores/mensageriaeventos"
 	"github.com/mauriciogmathias/fiapx-processador-videos/servicos/videos/internal/adaptadores/repositoriopostgres"
 	"github.com/mauriciogmathias/fiapx-processador-videos/servicos/videos/internal/casosdeuso"
 	"github.com/mauriciogmathias/fiapx-processador-videos/servicos/videos/internal/infraestrutura"
+	"github.com/mauriciogmathias/fiapx-processador-videos/servicos/videos/internal/infraestrutura/clienteredis"
 	migracoesvideos "github.com/mauriciogmathias/fiapx-processador-videos/servicos/videos/migracoes"
 )
 
 const (
 	nomeTravaMigracoes = "migracoes-videos"
+	nomeTravaRetencao  = "retencao-videos"
+	// Fixadas pelos contratos: link valido por 5 min (openapi/videos.yaml) e listagem no cache
+	// por 60 s (modelo-de-dados.md).
+	validadeLinkDownload  = 5 * time.Minute
+	validadeCacheListagem = 60 * time.Second
 	// O tempo de leitura cobre o envio inteiro de um video de 500 MB, mesmo numa rede lenta; o de
 	// escrita conta a partir do cabecalho, por isso precisa cobrir o envio tambem.
 	tempoMaximoLeitura      = 10 * time.Minute
@@ -62,10 +72,12 @@ func executar(registrador *slog.Logger) (erroFinal error) {
 	}
 	defer func() { erroFinal = errors.Join(erroFinal, banco.Close()) }()
 
-	armazenamentoObjetos, erro := armazenamento.Conectar(contexto, configuracao.Armazenamento)
+	armazenamentoCompartilhado, erro := armazenamento.Conectar(contexto, configuracao.Armazenamento)
 	if erro != nil {
 		return erro
 	}
+	cache := clienteredis.NovoCliente(configuracao.Redis)
+	defer func() { erroFinal = errors.Join(erroFinal, cache.Fechar()) }()
 	conexao, erro := mensageria.Conectar(contexto, mensageria.MontarUrlConexao(configuracao.Mensageria), registrador)
 	if erro != nil {
 		return erro
@@ -78,7 +90,14 @@ func executar(registrador *slog.Logger) (erroFinal error) {
 	defer func() { erroFinal = errors.Join(erroFinal, publicador.Fechar(context.WithoutCancel(contexto))) }()
 
 	registrador.Info("servico pronto", "porta", configuracao.PortaHttp)
-	erro = execucao.ExecutarJuntas(contexto, montarTarefas(banco, armazenamentoObjetos, conexao, publicador, configuracao, registrador)...)
+	dependencias := dependenciasServico{
+		banco:         banco,
+		armazenamento: armazenamentoobjetos.NovoArmazenamentoObjetos(armazenamentoCompartilhado),
+		cache:         cache,
+		conexao:       conexao,
+		publicador:    publicador,
+	}
+	erro = execucao.ExecutarJuntas(contexto, montarTarefas(dependencias, configuracao, registrador)...)
 	if erro != nil {
 		return erro
 	}
@@ -86,12 +105,32 @@ func executar(registrador *slog.Logger) (erroFinal error) {
 	return nil
 }
 
-func montarTarefas(banco *sql.DB, armazenamentoObjetos *armazenamento.Armazenamento, conexao *mensageria.Conexao, publicador *mensageria.Publicador, configuracao infraestrutura.Configuracao, registrador *slog.Logger) []execucao.Tarefa {
-	repositorioVideos := repositoriopostgres.NovoRepositorioVideosPostgres(banco)
-	tratadorEventos := mensageriaeventos.NovoTratadorEventos(casosdeuso.NovoAtualizarStatusVideo(repositorioVideos, time.Now), registrador)
+// dependenciasServico reune as conexoes abertas na subida, compartilhadas pelas tarefas.
+type dependenciasServico struct {
+	banco         *sql.DB
+	armazenamento *armazenamentoobjetos.ArmazenamentoObjetos
+	cache         *clienteredis.Cliente
+	conexao       *mensageria.Conexao
+	publicador    *mensageria.Publicador
+}
+
+func montarTarefas(dependencias dependenciasServico, configuracao infraestrutura.Configuracao, registrador *slog.Logger) []execucao.Tarefa {
+	banco, conexao := dependencias.banco, dependencias.conexao
+	// Toda gravacao passa pelo cache, que invalida a listagem do dono; a retencao tambem.
+	repositorioVideos := cachelistagem.NovoRepositorioComCache(
+		repositoriopostgres.NovoRepositorioVideosPostgres(banco), dependencias.cache, validadeCacheListagem, registrador)
+	tratadorEventos := mensageriaeventos.NovoTratadorEventos(
+		casosdeuso.NovoAtualizarStatusVideo(repositorioVideos, dependencias.armazenamento, time.Now), registrador)
 	publicarPendentes := casosdeuso.NovoPublicarEventosPendentes(
-		repositoriopostgres.NovoRepositorioOutboxPostgres(banco), mensageriaeventos.NovoPublicadorEventos(publicador), configuracao.TamanhoLoteOutbox)
-	servidor := montarServidor(banco, repositorioVideos, armazenamentoObjetos, configuracao, registrador)
+		repositoriopostgres.NovoRepositorioOutboxPostgres(banco), mensageriaeventos.NovoPublicadorEventos(dependencias.publicador), configuracao.TamanhoLoteOutbox)
+	aplicarRetencao := casosdeuso.NovoAplicarRetencao(
+		repositoriopostgres.NovaTravaExclusivaPostgres(banco, nomeTravaRetencao), repositoriopostgres.NovasConsultasRetencaoPostgres(banco),
+		repositorioVideos, dependencias.armazenamento, casosdeuso.ConfiguracaoRetencao{
+			Prazo:               configuracao.PrazoRetencao,
+			MargemObjetosOrfaos: configuracao.MargemObjetosOrfaos,
+			TamanhoLote:         configuracao.TamanhoLoteRetencao,
+		}, time.Now)
+	servidor := montarServidor(banco, repositorioVideos, dependencias.armazenamento, configuracao, registrador)
 
 	return []execucao.Tarefa{
 		func(contexto context.Context) error {
@@ -109,14 +148,38 @@ func montarTarefas(banco *sql.DB, armazenamentoObjetos *armazenamento.Armazename
 				registrador.Warn("falha ao publicar eventos da outbox", "erro", erro)
 			}
 		}),
+		execucao.RepetirPeriodicamente(configuracao.IntervaloRetencao, func(contexto context.Context) {
+			registrarCicloRetencao(contexto, aplicarRetencao, registrador)
+		}),
 		conexao.AguardarPerdaDefinitiva,
 	}
 }
 
-func montarServidor(banco *sql.DB, repositorioVideos *repositoriopostgres.RepositorioVideosPostgres, armazenamentoObjetos *armazenamento.Armazenamento, configuracao infraestrutura.Configuracao, registrador *slog.Logger) *http.Server {
+// registrarCicloRetencao so registra o ciclo que apagou algo ou falhou: o que falhou e tentado
+// de novo no proximo ciclo.
+func registrarCicloRetencao(contexto context.Context, aplicarRetencao *casosdeuso.AplicarRetencao, registrador *slog.Logger) {
+	resultado, erro := aplicarRetencao.Executar(contexto)
+	if erro != nil && contexto.Err() == nil {
+		registrador.Warn("falha na limpeza periodica; sera tentada de novo no proximo ciclo", "erro", erro)
+	}
+	if resultado.ArquivosExpirados+resultado.OriginaisApagados+resultado.ObjetosOrfaosApagados > 0 || resultado.EventosOutboxApagados > 0 {
+		registrador.Info("limpeza periodica concluida",
+			"arquivosExpirados", resultado.ArquivosExpirados,
+			"originaisApagados", resultado.OriginaisApagados,
+			"objetosOrfaosApagados", resultado.ObjetosOrfaosApagados,
+			"eventosOutboxApagados", resultado.EventosOutboxApagados)
+	}
+}
+
+func montarServidor(banco *sql.DB, repositorioVideos casosdeuso.RepositorioVideos, armazenamentoObjetos casosdeuso.ArmazenamentoObjetos, configuracao infraestrutura.Configuracao, registrador *slog.Logger) *http.Server {
+	assinador := linkdownload.NovoAssinadorHmac(configuracao.ChaveLinkDownload)
 	api := apihttp.NovaApiVideos(
-		casosdeuso.NovoReceberVideo(repositorioVideos, armazenamentoObjetos, configuracao.TamanhoMaximoVideoBytes, time.Now),
-		casosdeuso.NovoListarVideos(repositorioVideos),
+		apihttp.CasosDeUso{
+			ReceberVideo:      casosdeuso.NovoReceberVideo(repositorioVideos, armazenamentoObjetos, configuracao.TamanhoMaximoVideoBytes, time.Now),
+			ListarVideos:      casosdeuso.NovoListarVideos(repositorioVideos),
+			GerarLinkDownload: casosdeuso.NovoGerarLinkDownload(repositorioVideos, assinador, validadeLinkDownload, time.Now),
+			BaixarArquivo:     casosdeuso.NovoBaixarArquivo(repositorioVideos, armazenamentoObjetos, assinador, time.Now),
+		},
 		tokenacesso.NovoValidador(configuracao.ChavePublicaToken, time.Now),
 		banco,
 		respostahttp.NovoEscritor(registrador),

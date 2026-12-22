@@ -95,9 +95,10 @@ A tabela guarda só o identificador do vídeo e a data, sem dados pessoais: o e-
 
 | Chave | Conteúdo | Validade |
 |---|---|---|
-| `videos:listagem:<idUsuario>` | A resposta da listagem do usuário, em JSON | 60 segundos, e apagada a cada mudança de status de um vídeo do usuário |
+| `videos:listagem:<idUsuario>:versao` | A versão atual da listagem do usuário, um número que começa em 0 | Sem validade; sobe a cada mudança nos vídeos do usuário (envio, status, exclusão do original, expiração) |
+| `videos:listagem:<idUsuario>:<versao>` | A listagem do usuário naquela versão, em JSON | 60 segundos |
 
-A validade curta é uma rede de segurança: mesmo se uma invalidação falhar, a lista se corrige sozinha em até 1 minuto. Se o Redis estiver fora do ar, o serviço lê direto do PostgreSQL.
+A invalidação sobe a versão em vez de apagar a chave: uma consulta que leu o banco antes da mudança grava a listagem antiga na versão velha, que ninguém mais lê. Apagar a chave deixaria essa listagem antiga valendo até o fim da validade, o que o teste ponta a ponta mostrou acontecer logo depois de um evento de status. A validade curta continua como rede de segurança: mesmo se uma invalidação falhar, a lista se corrige sozinha em até 1 minuto. Se o Redis estiver fora do ar, o serviço lê direto do PostgreSQL.
 
 ## Arquivos no armazenamento de objetos
 
