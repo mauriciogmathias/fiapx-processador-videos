@@ -9,7 +9,7 @@ Quando um vídeo falha, o serviço de notificação precisa do e-mail do dono. O
 
 ## Decisão
 
-O e-mail vem do token no envio e fica gravado com o vídeo. Quando a máquina de estados **confirma** a transição para `ERRO`, o serviço de vídeos grava, na mesma transação, um pedido de notificação na outbox, com o e-mail e uma mensagem amigável. O serviço de notificação consome esse pedido e envia o e-mail via SMTP (Mailpit na demonstração). Se o SMTP falhar, o pedido volta para nova tentativa pelas filas com TTL.
+O e-mail vem do token no envio e fica gravado com o vídeo. Quando a máquina de estados **confirma** a transição para `ERRO`, o serviço de vídeos grava, na mesma transação, um pedido de notificação na outbox, com o e-mail e uma mensagem amigável. O serviço de notificação consome esse pedido e envia o e-mail via SMTP (Mailpit na demonstração). Se o SMTP falhar, o pedido volta para nova tentativa pela espera embutida das filas quorum ([ADR 0018](0018-amqp-1-0-e-espera-embutida-nas-novas-tentativas.md)).
 
 ## Alternativas consideradas
 

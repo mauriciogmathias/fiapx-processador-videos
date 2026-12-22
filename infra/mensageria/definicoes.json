@@ -17,6 +17,74 @@
       "arguments": {}
     }
   ],
+  "policies": [
+    {
+      "vhost": "/",
+      "name": "processador.videos-enviados",
+      "pattern": "^processador\\.videos-enviados$",
+      "apply-to": "quorum_queues",
+      "priority": 0,
+      "definition": {
+        "delivery-limit": 3,
+        "delayed-retry-type": "all",
+        "delayed-retry-min": 30000,
+        "delayed-retry-max": 300000,
+        "dead-letter-exchange": "fiapx.mensagens-mortas",
+        "dead-letter-strategy": "at-least-once",
+        "overflow": "reject-publish",
+        "consumer-timeout": 600000
+      }
+    },
+    {
+      "vhost": "/",
+      "name": "videos.eventos-status",
+      "pattern": "^videos\\.eventos-status$",
+      "apply-to": "quorum_queues",
+      "priority": 0,
+      "definition": {
+        "delivery-limit": 10,
+        "delayed-retry-type": "all",
+        "delayed-retry-min": 30000,
+        "delayed-retry-max": 300000,
+        "dead-letter-exchange": "fiapx.mensagens-mortas",
+        "dead-letter-strategy": "at-least-once",
+        "overflow": "reject-publish"
+      }
+    },
+    {
+      "vhost": "/",
+      "name": "notificacao.pedidos",
+      "pattern": "^notificacao\\.pedidos$",
+      "apply-to": "quorum_queues",
+      "priority": 0,
+      "definition": {
+        "delivery-limit": 10,
+        "delayed-retry-type": "all",
+        "delayed-retry-min": 30000,
+        "delayed-retry-max": 300000,
+        "dead-letter-exchange": "fiapx.mensagens-mortas",
+        "dead-letter-strategy": "at-least-once",
+        "overflow": "reject-publish"
+      }
+    },
+    {
+      "vhost": "/",
+      "name": "videos.mensagens-mortas",
+      "pattern": "^videos\\.mensagens-mortas$",
+      "apply-to": "quorum_queues",
+      "priority": 0,
+      "definition": {
+        "delivery-limit": 7,
+        "delayed-retry-type": "all",
+        "delayed-retry-min": 30000,
+        "delayed-retry-max": 300000,
+        "dead-letter-exchange": "fiapx.mensagens-mortas",
+        "dead-letter-strategy": "at-least-once",
+        "overflow": "reject-publish",
+        "dead-letter-routing-key": "inspecao"
+      }
+    }
+  ],
   "queues": [
     {
       "name": "processador.videos-enviados",
@@ -24,15 +92,7 @@
       "durable": true,
       "auto_delete": false,
       "arguments": {
-        "x-queue-type": "quorum",
-        "x-delivery-limit": 3,
-        "x-delayed-retry-type": "all",
-        "x-delayed-retry-min": 30000,
-        "x-delayed-retry-max": 300000,
-        "x-dead-letter-exchange": "fiapx.mensagens-mortas",
-        "x-dead-letter-strategy": "at-least-once",
-        "x-overflow": "reject-publish",
-        "x-consumer-timeout": 600000
+        "x-queue-type": "quorum"
       }
     },
     {
@@ -41,14 +101,7 @@
       "durable": true,
       "auto_delete": false,
       "arguments": {
-        "x-queue-type": "quorum",
-        "x-delivery-limit": 10,
-        "x-delayed-retry-type": "all",
-        "x-delayed-retry-min": 30000,
-        "x-delayed-retry-max": 300000,
-        "x-dead-letter-exchange": "fiapx.mensagens-mortas",
-        "x-dead-letter-strategy": "at-least-once",
-        "x-overflow": "reject-publish"
+        "x-queue-type": "quorum"
       }
     },
     {
@@ -57,14 +110,7 @@
       "durable": true,
       "auto_delete": false,
       "arguments": {
-        "x-queue-type": "quorum",
-        "x-delivery-limit": 3,
-        "x-delayed-retry-type": "all",
-        "x-delayed-retry-min": 30000,
-        "x-delayed-retry-max": 300000,
-        "x-dead-letter-exchange": "fiapx.mensagens-mortas",
-        "x-dead-letter-strategy": "at-least-once",
-        "x-overflow": "reject-publish"
+        "x-queue-type": "quorum"
       }
     },
     {
@@ -73,15 +119,7 @@
       "durable": true,
       "auto_delete": false,
       "arguments": {
-        "x-queue-type": "quorum",
-        "x-delivery-limit": 7,
-        "x-delayed-retry-type": "all",
-        "x-delayed-retry-min": 30000,
-        "x-delayed-retry-max": 300000,
-        "x-dead-letter-exchange": "fiapx.mensagens-mortas",
-        "x-dead-letter-strategy": "at-least-once",
-        "x-overflow": "reject-publish",
-        "x-dead-letter-routing-key": "inspecao"
+        "x-queue-type": "quorum"
       }
     },
     {

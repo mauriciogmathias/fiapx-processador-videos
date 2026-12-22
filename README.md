@@ -45,6 +45,7 @@ infra/testes/verificar_infraestrutura.sh     # opcional: confere a infraestrutur
 | Serviço de autenticação | http://127.0.0.1:8081 (até o nginx existir) | Cadastro e login ([contrato](docs/contratos/openapi/autenticacao.yaml)) |
 | Serviço de vídeos | http://127.0.0.1:8082 (até o nginx existir) | Envio, status e download dos vídeos, e a limpeza dos arquivos vencidos ([contrato](docs/contratos/openapi/videos.yaml)) |
 | Processador | sem porta: só consome a fila | Extrai 1 frame por segundo com o ffmpeg e gera o zip ([eventos](docs/contratos/eventos.md)). Para processar mais vídeos ao mesmo tempo: `docker compose up --detach --scale processador=3` |
+| Serviço de notificação | sem porta publicada: só consome a fila | Avisa por e-mail, uma vez por vídeo, o dono do vídeo que terminou em `ERRO` ([eventos](docs/contratos/eventos.md)). O e-mail aparece no Mailpit |
 
 Para parar: `docker compose down`. Para apagar também os dados: `docker compose down --volumes`.
 
@@ -57,6 +58,12 @@ O `.env` fica só na sua máquina e nunca vai para o Git; o modelo versionado é
   ```sh
   infra/criar_arquivo_env.sh
   docker compose up --detach --wait --build
+  ```
+
+- **Se o `git pull` mudou o `infra/mensageria/definicoes.json`**, recrie também o container do RabbitMQ, porque o compose não percebe a mudança. As mensagens continuam no volume:
+
+  ```sh
+  docker compose up --detach --wait --force-recreate rabbitmq
   ```
 
 - **Se o compose recusar subir** com `defina no .env`, falta no seu `.env` a variável indicada na mensagem: rode o script.
@@ -72,7 +79,7 @@ O `.env` fica só na sua máquina e nunca vai para o Git; o modelo versionado é
 
 ### Testes
 
-Dentro da pasta de cada módulo (`compartilhado`, `servicos/autenticacao`, `servicos/videos`, `servicos/processador`):
+Dentro da pasta de cada módulo (`compartilhado`, `servicos/autenticacao`, `servicos/videos`, `servicos/processador`, `servicos/notificacao`):
 
 ```sh
 go test ./...                     # unitários; os de integração e os ponta a ponta são pulados
@@ -95,8 +102,23 @@ export ENDERECO_ARMAZENAMENTO_TESTES=127.0.0.1:8333
 export ENDERECO_REDIS_TESTES=127.0.0.1:6379
 export URL_SERVICO_AUTENTICACAO=http://127.0.0.1:8081
 export URL_SERVICO_VIDEOS=http://127.0.0.1:8082
+export URL_MAILPIT_TESTES=http://127.0.0.1:8025
 go test -cover ./...
 ```
+
+### E-mail por um servidor SMTP real
+
+Por padrão, os e-mails ficam no Mailpit e não saem da máquina. Para usar um servidor real, com STARTTLS (em geral na porta 587), acrescente estas linhas ao `.env` e rode `docker compose up --detach notificacao`:
+
+| Variável | Uso |
+|---|---|
+| `ENDERECO_SMTP` | `servidor:porta`; padrão `mailpit:1025` |
+| `USUARIO_SMTP` e `SENHA_SMTP` | Opcionais, sempre juntas. A senha só é enviada com TLS e nunca deve ir para o Git |
+| `REMETENTE_EMAIL` | Opcional; padrão `FIAP X <nao-responda@fiapx.example>`. Um servidor real costuma exigir um endereço da própria conta |
+
+Use aspas simples nos valores com espaço ou com `<>`, porque os testes também leem o `.env` pelo shell: `REMETENTE_EMAIL='FIAP X <avisos@exemplo.com>'`.
+
+Elas ficam fora do `.env.example` de propósito: o `infra/criar_arquivo_env.sh` preencheria as vazias com valores aleatórios. Para voltar ao Mailpit, apague as linhas e rode o mesmo comando.
 
 ## Documentação
 

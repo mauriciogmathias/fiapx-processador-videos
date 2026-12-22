@@ -45,6 +45,8 @@ jobs:
             dependencias: postgres
           - modulo: servicos/videos
             dependencias: postgres redis
+          - modulo: servicos/notificacao
+            dependencias: postgres
           # Sem dependencias do compose: os testes usam o ffmpeg do Alpine, no container abaixo
           - modulo: servicos/processador
             dependencias: ""
@@ -160,7 +162,7 @@ jobs:
         run: infra/criar_arquivo_env.sh
 
       - name: Sobe os servicos e as dependencias
-        run: docker compose up --detach --wait --build autenticacao videos processador
+        run: docker compose up --detach --wait --build autenticacao videos processador notificacao
 
       - name: Roda os testes ponta a ponta
         run: |
@@ -172,6 +174,7 @@ jobs:
           export URL_BANCO_TESTES="postgres://administrador:${SENHA_ADMINISTRADOR_BANCO}@127.0.0.1:5432/fiapx?sslmode=disable"
           export URL_RABBITMQ_TESTES="amqp://${USUARIO_RABBITMQ}:${SENHA_RABBITMQ}@127.0.0.1:5672"
           export ENDERECO_ARMAZENAMENTO_TESTES=127.0.0.1:8333
+          export URL_MAILPIT_TESTES=http://127.0.0.1:8025
           for servico in autenticacao videos; do
             (cd "servicos/$servico" && go test -count=1 -v ./testes/...) | tee -a resultado_ponta_a_ponta.txt
           done

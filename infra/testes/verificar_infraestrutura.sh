@@ -98,10 +98,12 @@ def normalizar(itens, campos):
     return sorted(json.dumps({campo: item[campo] for campo in campos}, sort_keys=True) for item in itens)
 campos_exchange = ["name", "type", "durable", "auto_delete", "arguments"]
 campos_fila = ["name", "durable", "auto_delete", "arguments"]
+campos_politica = ["name", "pattern", "apply-to", "priority", "definition"]
 campos_ligacao = ["source", "destination", "destination_type", "routing_key", "arguments"]
 filas_broker = [fila for fila in broker["queues"] if fila["name"] != "verificacao.persistencia"]
 iguais = (
     normalizar([e for e in broker["exchanges"] if e["name"].startswith("fiapx.")], campos_exchange) == normalizar(esperado["exchanges"], campos_exchange)
+    and normalizar(broker["policies"], campos_politica) == normalizar(esperado["policies"], campos_politica)
     and normalizar(filas_broker, campos_fila) == normalizar(esperado["queues"], campos_fila)
     and normalizar([l for l in broker["bindings"] if l["source"]], campos_ligacao) == normalizar(esperado["bindings"], campos_ligacao)
 )

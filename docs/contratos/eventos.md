@@ -34,28 +34,41 @@ flowchart LR
 | `videos.mensagens-mortas` | Fila quorum | `video.enviado` morto; o serviço de vídeos marca o vídeo como `ERRO` |
 | `inspecao.mensagens-mortas` | Fila quorum | `#` (todas); guardadas para inspeção, ninguém consome |
 
-Argumentos das três filas de trabalho:
+Na criação, cada fila recebe só o tipo `quorum` (replicada e durável), que não pode mudar depois. As outras regras ficam numa *policy* por fila, com o mesmo nome dela, no mesmo arquivo: assim um limite muda com a fila em uso, sem apagá-la nem perder mensagens ([ADR 0018](../adr/0018-amqp-1-0-e-espera-embutida-nas-novas-tentativas.md)).
 
-| Argumento | Valor | Por quê |
+Nunca defina essas regras também como argumento da fila (`x-...`): com os dois definidos, o argumento pode anular a policy (no `delivery-limit`, por exemplo, vale o menor valor).
+
+Regras das três filas de trabalho:
+
+| Regra | Valor | Por quê |
 |---|---|---|
-| `x-queue-type` | `quorum` | Fila replicada e durável |
-| `x-delivery-limit` | `3` (`10` em `videos.eventos-status`, explicado abaixo) | Até 4 entregas: a primeira e 3 novas tentativas. A quarta falha manda a mensagem para as mensagens mortas |
-| `x-delayed-retry-type` | `all` | Toda devolução espera antes de ser reentregue |
-| `x-delayed-retry-min` | `30000` (30 s) | Espera de 30 s × número de falhas: 30 s, 60 s, 90 s |
-| `x-delayed-retry-max` | `300000` (5 min) | Teto da espera |
-| `x-dead-letter-exchange` | `fiapx.mensagens-mortas` | Destino das mensagens mortas |
-| `x-dead-letter-strategy` | `at-least-once` | A mensagem não se perde nem no caminho para as mensagens mortas |
-| `x-overflow` | `reject-publish` | Exigido pela estratégia `at-least-once` |
-| `x-consumer-timeout` | `600000` (10 min), só na fila do processador | Sempre maior que o tempo máximo do ffmpeg (3 min), cobrindo também o download do vídeo e o envio do zip |
+| `delivery-limit` | `3` no processador; `10` em `videos.eventos-status` e `notificacao.pedidos`, explicado abaixo | Com 3, até 4 entregas: a primeira e 3 novas tentativas. A quarta falha manda a mensagem para as mensagens mortas |
+| `delayed-retry-type` | `all` | Toda devolução espera antes de ser reentregue |
+| `delayed-retry-min` | `30000` (30 s) | Espera de 30 s × número de falhas: 30 s, 60 s, 90 s |
+| `delayed-retry-max` | `300000` (5 min) | Teto da espera |
+| `dead-letter-exchange` | `fiapx.mensagens-mortas` | Destino das mensagens mortas |
+| `dead-letter-strategy` | `at-least-once` | A mensagem não se perde nem no caminho para as mensagens mortas |
+| `overflow` | `reject-publish` | Exigido pela estratégia `at-least-once` |
+| `consumer-timeout` | `600000` (10 min), só na fila do processador | Sempre maior que o tempo máximo do ffmpeg (3 min), cobrindo também o download do vídeo e o envio do zip |
 
-A fila `videos.eventos-status` usa `x-delivery-limit: 10`. A única falha temporária do serviço de vídeos é o banco fora do ar, e com o limite 3 as novas tentativas acabariam em cerca de 3 min: o `video.processado` ou o `video.falhou` iria só para a inspeção, e o vídeo ficaria em `PROCESSANDO` para sempre, sem e-mail (RF05). Com 10, as esperas (30 s a 300 s) cobrem cerca de 27 min, mais que os cerca de 25 min de reconexão ao RabbitMQ.
+A fila `videos.eventos-status` usa `delivery-limit: 10`. A única falha temporária do serviço de vídeos é o banco fora do ar, e com o limite 3 as novas tentativas acabariam em cerca de 3 min: o `video.processado` ou o `video.falhou` iria só para a inspeção, e o vídeo ficaria em `PROCESSANDO` para sempre, sem e-mail (RF05). Com 10, as esperas (30 s a 300 s) cobrem cerca de 27 min, mais que os cerca de 25 min de reconexão ao RabbitMQ.
 
-A fila `videos.mensagens-mortas` tem os mesmos argumentos (sem o tempo de consumo), com duas diferenças:
+A fila `notificacao.pedidos` usa o mesmo limite 10: com 3, um SMTP ou um banco fora do ar por mais de 3 min faria o pedido ir para a inspeção, e o dono do vídeo ficaria sem o e-mail (RF08).
 
-- `x-delivery-limit: 7`: a mensagem morta chega **com a contagem de entregas herdada** da fila de origem (até 4). Com o limite 3, a primeira falha do serviço de vídeos já a mandaria para a inspeção, sem nova tentativa, e o vídeo nunca chegaria a `ERRO`. O limite 7 garante pelo menos 3 novas tentativas (150 s, 180 s e 210 s de espera, já que a espera usa a contagem herdada).
-- `x-dead-letter-routing-key: inspecao`: se o serviço de vídeos falhar repetidamente ao tratar uma mensagem morta, ela vai só para `inspecao.mensagens-mortas`, sem voltar para a própria fila.
+A fila `videos.mensagens-mortas` tem as mesmas regras (sem o tempo de consumo), com duas diferenças:
+
+- `delivery-limit: 7`: a mensagem morta chega **com a contagem de entregas herdada** da fila de origem (até 4). Com o limite 3, a primeira falha do serviço de vídeos já a mandaria para a inspeção, sem nova tentativa, e o vídeo nunca chegaria a `ERRO`. O limite 7 garante pelo menos 3 novas tentativas (150 s, 180 s e 210 s de espera, já que a espera usa a contagem herdada).
+- `dead-letter-routing-key: inspecao`: se o serviço de vídeos falhar repetidamente ao tratar uma mensagem morta, ela vai só para `inspecao.mensagens-mortas`, sem voltar para a própria fila.
 
 A fila `inspecao.mensagens-mortas` é quorum, não tem consumidor e é ligada com `#`: toda mensagem morta tem pelo menos esse destino. Sem nenhuma ligação que combine com a chave, o broker descartaria a mensagem morta em silêncio.
+
+Para aplicar uma mudança do `definicoes.json` num ambiente que já existe, recrie o container do RabbitMQ, que importa o arquivo ao subir. As mensagens ficam no volume:
+
+```sh
+docker compose up --detach --wait --force-recreate rabbitmq
+```
+
+Isso atualiza as policies e cria o que falta. Uma fila que já existe mantém os argumentos com que foi criada. O `consumer-timeout` é lido quando o consumidor se conecta: se ele mudar, rode depois `docker compose restart processador`.
 
 ## Publicação
 
@@ -161,5 +174,6 @@ Uma falha permanente **não** passa por aqui: depois que o broker aceita o `vide
 - **Nunca use `Requeue` simples:** essa devolução não conta para o limite de entregas e repetiria uma mensagem problemática para sempre (a cada 30 s, por causa da espera embutida). O mesmo vale para o estouro do tempo de consumo: o broker libera a entrega sem contar, por isso o tempo máximo do ffmpeg (3 min) e o do tratamento inteiro no processador (9 min) são menores que ele.
 - Responder só depois de terminar o trabalho e gravar o resultado.
 - Todo consumidor é idempotente: a mesma mensagem pode chegar mais de uma vez.
-- O processador consome uma mensagem por vez (crédito de 1 no link).
+- O processador e o serviço de notificação consomem uma mensagem por vez (crédito de 1 no link).
+- O serviço de notificação trata cada pedido em até 30 s, dos quais até 20 s de SMTP. Pedido com campo vazio ou e-mail inválido é descartado; qualquer falha do SMTP, até uma recusa definitiva, é repetida até o limite e depois fica em `inspecao.mensagens-mortas`.
 - O serviço de vídeos aplica a máquina de estados: descarta eventos que fariam o status voltar e aceita pular o `PROCESSANDO`.
