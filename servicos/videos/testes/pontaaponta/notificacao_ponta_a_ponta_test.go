@@ -41,7 +41,7 @@ func TestNotificacaoPontaAPonta(t *testing.T) {
 		repetido, marcador := uuid.NewV7(), uuid.NewV7()
 		for _, identificador := range []uuid.UUID{repetido, repetido, marcador} {
 			ambiente.publicarEvento(t, mensageria.ExchangeEventos, eventos.TipoNotificacaoSolicitada, eventos.NotificacaoSolicitada{
-				IdentificadorVideo: identificador, Email: "repetido@exemplo.com", NomeUsuario: "repetido", NomeArquivo: "aula.mp4", Mensagem: mensagemVideoIlegivel,
+				IdentificadorVideo: identificador, Email: "repetido@exemplo.com", NomeUsuario: "repetido", NomeArquivo: "aula.mp4", Status: "ERRO", Mensagem: mensagemVideoIlegivel,
 			})
 		}
 		// A fila entrega em ordem: quando o e-mail do marcador chega, os dois pedidos ja foram tratados.
@@ -51,13 +51,23 @@ func TestNotificacaoPontaAPonta(t *testing.T) {
 		}
 	})
 
-	t.Run("nao deve enviar e-mail do video concluido, porque o aviso e so de erro (RF08)", func(t *testing.T) {
-		concluido := ambiente.enviarVideoAceito(t, token, "aula boa.mp4", videoTresSegundos)
-		ambiente.aguardarStatus(t, token, concluido.Identificador, "CONCLUIDO")
+	t.Run("deve avisar por e-mail que o video ficou pronto, uma unica vez mesmo com o evento repetido (RL19)", func(t *testing.T) {
+		video := ambiente.enviarVideoAceito(t, token, "aula boa.mp4", videoTresSegundos)
+		email := ambiente.lerEmail(t, ambiente.aguardarEmail(t, video.Identificador))
+		if len(email.Destinatarios) != 1 || email.Destinatarios[0].Endereco != ambiente.buscarEmailDono(t, video.Identificador) {
+			t.Fatalf("destinatarios inesperados: %+v", email.Destinatarios)
+		}
+		if email.Assunto != "As imagens do seu vídeo estão prontas" || !strings.Contains(email.Texto, video.NomeArquivo) || !strings.Contains(email.Texto, "Imagens extraídas: 3") {
+			t.Fatalf("e-mail inesperado: %+v", email)
+		}
+		ambiente.publicarEvento(t, mensageria.ExchangeEventos, eventos.TipoVideoProcessado, eventos.VideoProcessado{
+			IdentificadorVideo: video.Identificador, ChaveObjetoZip: "zips/" + video.Identificador.String() + ".zip", QuantidadeFrames: quantidadeFramesTeste, Tentativa: 2,
+		})
+		// A fila entrega em ordem: quando o e-mail do marcador chega, o evento repetido ja foi tratado.
 		marcador := ambiente.enviarVideoAceito(t, token, "aula ruim.mp4", videoIlegivel)
 		ambiente.aguardarEmail(t, marcador.Identificador)
-		if emails := ambiente.buscarEmails(t, concluido.Identificador); len(emails) != 0 {
-			t.Fatalf("esperava nenhum e-mail, recebeu %d", len(emails))
+		if pedidos, emails := ambiente.contarPedidosNotificacao(t, video.Identificador), ambiente.buscarEmails(t, video.Identificador); pedidos != 1 || len(emails) != 1 {
+			t.Fatalf("esperava 1 pedido e 1 e-mail, recebeu %d e %d", pedidos, len(emails))
 		}
 	})
 }
@@ -103,6 +113,16 @@ func (ambiente ambientePontaAPonta) consultarMailpit(t *testing.T, caminho strin
 	if erro := json.Unmarshal(resposta.corpo, destino); erro != nil {
 		t.Fatalf("ler a resposta do Mailpit: %v", erro)
 	}
+}
+
+func (ambiente ambientePontaAPonta) contarPedidosNotificacao(t *testing.T, identificadorVideo uuid.UUID) int {
+	t.Helper()
+	var quantidade int
+	if erro := ambiente.banco.QueryRowContext(context.Background(), "SELECT count(*) FROM videos.outbox WHERE chave_roteamento = $1 AND conteudo->'dados'->>'idVideo' = $2",
+		eventos.TipoNotificacaoSolicitada, identificadorVideo.String()).Scan(&quantidade); erro != nil {
+		t.Fatalf("contar os pedidos de notificacao: %v", erro)
+	}
+	return quantidade
 }
 
 func (ambiente ambientePontaAPonta) buscarEmailDono(t *testing.T, identificadorVideo uuid.UUID) string {
