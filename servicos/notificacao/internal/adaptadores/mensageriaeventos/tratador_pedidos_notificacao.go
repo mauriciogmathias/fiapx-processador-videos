@@ -1,5 +1,5 @@
-// Package mensageriaeventos liga o servico de notificacao a fila: recebe o notificacao.solicitada
-// e responde ao broker conforme a tabela de docs/contratos/eventos.md.
+// Package mensageriaeventos liga o servico de notificacao a fila: recebe os pedidos de
+// e-mail e responde ao broker conforme a tabela de docs/contratos/eventos.md.
 package mensageriaeventos
 
 import (
@@ -26,27 +26,27 @@ const (
 	tempoMaximoTratamento = 30 * time.Second
 )
 
-type notificadorVideos interface {
+type enviadorNotificacoes interface {
 	Executar(contexto context.Context, notificacao dominio.Notificacao) (enviada bool, erro error)
 }
 
 type TratadorPedidosNotificacao struct {
-	notificador notificadorVideos
+	notificador enviadorNotificacoes
 	registrador *slog.Logger
 }
 
-func NovoTratadorPedidosNotificacao(notificador notificadorVideos, registrador *slog.Logger) *TratadorPedidosNotificacao {
+func NovoTratadorPedidosNotificacao(notificador enviadorNotificacoes, registrador *slog.Logger) *TratadorPedidosNotificacao {
 	return &TratadorPedidosNotificacao{notificador: notificador, registrador: registrador}
 }
 
-// Tratar aceita tambem o pedido repetido: o e-mail daquele video ja saiu.
+// Tratar aceita tambem o pedido repetido: o e-mail dele ja saiu.
 func (tratador *TratadorPedidosNotificacao) Tratar(contexto context.Context, entrega mensageria.Entrega) mensageria.Resposta {
-	notificacao, erro := lerNotificacao(entrega.Corpo)
+	tipo, notificacao, erro := lerNotificacao(entrega.Corpo)
 	if erro != nil {
 		tratador.registrador.Warn("mensagem invalida descartada", "tentativa", entrega.NumeroTentativa, "erro", erro)
 		return mensageria.Descartar
 	}
-	registrador := tratador.registrador.With("idVideo", notificacao.IdentificadorVideo, "tentativa", entrega.NumeroTentativa)
+	registrador := tratador.registrador.With("tipo", tipo, "idNotificacao", notificacao.MontarEmail().Identificador, "tentativa", entrega.NumeroTentativa)
 	contextoLimitado, cancelar := context.WithTimeout(contexto, tempoMaximoTratamento)
 	defer cancelar()
 	enviada, erro := tratador.notificador.Executar(contextoLimitado, notificacao)
@@ -58,35 +58,57 @@ func (tratador *TratadorPedidosNotificacao) Tratar(contexto context.Context, ent
 		registrador.Warn("falha ao notificar; a mensagem sera repetida", "erro", erro)
 		return mensageria.RepetirComFalha
 	case enviada:
-		registrador.Info("notificacao enviada", "status", notificacao.Status)
+		registrador.Info("notificacao enviada")
 	default:
-		registrador.Info("video ja notificado; pedido repetido ignorado")
+		registrador.Info("notificacao ja enviada; pedido repetido ignorado")
 	}
 	return mensageria.Aceitar
 }
 
-func lerNotificacao(corpo []byte) (dominio.Notificacao, error) {
+func lerNotificacao(corpo []byte) (tipo string, notificacao dominio.Notificacao, erro error) {
 	envelope, erro := eventos.Decodificar(corpo)
 	if erro != nil {
-		return dominio.Notificacao{}, erro
+		return "", nil, erro
 	}
-	if envelope.Tipo != eventos.TipoNotificacaoSolicitada {
-		return dominio.Notificacao{}, fmt.Errorf("%w: tipo %s inesperado nesta fila", eventos.ErroEnvelopeInvalido, envelope.Tipo)
+	switch envelope.Tipo {
+	case eventos.TipoNotificacaoSolicitada:
+		notificacao, erro = lerNotificacaoVideo(envelope)
+	case eventos.TipoSenhaNovaSolicitada:
+		notificacao, erro = lerNotificacaoSenha(envelope)
+	default:
+		erro = fmt.Errorf("%w: tipo %s inesperado nesta fila", eventos.ErroEnvelopeInvalido, envelope.Tipo)
 	}
+	return envelope.Tipo, notificacao, erro
+}
+
+func lerNotificacaoVideo(envelope eventos.Envelope) (dominio.Notificacao, error) {
 	var solicitada eventos.NotificacaoSolicitada
 	if erro := envelope.LerDados(&solicitada); erro != nil {
-		return dominio.Notificacao{}, erro
+		return nil, erro
 	}
-	// O pedido gravado antes de existir o aviso de conclusao nao tem status: so havia aviso de erro.
-	status := cmp.Or(solicitada.Status, dominio.StatusErro)
-	return dominio.Notificacao{
+	return dominio.NotificacaoVideo{
 		IdentificadorVideo: solicitada.IdentificadorVideo,
 		EmailDestinatario:  solicitada.Email,
 		NomeUsuario:        solicitada.NomeUsuario,
 		NomeArquivo:        solicitada.NomeArquivo,
-		Status:             status,
-		QuantidadeFrames:   solicitada.QuantidadeFrames,
-		DisponivelAte:      solicitada.DisponivelAte,
-		MensagemErro:       solicitada.Mensagem,
+		// O pedido gravado antes de existir o aviso de conclusao nao tem status: so havia aviso de erro.
+		Status:           cmp.Or(solicitada.Status, dominio.StatusErro),
+		QuantidadeFrames: solicitada.QuantidadeFrames,
+		DisponivelAte:    solicitada.DisponivelAte,
+		MensagemErro:     solicitada.Mensagem,
+	}, nil
+}
+
+func lerNotificacaoSenha(envelope eventos.Envelope) (dominio.Notificacao, error) {
+	var solicitada eventos.SenhaNovaSolicitada
+	if erro := envelope.LerDados(&solicitada); erro != nil {
+		return nil, erro
+	}
+	return dominio.NotificacaoSenha{
+		IdentificadorPedido: solicitada.IdentificadorPedido,
+		EmailDestinatario:   solicitada.Email,
+		NomeUsuario:         solicitada.NomeUsuario,
+		Link:                solicitada.Link,
+		ExpiraEm:            solicitada.ExpiraEm,
 	}, nil
 }

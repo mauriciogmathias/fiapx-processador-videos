@@ -40,7 +40,7 @@ func TestRegistrarUmaVez(t *testing.T) {
 			t.Fatalf("enviada=%v erro=%v", enviada, erro)
 		}
 		var enviadaEm time.Time
-		if erro := registro.banco.QueryRowContext(contexto, "SELECT enviada_em FROM notificacoes_enviadas WHERE id_video = $1", video.String()).Scan(&enviadaEm); erro != nil {
+		if erro := registro.banco.QueryRowContext(contexto, "SELECT enviada_em FROM notificacoes_enviadas WHERE id_notificacao = $1", video.String()).Scan(&enviadaEm); erro != nil {
 			t.Fatal(erro)
 		}
 		if !enviadaEm.Equal(momentoTeste) {

@@ -1,5 +1,5 @@
-// Package registropostgres guarda no schema notificacao do PostgreSQL quais videos ja foram
-// notificados.
+// Package registropostgres guarda no schema notificacao do PostgreSQL quais notificacoes ja
+// foram enviadas.
 package registropostgres
 
 import (
@@ -11,7 +11,7 @@ import (
 	"uuid"
 )
 
-const sqlRegistrarNotificacao = `INSERT INTO notificacoes_enviadas (id_video, enviada_em)
+const sqlRegistrarNotificacao = `INSERT INTO notificacoes_enviadas (id_notificacao, enviada_em)
 VALUES ($1, $2)
 ON CONFLICT DO NOTHING`
 
@@ -24,9 +24,9 @@ func NovoRegistroNotificacoesPostgres(banco *sql.DB) *RegistroNotificacoesPostgr
 }
 
 // RegistrarUmaVez insere antes de enviar e so confirma a transacao depois do envio. Enquanto ela
-// esta aberta, a chave primaria faz outra replica com o mesmo video esperar: consultar primeiro e
+// esta aberta, a chave primaria faz outra replica com o mesmo aviso esperar: consultar primeiro e
 // gravar depois deixaria as duas enviarem.
-func (registro *RegistroNotificacoesPostgres) RegistrarUmaVez(contexto context.Context, identificadorVideo uuid.UUID, momento time.Time, enviar func() error) (enviada bool, erroFinal error) {
+func (registro *RegistroNotificacoesPostgres) RegistrarUmaVez(contexto context.Context, identificadorNotificacao uuid.UUID, momento time.Time, enviar func() error) (enviada bool, erroFinal error) {
 	transacao, erro := registro.banco.BeginTx(contexto, nil)
 	if erro != nil {
 		return false, fmt.Errorf("abrir a transacao da notificacao: %w", erro)
@@ -36,7 +36,7 @@ func (registro *RegistroNotificacoesPostgres) RegistrarUmaVez(contexto context.C
 			erroFinal = errors.Join(erroFinal, fmt.Errorf("desfazer o registro da notificacao: %w", erro))
 		}
 	}()
-	resultado, erro := transacao.ExecContext(contexto, sqlRegistrarNotificacao, identificadorVideo.String(), momento)
+	resultado, erro := transacao.ExecContext(contexto, sqlRegistrarNotificacao, identificadorNotificacao.String(), momento)
 	if erro != nil {
 		return false, fmt.Errorf("registrar a notificacao: %w", erro)
 	}

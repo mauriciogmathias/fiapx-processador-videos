@@ -16,7 +16,10 @@ import (
 	"github.com/mauriciogmathias/fiapx-processador-videos/servicos/notificacao/internal/dominio"
 )
 
-const emailTeste = "maria@exemplo.com"
+const (
+	emailTeste = "maria@exemplo.com"
+	linkTeste  = "http://localhost:8080/#/nova-senha/CODIGO"
+)
 
 var videoTeste = uuid.MustParse("0193f0d4-1a2b-7c3d-8e4f-5a6b7c8d9e0f")
 
@@ -54,7 +57,7 @@ func TestTratarPedidoNotificacao(t *testing.T) {
 	corpoValido := codificarEvento(t, eventos.TipoNotificacaoSolicitada, eventos.NotificacaoSolicitada{
 		IdentificadorVideo: videoTeste, Email: emailTeste, NomeUsuario: "maria", NomeArquivo: "aula.mp4", Status: dominio.StatusErro, Mensagem: "falhou",
 	})
-	esperada := dominio.Notificacao{
+	esperada := dominio.NotificacaoVideo{
 		IdentificadorVideo: videoTeste, EmailDestinatario: emailTeste, NomeUsuario: "maria", NomeArquivo: "aula.mp4", Status: dominio.StatusErro, MensagemErro: "falhou",
 	}
 	casos := []struct {
@@ -85,9 +88,9 @@ func TestTratarPedidoNotificacao(t *testing.T) {
 	}
 }
 
-func TestLerStatusDoPedido(t *testing.T) {
+func TestLerPedido(t *testing.T) {
 	disponivelAte := time.Date(2026, time.December, 29, 13, 0, 0, 0, time.UTC)
-	esperada := dominio.Notificacao{IdentificadorVideo: videoTeste, EmailDestinatario: emailTeste, NomeUsuario: "maria", NomeArquivo: "aula.mp4"}
+	esperada := dominio.NotificacaoVideo{IdentificadorVideo: videoTeste, EmailDestinatario: emailTeste, NomeUsuario: "maria", NomeArquivo: "aula.mp4"}
 
 	t.Run("deve levar os frames e o prazo do video concluido (RL19)", func(t *testing.T) {
 		esperada := esperada
@@ -96,6 +99,15 @@ func TestLerStatusDoPedido(t *testing.T) {
 			IdentificadorVideo: videoTeste, Email: emailTeste, NomeUsuario: "maria", NomeArquivo: "aula.mp4",
 			Status: dominio.StatusConcluido, QuantidadeFrames: 245, DisponivelAte: disponivelAte,
 		}), esperada)
+	})
+
+	t.Run("deve ler o pedido do link de senha nova (RL20)", func(t *testing.T) {
+		expiraEm := time.Date(2026, time.December, 22, 13, 30, 0, 0, time.UTC)
+		verificarNotificacaoLida(t, codificarEvento(t, eventos.TipoSenhaNovaSolicitada, eventos.SenhaNovaSolicitada{
+			IdentificadorPedido: videoTeste, Email: emailTeste, NomeUsuario: "maria", Link: linkTeste, ExpiraEm: expiraEm,
+		}), dominio.NotificacaoSenha{
+			IdentificadorPedido: videoTeste, EmailDestinatario: emailTeste, NomeUsuario: "maria", Link: linkTeste, ExpiraEm: expiraEm,
+		})
 	})
 
 	t.Run("deve tratar como ERRO o pedido antigo, sem status (RF05)", func(t *testing.T) {
@@ -109,7 +121,10 @@ func TestLerStatusDoPedido(t *testing.T) {
 func verificarNotificacaoLida(t *testing.T, corpo []byte, esperada dominio.Notificacao) {
 	t.Helper()
 	notificador := &notificadorTeste{enviada: true}
-	resposta, _ := tratar(notificador, corpo)
+	resposta, log := tratar(notificador, corpo)
+	if strings.Contains(log, linkTeste) {
+		t.Errorf("o link da acesso a conta e nao pode ir para o log: %s", log)
+	}
 	if resposta != mensageria.Aceitar || len(notificador.notificacoes) != 1 || notificador.notificacoes[0] != esperada {
 		t.Fatalf("resposta=%v notificacoes=%+v", resposta, notificador.notificacoes)
 	}
@@ -117,15 +132,17 @@ func verificarNotificacaoLida(t *testing.T, corpo []byte, esperada dominio.Notif
 
 func TestTratarMensagemInvalida(t *testing.T) {
 	casos := map[string][]byte{
-		"deve descartar um JSON invalido":                 []byte("{"),
-		"deve descartar um tipo de evento de outra fila":  codificarEvento(t, eventos.TipoVideoFalhou, eventos.NotificacaoSolicitada{IdentificadorVideo: videoTeste}),
-		"deve descartar um evento com o conteudo trocado": codificarEvento(t, eventos.TipoNotificacaoSolicitada, []string{"lista"}),
+		"deve descartar um JSON invalido":                               []byte("{"),
+		"deve descartar um tipo de evento de outra fila":                codificarEvento(t, eventos.TipoVideoFalhou, eventos.NotificacaoSolicitada{IdentificadorVideo: videoTeste}),
+		"deve descartar um pedido de senha com um campo de tipo errado": codificarEvento(t, eventos.TipoSenhaNovaSolicitada, map[string]any{"link": linkTeste, "expiraEm": 1}),
+		"deve descartar um evento com o conteudo trocado":               codificarEvento(t, eventos.TipoNotificacaoSolicitada, []string{"lista"}),
 	}
 	for nome, corpo := range casos {
 		t.Run(nome, func(t *testing.T) {
 			notificador := &notificadorTeste{}
-			if resposta, _ := tratar(notificador, corpo); resposta != mensageria.Descartar || len(notificador.notificacoes) != 0 {
-				t.Fatalf("resposta=%v notificacoes=%+v", resposta, notificador.notificacoes)
+			resposta, log := tratar(notificador, corpo)
+			if resposta != mensageria.Descartar || len(notificador.notificacoes) != 0 || strings.Contains(log, linkTeste) {
+				t.Fatalf("resposta=%v notificacoes=%+v log=%s", resposta, notificador.notificacoes, log)
 			}
 		})
 	}
