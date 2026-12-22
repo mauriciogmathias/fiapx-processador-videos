@@ -22,11 +22,12 @@ func escanearVideo(linha leitorLinha) (dominio.Video, error) {
 		status                                   string
 		chaveObjetoZip, codigoMotivoErro         sql.NullString
 		quantidadeFrames                         sql.NullInt64
-		finalizadoEm, arquivosExpiradosEm        sql.NullTime
+		finalizadoEm, videoOriginalApagadoEm     sql.NullTime
+		arquivosExpiradosEm                      sql.NullTime
 	)
 	erro := linha.Scan(&identificadorTexto, &identificadorUsuario, &video.Dono.NomeUsuario, &video.Dono.Email, &video.NomeArquivo,
 		&video.TamanhoBytes, &video.ChaveObjetoVideo, &chaveObjetoZip, &status, &quantidadeFrames, &codigoMotivoErro,
-		&video.RecebidoEm, &video.AtualizadoEm, &finalizadoEm, &arquivosExpiradosEm)
+		&video.RecebidoEm, &video.AtualizadoEm, &finalizadoEm, &videoOriginalApagadoEm, &arquivosExpiradosEm)
 	if erro != nil {
 		return dominio.Video{}, fmt.Errorf("ler video: %w", erro)
 	}
@@ -43,6 +44,7 @@ func escanearVideo(linha leitorLinha) (dominio.Video, error) {
 	video.RecebidoEm = video.RecebidoEm.UTC()
 	video.AtualizadoEm = video.AtualizadoEm.UTC()
 	video.FinalizadoEm = dataOuZero(finalizadoEm)
+	video.VideoOriginalApagadoEm = dataOuZero(videoOriginalApagadoEm)
 	video.ArquivosExpiradosEm = dataOuZero(arquivosExpiradosEm)
 	return video, nil
 }

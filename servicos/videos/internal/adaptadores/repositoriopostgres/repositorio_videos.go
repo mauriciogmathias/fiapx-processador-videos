@@ -15,7 +15,7 @@ import (
 
 const colunasVideo = `id, id_usuario, nome_usuario, email_usuario, nome_arquivo, tamanho_bytes, chave_objeto_video,
     chave_objeto_zip, status, quantidade_frames, codigo_motivo_erro, recebido_em, atualizado_em, finalizado_em,
-    arquivos_expirados_em`
+    video_original_apagado_em, arquivos_expirados_em`
 
 const sqlInserirVideo = `INSERT INTO videos (id, id_usuario, nome_usuario, email_usuario, nome_arquivo, tamanho_bytes,
     chave_objeto_video, status, recebido_em, atualizado_em)
@@ -33,9 +33,13 @@ FROM videos
 WHERE id = $1
 FOR UPDATE`
 
-const sqlAtualizarStatus = `UPDATE videos
+const sqlBuscarPorIdentificador = `SELECT ` + colunasVideo + `
+FROM videos
+WHERE id = $1`
+
+const sqlAtualizarVideo = `UPDATE videos
 SET status = $2, chave_objeto_zip = $3, quantidade_frames = $4, codigo_motivo_erro = $5, atualizado_em = $6,
-    finalizado_em = $7
+    finalizado_em = $7, video_original_apagado_em = $8, arquivos_expirados_em = $9
 WHERE id = $1`
 
 const sqlInserirEvento = `INSERT INTO outbox (id, chave_roteamento, conteudo) VALUES ($1, $2, $3)`
@@ -96,14 +100,23 @@ func (repositorio *RepositorioVideosPostgres) AlterarVideo(contexto context.Cont
 		if erro != nil || !alterado {
 			return erro
 		}
-		if _, erro := transacao.ExecContext(contexto, sqlAtualizarStatus,
+		if _, erro := transacao.ExecContext(contexto, sqlAtualizarVideo,
 			video.Identificador.String(), string(video.Status), textoOuNulo(video.ChaveObjetoZip), inteiroOuNulo(video.QuantidadeFrames),
 			textoOuNulo(string(video.MotivoErro)), video.AtualizadoEm, dataOuNula(video.FinalizadoEm),
+			dataOuNula(video.VideoOriginalApagadoEm), dataOuNula(video.ArquivosExpiradosEm),
 		); erro != nil {
-			return fmt.Errorf("atualizar status do video: %w", erro)
+			return fmt.Errorf("atualizar o video: %w", erro)
 		}
 		return inserirEventos(contexto, transacao, eventosGerados)
 	})
+}
+
+func (repositorio *RepositorioVideosPostgres) BuscarPorIdentificador(contexto context.Context, identificadorVideo uuid.UUID) (dominio.Video, error) {
+	video, erro := escanearVideo(repositorio.banco.QueryRowContext(contexto, sqlBuscarPorIdentificador, identificadorVideo.String()))
+	if errors.Is(erro, sql.ErrNoRows) {
+		return dominio.Video{}, dominio.ErroVideoNaoEncontrado
+	}
+	return video, erro
 }
 
 func inserirEventos(contexto context.Context, transacao *sql.Tx, eventosGerados []casosdeuso.EventoSaida) error {
