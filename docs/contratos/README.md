@@ -4,7 +4,7 @@ Os contratos são a referência entre as frentes de trabalho: com eles definidos
 
 | Contrato | Conteúdo |
 |---|---|
-| [`openapi/autenticacao.yaml`](openapi/autenticacao.yaml) | Rotas de cadastro e login (OpenAPI 3.1) |
+| [`openapi/autenticacao.yaml`](openapi/autenticacao.yaml) | Rotas de cadastro, login e senha nova (OpenAPI 3.1) |
 | [`openapi/videos.yaml`](openapi/videos.yaml) | Rotas de envio, listagem e download (OpenAPI 3.1) |
 | [`eventos.md`](eventos.md) | Topologia do RabbitMQ e formato de cada mensagem |
 | [`modelo-de-dados.md`](modelo-de-dados.md) | Tabelas de cada serviço, cache e organização dos arquivos no armazenamento de objetos |
@@ -14,7 +14,7 @@ Os contratos são a referência entre as frentes de trabalho: com eles definidos
 - **Formato:** JSON em UTF-8, com campos em camelCase e em português, sem acento (`nomeUsuario`, `recebidoEm`).
 - **Identificadores:** UUID v7, em texto (`0193f0d2-5c1e-7a3b-9d4f-2b6c8e1a7f30`).
 - **Datas:** RFC 3339 em UTC (`2026-12-14T18:30:00Z`).
-- **Autenticação:** cabeçalho `Authorization: Bearer <token>` em toda rota, exceto cadastro, login e o download com token de download ([ADR 0016](../adr/0016-controles-de-seguranca.md)).
+- **Autenticação:** cabeçalho `Authorization: Bearer <token>` em toda rota, exceto cadastro, login, as duas rotas de senha nova e o download com token de download ([ADR 0016](../adr/0016-controles-de-seguranca.md)).
 - **Erros:** toda resposta de erro tem o mesmo corpo, com um código estável para a página decidir o que fazer e uma mensagem pronta para mostrar ao usuário:
 
   ```json
@@ -50,6 +50,7 @@ Todos configuráveis por variável de ambiente.
 | Duração máxima do vídeo | 10 minutos (600 frames) | RL14 |
 | Validade do token de acesso | 60 minutos | DP03 |
 | Validade do link de download | 5 minutos | DP02 |
+| Validade do link de senha nova | 30 minutos, mais que os cerca de 27 min de novas tentativas do e-mail | RL20 |
 | Intervalo do polling | 5 segundos | DP04 |
 | Retenção do zip e do vídeo com `ERRO` | 7 dias | RL15 |
 | Intervalo da limpeza periódica | 1 hora | DP09 |

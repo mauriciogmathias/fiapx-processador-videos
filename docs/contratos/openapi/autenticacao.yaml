@@ -3,7 +3,7 @@ info:
   title: FIAP X - Serviço de Autenticação
   version: 1.0.0
   description: |
-    Cadastro de usuários e login. O login devolve um token JWT assinado com
+    Cadastro de usuários, login e senha nova. O login devolve um token JWT assinado com
     Ed25519, usado nas rotas do serviço de vídeos (RF06, RL01, RL02).
     As rotas passam pelo nginx, que limita as tentativas de login por IP (RL18).
 servers:
@@ -76,6 +76,57 @@ paths:
           description: |
             Tentativas demais a partir do mesmo IP. Resposta do nginx
             (`limit_req_status 429`); a página pede para aguardar.
+  /api/autenticacao/recuperacao-senha:
+    post:
+      operationId: pedirRecuperacaoSenha
+      summary: Pede por e-mail um link para criar uma senha nova (RL20)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PedidoRecuperacaoSenha'
+      responses:
+        '202':
+          description: |
+            Pedido aceito, sem corpo. A resposta é a mesma quando não há conta com o
+            e-mail. O link vale 30 minutos e cancela o anterior.
+        '400':
+          description: 'Códigos: `CORPO_INVALIDO`, `EMAIL_INVALIDO`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '503':
+          description: |
+            O e-mail não pode ser enviado agora. Código: `ENVIO_INDISPONIVEL`. Vale
+            tentar de novo. Só acontece quando há conta com o e-mail (ADR 0020).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+  /api/autenticacao/nova-senha:
+    post:
+      operationId: redefinirSenha
+      summary: Troca a senha com o código do link recebido por e-mail (RL20)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PedidoSenhaNova'
+      responses:
+        '204':
+          description: Senha trocada. O link deixa de valer; a página leva ao login.
+        '400':
+          description: |
+            Códigos: `CORPO_INVALIDO`, `SENHA_INVALIDA` (o link continua valendo) e
+            `LINK_SENHA_INVALIDO` (inexistente, vencido, já usado ou cancelado por
+            um pedido mais novo).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
 components:
   schemas:
     PedidoCadastro:
@@ -129,6 +180,30 @@ components:
           type: string
           maxLength: 128
           example: uma frase longa e facil de lembrar
+    PedidoRecuperacaoSenha:
+      type: object
+      additionalProperties: false
+      required: [email]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          example: maria@exemplo.com
+    PedidoSenhaNova:
+      type: object
+      additionalProperties: false
+      required: [codigo, senha]
+      properties:
+        codigo:
+          type: string
+          description: O trecho do link depois de `#/nova-senha/`.
+          example: 6GK4JPWBVJXSBOPVPAH56CXOYL
+        senha:
+          type: string
+          minLength: 8
+          maxLength: 128
+          example: outra frase longa e facil de lembrar
     TokenAcesso:
       type: object
       required: [token, tipo, expiraEm]

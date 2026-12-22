@@ -177,7 +177,7 @@ O PDF **não exige** hospedagem pública nem link no ar. Ele recomenda container
 | Mensageria | RF05, RC04 | RabbitMQ em container |
 | Banco persistente e script de criação | RT01, entregável | PostgreSQL em container, com volume persistente |
 | Cache | Stack recomendada | Redis em container |
-| Notificação por e-mail, de erro e de vídeo pronto | RF08, RL19 | Serviço próprio + Mailpit (servidor SMTP de teste) em container |
+| Notificação por e-mail: erro, vídeo pronto e senha nova | RF08, RL19, RL20 | Serviço próprio + Mailpit (servidor SMTP de teste) em container |
 | Armazenamento de vídeos e zips compartilhado entre réplicas | Consequência de RT02 (não está escrito no PDF) | Armazenamento de objetos compatível com S3 (SeaweedFS) em container, com volume persistente |
 | Monitoramento | Stack recomendada | Prometheus + Grafana em containers |
 
@@ -263,6 +263,7 @@ Dizem **o que** o sistema faz, além do que está escrito no PDF.
 | RL17 | A página mostra o **progresso do envio** de cada vídeo. Sem isso, o usuário acha que travou e reenvia, gerando duplicatas. | RF01 (p. 2), RL04 |
 | RL18 | Limite de tentativas de login por IP, contra ataque de força bruta, aplicado no nginx (`limit_req`), sem código. Passou de desejável a obrigatório em 14/12/2026, por custar uma linha de configuração. | RF06 (p. 3) |
 | RL19 | O dono também recebe um **e-mail quando o vídeo fica pronto**, com a quantidade de imagens e a data até quando pode baixar o zip. É um e-mail por vídeo. Levantado e aprovado em 22/12/2026: o processamento é assíncrono, e sem o aviso o usuário precisaria voltar à página só para conferir. | Complementa RF07 e RF08 (p. 3); o PDF só pede o aviso de erro |
+| RL20 | Quem esqueceu a senha **cria uma nova por um link enviado ao e-mail do cadastro**. O link vale 30 minutos, funciona uma vez, e pedir outro cancela o anterior; a resposta não revela se existe conta com o e-mail. Levantado e aprovado em 22/12/2026: com o acesso protegido por senha, sem isso quem a esquece perde os vídeos, e nem consegue se cadastrar de novo com o mesmo e-mail (RL01). | Complementa RF06 (p. 3); o PDF não fala de recuperação de senha |
 
 ### 8.2 Decisões técnicas aprovadas
 
@@ -303,6 +304,7 @@ Dizem **como** os requisitos (do PDF e levantados) são atendidos.
 | Status persistido no PostgreSQL, com cache da listagem no Redis. O cache é opcional: se o Redis cair, o serviço consulta direto o PostgreSQL. A invalidação sobe uma versão por usuário em vez de apagar a chave, para uma consulta simultânea a uma mudança não deixar a listagem antiga no cache (aprovado em 21/12/2026; detalhes no modelo de dados) | RF07, RT01, RL06 |
 | **Armazenamento de objetos com SeaweedFS**, acessado só pela API S3, no lugar do disco local. Substitui o MinIO, cujo repositório foi arquivado e não é mais mantido (ADR 0017) | RT02 |
 | **O serviço de vídeos pede a notificação** (DP01): o e-mail vem do token no envio e fica gravado com o vídeo. Quando a máquina de estados **confirma** a transição final, para `CONCLUIDO` ou `ERRO`, o serviço publica, pela outbox, um evento próprio de notificação com o e-mail e o resultado (quantidade de frames e prazo do zip, ou uma mensagem amigável). O serviço de notificação consome esse evento e envia o e-mail via SMTP (Mailpit na demonstração). O processador não recebe dados do usuário, e eventos duplicados ou atrasados não geram e-mail | RF08, RL10, RL16, RL19 |
+| **Senha nova por link** (aprovada em 22/12/2026, ADR 0020): código aleatório de 26 caracteres, do qual o banco guarda só o hash SHA-256; o código vai depois do `#` do endereço, que o navegador não envia ao servidor; a troca da senha e o consumo do link são um único comando SQL. A autenticação publica o pedido do e-mail direto na fila, com confirmação do broker e uma conexão por pedido: sem o RabbitMQ, só essa rota falha (`503`). Limitações aceitas: o e-mail do cadastro não é verificado, e uma sessão já aberta vale até o token expirar (60 min). Pendente para a etapa do nginx: limite de pedidos por IP nas duas rotas, junto com o RL18 | RF06, RL20 |
 | Banco por serviço (schemas separados), com **um usuário de banco por serviço, com permissão só no próprio schema**: a regra "serviços não acessam o banco uns dos outros" é garantida pelo banco | RC02 |
 | **Migrações em SQL puro** (DP06): arquivos numerados por serviço, só para a frente, aplicados na inicialização do serviço por uma rotina própria em Go com tabela de controle e *advisory lock* do PostgreSQL (evita que várias réplicas apliquem a mesma migração ao mesmo tempo). Os arquivos formam o entregável "script de criação do banco" | RT01, entregável (p. 4) |
 | **Vídeo original apagado pelo serviço de vídeos** ao confirmar o `CONCLUIDO`; se não conseguir na hora, a rotina de retenção tenta de novo (aprovado em 14/12/2026) | RL15 |
@@ -388,6 +390,7 @@ flowchart LR
     proxy --> autenticacao["Serviço de Autenticação"]
     proxy --> videos["Serviço de Vídeos"]
     autenticacao --> postgres[("PostgreSQL")]
+    autenticacao -->|"pedido do link de senha nova"| rabbitmq
     videos --> postgres
     videos --> redis[("Redis<br/>cache de status")]
     videos --> armazenamento[("Armazenamento de objetos<br/>SeaweedFS: vídeos e zips")]
@@ -524,7 +527,7 @@ Se o prazo apertar, o que é desejável sai ou encolhe sem descumprir o PDF.
 
 | Faixa | Itens |
 |---|---|
-| **Obrigatório** | RF01 a RF08, RT01 a RT05 e os entregáveis da p. 4; os requisitos levantados RL01 a RL11 e RL13 a RL19; as decisões de confiabilidade do RF05 e os controles de segurança da versão enxuta (seção 8.2) |
+| **Obrigatório** | RF01 a RF08, RT01 a RT05 e os entregáveis da p. 4; os requisitos levantados RL01 a RL11 e RL13 a RL20; as decisões de confiabilidade do RF05 e os controles de segurança da versão enxuta (seção 8.2) |
 | **Desejável** | Cache no Redis (o sistema funciona lendo direto do PostgreSQL); escala pelo tamanho da fila com KEDA (o mínimo é escala automática por CPU); painéis elaborados no Grafana (o mínimo são poucas métricas simples, RL12); OpenAPI completa com exemplos (o mínimo são as rotas e os formatos); teste de ponta a ponta no kind dentro do CI; endurecimento extra de segurança (sistema de arquivos somente leitura nos containers, limite de resolução do vídeo, Actions fixadas por SHA, senha no Redis, `govulncheck` no CI, alertas do Dependabot); login com o Google (detalhado abaixo) |
 
 **Login com o Google (desejável, registrado em 21/12/2026; só depois da linha de corte):** não vem de requisito do PDF, que pede usuário e senha (RF06, p. 3), e o login com senha continua obrigatório. Seria uma opção a mais, com o ganho de o e-mail chegar já verificado pelo Google (RF08, p. 3). Se entrar, vira um requisito levantado (`RLnn`) e precisa destas decisões antes do código:
