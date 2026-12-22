@@ -1,5 +1,4 @@
-# Ambiente local do FIAP X: infraestrutura e servicos. Os demais servicos e o nginx entram neste
-# arquivo nas proximas etapas.
+# Ambiente local do FIAP X: infraestrutura e servicos. O nginx entra neste arquivo na proxima etapa.
 # Uso: infra/criar_arquivo_env.sh && docker compose up -d --wait --build
 # As portas ficam presas ao 127.0.0.1: acessiveis so desta maquina.
 name: fiapx
@@ -207,6 +206,42 @@ services:
     # No encerramento gracioso ele termina o video atual: ate 3 min de ffmpeg, mais o download do
     # video e o envio do zip
     stop_grace_period: 5m
+    restart: unless-stopped
+
+  # Sem porta publicada: consome a fila e atende so o GET /saude, dentro da rede do compose
+  notificacao:
+    build:
+      context: .
+      dockerfile: servicos/notificacao/Dockerfile
+    image: fiapx/notificacao:local
+    environment:
+      ENDERECO_BANCO: postgres:5432
+      NOME_BANCO: fiapx
+      USUARIO_BANCO: usuario_notificacao
+      SENHA_BANCO: ${SENHA_BANCO_NOTIFICACAO:?defina no .env}
+      ENDERECO_RABBITMQ: rabbitmq:5672
+      USUARIO_RABBITMQ: ${USUARIO_RABBITMQ:?defina no .env}
+      SENHA_RABBITMQ: ${SENHA_RABBITMQ:?defina no .env}
+      # Opcionais no .env, para usar um servidor SMTP real (README); sem elas, vale o Mailpit
+      ENDERECO_SMTP: ${ENDERECO_SMTP:-mailpit:1025}
+      USUARIO_SMTP: ${USUARIO_SMTP:-}
+      SENHA_SMTP: ${SENHA_SMTP:-}
+      REMETENTE_EMAIL: ${REMETENTE_EMAIL:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      # Sem o SMTP os pedidos sao repetidos por cerca de 27 min, por isso o servico nao espera o Mailpit ficar saudavel
+      mailpit:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/saude"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    # No encerramento gracioso ele termina o e-mail atual, que leva ate 30 s
+    stop_grace_period: 40s
     restart: unless-stopped
 
 volumes:
