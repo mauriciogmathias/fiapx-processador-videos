@@ -4,6 +4,7 @@ package respostahttp
 
 import (
 	"encoding/json/v2"
+	"io"
 	"log/slog"
 	"net/http"
 )
@@ -51,4 +52,20 @@ func (escritor *Escritor) EscreverErroInterno(escritorResposta http.ResponseWrit
 // responde 404 no formato de erro comum.
 func (escritor *Escritor) ResponderRotaInexistente(escritorResposta http.ResponseWriter, requisicao *http.Request) {
 	escritor.EscreverErro(escritorResposta, http.StatusNotFound, CodigoNaoEncontrado, mensagemNaoEncontrado)
+}
+
+// TransmitirConteudo copia o conteudo para a resposta, cujos cabecalhos ja foram definidos, e o
+// fecha. Uma falha no meio, como o cliente desistir do download, so pode ir para o log: o status
+// ja saiu. O HEAD, que o roteador atende junto com o GET, recebe so os cabecalhos: o servidor
+// descartaria o corpo, e copiar leria o arquivo inteiro do armazenamento a toa.
+func (escritor *Escritor) TransmitirConteudo(escritorResposta http.ResponseWriter, requisicao *http.Request, conteudo io.ReadCloser) {
+	escritorResposta.WriteHeader(http.StatusOK)
+	if requisicao.Method != http.MethodHead {
+		if _, erro := io.Copy(escritorResposta, conteudo); erro != nil {
+			escritor.registrador.Warn("falha ao transmitir o conteudo", "caminho", requisicao.URL.Path, "erro", erro)
+		}
+	}
+	if erro := conteudo.Close(); erro != nil {
+		escritor.registrador.Warn("falha ao fechar o conteudo transmitido", "caminho", requisicao.URL.Path, "erro", erro)
+	}
 }

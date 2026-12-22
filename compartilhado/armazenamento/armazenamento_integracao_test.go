@@ -9,7 +9,9 @@ import (
 	"errors"
 	"io"
 	"os"
+	"slices"
 	"testing"
+	"time"
 
 	"github.com/minio/minio-go/v7"
 )
@@ -39,27 +41,37 @@ func conectarArmazenamentoTestes(t *testing.T) *Armazenamento {
 	return armazenamento
 }
 
-func gerarChaveTeste(t *testing.T) string {
+func gerarSufixoTeste(t *testing.T) string {
 	t.Helper()
 	sufixo := make([]byte, 6)
 	if _, erro := rand.Read(sufixo); erro != nil {
 		t.Fatalf("gerar sufixo: %v", erro)
 	}
-	return "testes/" + hex.EncodeToString(sufixo) + ".bin"
+	return hex.EncodeToString(sufixo)
 }
 
+func gerarChaveTeste(t *testing.T) string {
+	t.Helper()
+	return "testes/" + gerarSufixoTeste(t) + ".bin"
+}
+
+// lerObjeto confere tambem que o tamanho informado pelo AbrirObjeto bate com o conteudo lido.
 func lerObjeto(t *testing.T, armazenamento *Armazenamento, chave string) ([]byte, error) {
 	t.Helper()
-	objeto, erro := armazenamento.cliente.GetObject(context.Background(), armazenamento.bucket, chave, minio.GetObjectOptions{})
+	conteudo, tamanhoBytes, erro := armazenamento.AbrirObjeto(context.Background(), chave)
 	if erro != nil {
 		return nil, erro
 	}
 	defer func() {
-		if erro := objeto.Close(); erro != nil {
+		if erro := conteudo.Close(); erro != nil {
 			t.Errorf("fechar objeto: %v", erro)
 		}
 	}()
-	return io.ReadAll(objeto)
+	conteudoLido, erro := io.ReadAll(conteudo)
+	if erro == nil && int64(len(conteudoLido)) != tamanhoBytes {
+		t.Errorf("tamanho informado %d, lido %d", tamanhoBytes, len(conteudoLido))
+	}
+	return conteudoLido, erro
 }
 
 func apagarAoFinal(t *testing.T, armazenamento *Armazenamento, chave string) {
@@ -113,8 +125,27 @@ func TestArmazenamento(t *testing.T) {
 				t.Fatalf("apagar: %v", erro)
 			}
 		}
-		if _, erro := lerObjeto(t, armazenamento, chave); minio.ToErrorResponse(erro).Code != minio.NoSuchKey {
-			t.Fatalf("esperava NoSuchKey, recebeu %v", erro)
+		if _, erro := lerObjeto(t, armazenamento, chave); !errors.Is(erro, ErroObjetoInexistente) {
+			t.Fatalf("esperava ErroObjetoInexistente, recebeu %v", erro)
+		}
+	})
+
+	t.Run("deve listar so as chaves do prefixo modificadas antes da data, em todos os niveis", func(t *testing.T) {
+		prefixo := "testes/listagem-" + gerarSufixoTeste(t) + "/"
+		chaves := []string{prefixo + "primeiro.bin", prefixo + "sub/segundo.bin"}
+		for _, chave := range append(slices.Clone(chaves), "testes/fora-"+gerarSufixoTeste(t)+".bin") {
+			apagarAoFinal(t, armazenamento, chave)
+			if _, erro := armazenamento.GravarObjeto(contexto, chave, bytes.NewReader([]byte("pequeno"))); erro != nil {
+				t.Fatalf("gravar: %v", erro)
+			}
+		}
+		listadas, erro := armazenamento.ListarChavesAntigas(contexto, prefixo, time.Now().Add(time.Minute))
+		if erro != nil || !slices.Equal(listadas, chaves) {
+			t.Fatalf("esperava %v, recebeu %v (erro %v)", chaves, listadas, erro)
+		}
+		recentes, erro := armazenamento.ListarChavesAntigas(contexto, prefixo, time.Now().Add(-time.Minute))
+		if erro != nil || len(recentes) != 0 {
+			t.Fatalf("nao esperava chaves gravadas agora: %v (erro %v)", recentes, erro)
 		}
 	})
 
