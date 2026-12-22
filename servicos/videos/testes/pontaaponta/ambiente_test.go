@@ -1,7 +1,8 @@
 // Package pontaaponta testa o fluxo do video com os servicos ja rodando (docker compose), pelo
-// HTTP: o login real da autenticacao, o servico de videos e o processador, com o ffmpeg. O banco,
-// o RabbitMQ e o armazenamento so sao acessados direto para conferir ou simular o que a API nao
-// mostra. Sem as variaveis abaixo, os testes sao pulados.
+// HTTP: o login real da autenticacao, o servico de videos, o processador, com o ffmpeg, e a
+// notificacao, com o e-mail lido no Mailpit. O banco, o RabbitMQ e o armazenamento so sao
+// acessados direto para conferir ou simular o que a API nao mostra. Sem as variaveis abaixo, os
+// testes sao pulados.
 package pontaaponta
 
 import (
@@ -34,6 +35,7 @@ const (
 	variavelUrlBanco        = "URL_BANCO_TESTES"
 	variavelUrlRabbitMq     = "URL_RABBITMQ_TESTES"
 	variavelArmazenamento   = "ENDERECO_ARMAZENAMENTO_TESTES"
+	variavelUrlMailpit      = "URL_MAILPIT_TESTES"
 	bucketArmazenamento     = "fiapx-arquivos"
 	exchangeMensagensMortas = "fiapx.mensagens-mortas"
 	senhaTeste              = "uma frase longa e facil de lembrar"
@@ -57,6 +59,7 @@ var videoIlegivel = append([]byte("\x00\x00\x00\x18ftypisom\x00\x00\x02\x00isomi
 type ambientePontaAPonta struct {
 	urlVideos       string
 	urlAutenticacao string
+	urlMailpit      string
 	banco           *sql.DB
 	conexao         *mensageria.Conexao
 	armazenamento   *armazenamento.Armazenamento
@@ -84,10 +87,10 @@ func prepararAmbiente(t *testing.T) ambientePontaAPonta {
 	t.Helper()
 	urlVideos, urlAutenticacao := os.Getenv(variavelUrlVideos), os.Getenv(variavelUrlAutenticacao)
 	urlBanco, urlRabbitMq := os.Getenv(variavelUrlBanco), os.Getenv(variavelUrlRabbitMq)
-	enderecoArmazenamento := os.Getenv(variavelArmazenamento)
-	if urlVideos == "" || urlAutenticacao == "" || urlBanco == "" || urlRabbitMq == "" || enderecoArmazenamento == "" {
-		t.Skipf("defina %s, %s, %s, %s e %s (e as chaves do .env) para rodar os testes ponta a ponta",
-			variavelUrlVideos, variavelUrlAutenticacao, variavelUrlBanco, variavelUrlRabbitMq, variavelArmazenamento)
+	enderecoArmazenamento, urlMailpit := os.Getenv(variavelArmazenamento), os.Getenv(variavelUrlMailpit)
+	if urlVideos == "" || urlAutenticacao == "" || urlBanco == "" || urlRabbitMq == "" || enderecoArmazenamento == "" || urlMailpit == "" {
+		t.Skipf("defina %s, %s, %s, %s, %s e %s (e as chaves do .env) para rodar os testes ponta a ponta",
+			variavelUrlVideos, variavelUrlAutenticacao, variavelUrlBanco, variavelUrlRabbitMq, variavelArmazenamento, variavelUrlMailpit)
 	}
 	contexto := context.Background()
 	armazenamentoObjetos, erro := armazenamento.Conectar(contexto, armazenamento.Configuracao{
@@ -116,7 +119,7 @@ func prepararAmbiente(t *testing.T) ambientePontaAPonta {
 		}
 	})
 	return ambientePontaAPonta{
-		urlVideos: urlVideos, urlAutenticacao: urlAutenticacao, banco: banco, conexao: conexao, armazenamento: armazenamentoObjetos,
+		urlVideos: urlVideos, urlAutenticacao: urlAutenticacao, urlMailpit: urlMailpit, banco: banco, conexao: conexao, armazenamento: armazenamentoObjetos,
 		cliente: &http.Client{Timeout: tempoMaximoRequisicao},
 	}
 }
