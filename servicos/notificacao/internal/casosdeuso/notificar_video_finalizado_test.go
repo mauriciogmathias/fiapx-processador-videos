@@ -44,18 +44,18 @@ func (enviador *enviadorTeste) Enviar(_ context.Context, notificacao dominio.Not
 	return nil
 }
 
-func montarCenario() (*NotificarErroVideo, *registroEmMemoria, *enviadorTeste) {
+func montarCenario() (*NotificarVideoFinalizado, *registroEmMemoria, *enviadorTeste) {
 	registro, enviador := &registroEmMemoria{momentos: map[uuid.UUID]time.Time{}}, &enviadorTeste{}
-	return NovoNotificarErroVideo(registro, enviador, func() time.Time { return momentoTeste }), registro, enviador
+	return NovoNotificarVideoFinalizado(registro, enviador, func() time.Time { return momentoTeste }), registro, enviador
 }
 
 func montarNotificacao() dominio.Notificacao {
 	return dominio.Notificacao{
-		IdentificadorVideo: uuid.NewV7(), EmailDestinatario: "maria@exemplo.com", NomeUsuario: "maria", NomeArquivo: "aula.mp4", MensagemErro: "falhou",
+		IdentificadorVideo: uuid.NewV7(), EmailDestinatario: "maria@exemplo.com", NomeUsuario: "maria", NomeArquivo: "aula.mp4", Status: dominio.StatusErro, MensagemErro: "falhou",
 	}
 }
 
-func TestNotificarErroVideo(t *testing.T) {
+func TestNotificarVideoFinalizado(t *testing.T) {
 	t.Run("deve enviar o e-mail e registrar o momento em UTC (RF08, RL10)", func(t *testing.T) {
 		notificar, registro, enviador := montarCenario()
 		notificacao := montarNotificacao()

@@ -29,6 +29,7 @@ func montarNotificacao() dominio.Notificacao {
 		EmailDestinatario:  "maria@exemplo.com",
 		NomeUsuario:        "maria",
 		NomeArquivo:        "aula de introdução à computação com um nome bem comprido.mp4",
+		Status:             dominio.StatusErro,
 		MensagemErro:       "O arquivo enviado não pôde ser lido como vídeo.",
 	}
 }
