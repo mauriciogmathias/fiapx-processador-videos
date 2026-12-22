@@ -12,7 +12,7 @@ Documentação da arquitetura do FIAP X — Processador de Vídeos, um dos entre
 
 ## Em uma página
 
-O usuário envia vídeos pela página web. O **serviço de vídeos** grava cada vídeo no armazenamento de objetos (SeaweedFS), registra o status `RECEBIDO` e publica um evento pela outbox. Uma das réplicas do **processador** consome o evento, extrai 1 frame por segundo com o ffmpeg, grava o zip e publica o resultado. O serviço de vídeos atualiza o status para `CONCLUIDO` ou `ERRO` e pede ao **serviço de notificação** que avise o dono por e-mail. O **serviço de autenticação** cadastra os usuários e emite o token que os outros serviços validam.
+O usuário envia vídeos pela página web. O **serviço de vídeos** grava cada vídeo no armazenamento de objetos (SeaweedFS), registra o status `RECEBIDO` e publica um evento pela outbox. Uma das réplicas do **processador** consome o evento, extrai 1 frame por segundo com o ffmpeg, grava o zip e publica o resultado. O serviço de vídeos atualiza o status para `CONCLUIDO` ou `ERRO` e pede ao **serviço de notificação** que avise o dono por e-mail. O **serviço de autenticação** cadastra os usuários, emite o token que os outros serviços validam e pede o e-mail com o link de senha nova.
 
 ## Como a arquitetura atende aos pontos centrais do PDF
 

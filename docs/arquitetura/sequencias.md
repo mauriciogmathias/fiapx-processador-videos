@@ -11,7 +11,7 @@ Os fluxos principais do sistema, do cadastro ao download. Os nomes exatos das ro
 
 ## 1. Cadastro e login
 
-Atende RF06, RL01, RL02 e RL18.
+Atende RF06, RL01, RL02, RL18 e RL20.
 
 ```mermaid
 sequenceDiagram
@@ -47,6 +47,36 @@ sequenceDiagram
 ```
 
 O token leva o identificador do usuário, o nome de usuário e o e-mail. Os outros serviços o validam com a chave pública, sem consultar a autenticação.
+
+### Senha nova por e-mail
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor U as Usuário
+    participant P as Página web
+    participant A as Serviço de Autenticação
+    participant B as PostgreSQL
+    participant Q as RabbitMQ
+    participant T as Serviço de Notificação
+
+    U->>P: informa o e-mail em "Esqueci minha senha"
+    P->>A: pede o link (pelo nginx)
+    A->>B: busca o usuário pelo e-mail
+    alt existe conta
+        A->>B: grava o hash do código, no lugar do pedido anterior
+        A->>Q: publica senha-nova.solicitada e espera a confirmação
+        Q->>T: entrega o pedido
+        T->>U: e-mail com o link, válido por 30 minutos
+    end
+    A-->>P: 202, igual com ou sem conta
+    U->>P: abre o link e digita a senha nova
+    P->>A: envia o código e a senha (pelo nginx)
+    A->>B: apaga o pedido e troca a senha, num comando só
+    A-->>P: senha trocada, ou link inválido
+```
+
+Se o RabbitMQ estiver fora do ar, só o pedido do link falha, com `503`; cadastro e login continuam funcionando ([ADR 0020](../adr/0020-recuperacao-de-senha-por-link.md)).
 
 ## 2. Envio de vídeo
 

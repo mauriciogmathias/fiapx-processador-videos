@@ -78,6 +78,21 @@ func TestCodificarEDecodificar(t *testing.T) {
 	})
 }
 
+func TestCodificarSenhaNovaSolicitada(t *testing.T) {
+	t.Run("deve seguir o formato do contrato", func(t *testing.T) {
+		corpo, erro := Codificar(identificadorEventoTeste, TipoSenhaNovaSolicitada, time.Date(2026, time.December, 22, 17, 0, 0, 0, time.UTC), SenhaNovaSolicitada{
+			IdentificadorPedido: identificadorEventoTeste, Email: "maria@exemplo.com", NomeUsuario: "maria",
+			Link: "http://localhost:8080/#/nova-senha/CODIGO", ExpiraEm: time.Date(2026, time.December, 22, 17, 30, 0, 0, time.UTC),
+		})
+		esperado := `{"idEvento":"` + identificadorEventoTeste.String() + `","tipo":"senha-nova.solicitada","versao":1,"ocorridoEm":"2026-12-22T17:00:00Z",` +
+			`"dados":{"idPedido":"` + identificadorEventoTeste.String() + `","email":"maria@exemplo.com","nomeUsuario":"maria",` +
+			`"link":"http://localhost:8080/#/nova-senha/CODIGO","expiraEm":"2026-12-22T17:30:00Z"}}`
+		if erro != nil || string(corpo) != esperado {
+			t.Fatalf("erro=%v corpo=%s", erro, corpo)
+		}
+	})
+}
+
 func TestRecusarEnvelopeInvalido(t *testing.T) {
 	casos := []struct {
 		nome     string

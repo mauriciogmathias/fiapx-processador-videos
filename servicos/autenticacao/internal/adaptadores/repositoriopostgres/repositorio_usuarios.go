@@ -22,9 +22,14 @@ const sqlVerificarConflito = `SELECT
     EXISTS (SELECT 1 FROM usuarios WHERE nome_usuario = $1),
     EXISTS (SELECT 1 FROM usuarios WHERE lower(email) = lower($2))`
 
-const sqlBuscarPorNomeUsuario = `SELECT id, nome_usuario, email, hash_senha, criado_em
+const (
+	sqlBuscarPorNomeUsuario = `SELECT id, nome_usuario, email, hash_senha, criado_em
 FROM usuarios
 WHERE nome_usuario = $1`
+	sqlBuscarPorEmail = `SELECT id, nome_usuario, email, hash_senha, criado_em
+FROM usuarios
+WHERE lower(email) = lower($1)`
+)
 
 type RepositorioUsuariosPostgres struct {
 	banco *sql.DB
@@ -67,9 +72,17 @@ func (repositorio *RepositorioUsuariosPostgres) identificarConflito(contexto con
 }
 
 func (repositorio *RepositorioUsuariosPostgres) BuscarPorNomeUsuario(contexto context.Context, nomeUsuario string) (dominio.Usuario, error) {
+	return repositorio.buscar(contexto, sqlBuscarPorNomeUsuario, nomeUsuario)
+}
+
+func (repositorio *RepositorioUsuariosPostgres) BuscarPorEmail(contexto context.Context, email string) (dominio.Usuario, error) {
+	return repositorio.buscar(contexto, sqlBuscarPorEmail, email)
+}
+
+func (repositorio *RepositorioUsuariosPostgres) buscar(contexto context.Context, consulta string, valorBuscado string) (dominio.Usuario, error) {
 	var identificadorTexto string
 	var usuario dominio.Usuario
-	erro := repositorio.banco.QueryRowContext(contexto, sqlBuscarPorNomeUsuario, nomeUsuario).
+	erro := repositorio.banco.QueryRowContext(contexto, consulta, valorBuscado).
 		Scan(&identificadorTexto, &usuario.NomeUsuario, &usuario.Email, &usuario.HashSenha, &usuario.CriadoEm)
 	if errors.Is(erro, sql.ErrNoRows) {
 		return dominio.Usuario{}, dominio.ErroUsuarioNaoEncontrado

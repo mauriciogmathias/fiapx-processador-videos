@@ -48,6 +48,13 @@ func (escritor *Escritor) EscreverErroInterno(escritorResposta http.ResponseWrit
 	escritor.EscreverErro(escritorResposta, http.StatusInternalServerError, CodigoErroInterno, mensagemErroInterno)
 }
 
+// EscreverErroIndisponivel responde 503 quando uma dependencia esta fora do ar e vale tentar de
+// novo; a causa vai so para o log.
+func (escritor *Escritor) EscreverErroIndisponivel(escritorResposta http.ResponseWriter, requisicao *http.Request, codigo string, mensagem string, causa error) {
+	escritor.registrador.Warn("dependencia indisponivel", "metodo", requisicao.Method, "caminho", requisicao.URL.Path, "erro", causa)
+	escritor.EscreverErro(escritorResposta, http.StatusServiceUnavailable, codigo, mensagem)
+}
+
 // ResponderRotaInexistente atende o "/" de cada roteador: qualquer rota fora do contrato
 // responde 404 no formato de erro comum.
 func (escritor *Escritor) ResponderRotaInexistente(escritorResposta http.ResponseWriter, requisicao *http.Request) {

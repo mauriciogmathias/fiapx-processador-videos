@@ -43,6 +43,20 @@ func TestEscreverErro(t *testing.T) {
 	})
 }
 
+func TestEscreverErroIndisponivel(t *testing.T) {
+	t.Run("deve responder 503 e deixar a causa so no log", func(t *testing.T) {
+		var log bytes.Buffer
+		gravador := httptest.NewRecorder()
+		NovoEscritor(slog.New(slog.NewTextHandler(&log, nil))).EscreverErroIndisponivel(gravador, httptest.NewRequest(http.MethodPost, "/rota", nil), "ENVIO_INDISPONIVEL", "Tente de novo.", errors.New("fila fora do ar"))
+		if gravador.Code != http.StatusServiceUnavailable || gravador.Body.String() != `{"codigo":"ENVIO_INDISPONIVEL","mensagem":"Tente de novo."}` {
+			t.Fatalf("resposta inesperada: %d %s", gravador.Code, gravador.Body.String())
+		}
+		if !strings.Contains(log.String(), "fila fora do ar") {
+			t.Fatalf("o log devia ter a causa: %s", log.String())
+		}
+	})
+}
+
 func TestResponderRotaInexistente(t *testing.T) {
 	t.Run("deve responder 404 no formato de erro comum", func(t *testing.T) {
 		gravador := httptest.NewRecorder()

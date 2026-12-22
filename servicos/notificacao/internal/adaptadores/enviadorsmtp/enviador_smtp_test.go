@@ -23,14 +23,12 @@ var (
 	remetenteTeste = mail.Address{Name: "FIAP X", Address: "nao-responda@fiapx.example"}
 )
 
-func montarNotificacao() dominio.Notificacao {
-	return dominio.Notificacao{
-		IdentificadorVideo: uuid.MustParse("0193f0d4-1a2b-7c3d-8e4f-5a6b7c8d9e0f"),
-		EmailDestinatario:  "maria@exemplo.com",
-		NomeUsuario:        "maria",
-		NomeArquivo:        "aula de introdução à computação com um nome bem comprido.mp4",
-		Status:             dominio.StatusErro,
-		MensagemErro:       "O arquivo enviado não pôde ser lido como vídeo.",
+func montarEmail() dominio.Email {
+	return dominio.Email{
+		Identificador: uuid.MustParse("0193f0d4-1a2b-7c3d-8e4f-5a6b7c8d9e0f"),
+		Destinatario:  "maria@exemplo.com",
+		Assunto:       "Não foi possível processar o seu vídeo",
+		Texto:         "Olá, maria!\n\nNão foi possível processar o vídeo \"aula de introdução à computação com um nome bem comprido.mp4\".\n",
 	}
 }
 
@@ -52,7 +50,7 @@ func TestEnviar(t *testing.T) {
 	t.Run("deve entregar ao destinatario um e-mail legivel, com acentos (RF08)", func(t *testing.T) {
 		servidor := iniciarServidorSmtpFalso(t, &servidorSmtpFalso{})
 		enviador, _ := montarEnviador(t, Configuracao{Endereco: servidor.endereco()})
-		if erro := enviador.Enviar(context.Background(), montarNotificacao()); erro != nil {
+		if erro := enviador.Enviar(context.Background(), montarEmail()); erro != nil {
 			t.Fatal(erro)
 		}
 		servidor.esperarFimSemErro(t)
@@ -67,7 +65,7 @@ func TestEnviar(t *testing.T) {
 		servidor := iniciarServidorSmtpFalso(t, &servidorSmtpFalso{certificado: &certificado})
 		enviador, _ := montarEnviador(t, Configuracao{Endereco: servidor.endereco(), Usuario: "fiapx", Senha: "senha-de-teste"})
 		enviador.certificadosConfiaveis = certificadosConfiaveis
-		if erro := enviador.Enviar(context.Background(), montarNotificacao()); erro != nil {
+		if erro := enviador.Enviar(context.Background(), montarEmail()); erro != nil {
 			t.Fatal(erro)
 		}
 		servidor.esperarFimSemErro(t)
@@ -82,7 +80,7 @@ func TestEnviar(t *testing.T) {
 		certificado, _ := obterCertificadoTeste(t)
 		servidor := iniciarServidorSmtpFalso(t, &servidorSmtpFalso{certificado: &certificado})
 		enviador, _ := montarEnviador(t, Configuracao{Endereco: servidor.endereco(), Usuario: "fiapx", Senha: "senha-de-teste"})
-		if erro := enviador.Enviar(context.Background(), montarNotificacao()); erro == nil || !strings.Contains(erro.Error(), "TLS") {
+		if erro := enviador.Enviar(context.Background(), montarEmail()); erro == nil || !strings.Contains(erro.Error(), "TLS") {
 			t.Fatalf("esperava erro de TLS, recebeu %v", erro)
 		}
 	})
@@ -90,7 +88,7 @@ func TestEnviar(t *testing.T) {
 	t.Run("nao deve falhar se a conversa cai depois de o e-mail ser aceito, para nao enviar de novo", func(t *testing.T) {
 		servidor := iniciarServidorSmtpFalso(t, &servidorSmtpFalso{respostas: map[string]string{"QUIT": "421 caindo"}})
 		enviador, log := montarEnviador(t, Configuracao{Endereco: servidor.endereco()})
-		if erro := enviador.Enviar(context.Background(), montarNotificacao()); erro != nil {
+		if erro := enviador.Enviar(context.Background(), montarEmail()); erro != nil {
 			t.Fatal(erro)
 		}
 		if !strings.Contains(log.String(), "ja foi aceito") {
@@ -110,7 +108,7 @@ func TestEnviarComFalha(t *testing.T) {
 		t.Run(nome, func(t *testing.T) {
 			servidor := iniciarServidorSmtpFalso(t, &servidorSmtpFalso{respostas: respostas})
 			enviador, _ := montarEnviador(t, Configuracao{Endereco: servidor.endereco()})
-			erro := enviador.Enviar(context.Background(), montarNotificacao())
+			erro := enviador.Enviar(context.Background(), montarEmail())
 			if erro == nil {
 				t.Fatal("esperava erro")
 			}
@@ -124,7 +122,7 @@ func TestEnviarComFalha(t *testing.T) {
 		servidor := iniciarServidorSmtpFalso(t, &servidorSmtpFalso{mudo: true})
 		enviador, _ := montarEnviador(t, Configuracao{Endereco: servidor.endereco(), TempoMaximo: 200 * time.Millisecond})
 		inicio := time.Now()
-		if erro := enviador.Enviar(context.Background(), montarNotificacao()); erro == nil || time.Since(inicio) > 2*time.Second {
+		if erro := enviador.Enviar(context.Background(), montarEmail()); erro == nil || time.Since(inicio) > 2*time.Second {
 			t.Fatalf("erro=%v duracao=%s", erro, time.Since(inicio))
 		}
 	})
@@ -135,7 +133,7 @@ func TestEnviarComFalha(t *testing.T) {
 		contexto, cancelar := context.WithTimeout(context.Background(), 200*time.Millisecond)
 		defer cancelar()
 		inicio := time.Now()
-		if erro := enviador.Enviar(contexto, montarNotificacao()); erro == nil || time.Since(inicio) > 2*time.Second {
+		if erro := enviador.Enviar(contexto, montarEmail()); erro == nil || time.Since(inicio) > 2*time.Second {
 			t.Fatalf("erro=%v duracao=%s", erro, time.Since(inicio))
 		}
 	})
@@ -143,7 +141,7 @@ func TestEnviarComFalha(t *testing.T) {
 	t.Run("deve falhar quando o servidor esta fora do ar", func(t *testing.T) {
 		enderecoFechado := "127.0.0.1:1"
 		enviador, _ := montarEnviador(t, Configuracao{Endereco: enderecoFechado})
-		if erro := enviador.Enviar(context.Background(), montarNotificacao()); erro == nil {
+		if erro := enviador.Enviar(context.Background(), montarEmail()); erro == nil {
 			t.Fatal("esperava erro de conexao")
 		}
 	})
@@ -153,7 +151,7 @@ func TestEnviarComFalha(t *testing.T) {
 		enviador, _ := montarEnviador(t, Configuracao{Endereco: servidor.endereco(), Usuario: "fiapx", Senha: "senha-de-teste"})
 		// O PlainAuth aceita enviar a senha sem TLS para 127.0.0.1, onde o servidor falso atende.
 		enviador.host = "smtp.exemplo.com"
-		if erro := enviador.Enviar(context.Background(), montarNotificacao()); erro == nil {
+		if erro := enviador.Enviar(context.Background(), montarEmail()); erro == nil {
 			t.Fatal("esperava erro")
 		}
 		<-servidor.encerrado
@@ -176,7 +174,7 @@ func conferirMensagem(t *testing.T, conteudo string) {
 		t.Fatalf("ler a mensagem: %v\n%s", erro, conteudo)
 	}
 	assunto, erro := new(mime.WordDecoder).DecodeHeader(mensagem.Header.Get("Subject"))
-	if erro != nil || assunto != montarNotificacao().Assunto() {
+	if erro != nil || assunto != montarEmail().Assunto {
 		t.Errorf("assunto=%q erro=%v", assunto, erro)
 	}
 	cabecalhosEsperados := map[string]string{
@@ -194,7 +192,7 @@ func conferirMensagem(t *testing.T, conteudo string) {
 	if erro != nil {
 		t.Fatalf("ler o corpo: %v", erro)
 	}
-	if texto := strings.ReplaceAll(string(corpo), "\r\n", "\n"); texto != montarNotificacao().Texto() {
+	if texto := strings.ReplaceAll(string(corpo), "\r\n", "\n"); texto != montarEmail().Texto {
 		t.Errorf("corpo diferente:\n%s", texto)
 	}
 }

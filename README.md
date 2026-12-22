@@ -42,10 +42,10 @@ infra/testes/verificar_infraestrutura.sh     # opcional: confere a infraestrutur
 | Redis 8 | `127.0.0.1:6379` | Cache da listagem, com senha |
 | SeaweedFS | http://127.0.0.1:8333 (API S3) | Bucket `fiapx-arquivos` |
 | Mailpit | `127.0.0.1:1025` (SMTP) e http://127.0.0.1:8025 (caixa de entrada) | E-mails de teste |
-| Serviço de autenticação | http://127.0.0.1:8081 (até o nginx existir) | Cadastro e login ([contrato](docs/contratos/openapi/autenticacao.yaml)) |
+| Serviço de autenticação | http://127.0.0.1:8081 (até o nginx existir) | Cadastro, login e senha nova ([contrato](docs/contratos/openapi/autenticacao.yaml)) |
 | Serviço de vídeos | http://127.0.0.1:8082 (até o nginx existir) | Envio, status e download dos vídeos, e a limpeza dos arquivos vencidos ([contrato](docs/contratos/openapi/videos.yaml)) |
 | Processador | sem porta: só consome a fila | Extrai 1 frame por segundo com o ffmpeg e gera o zip ([eventos](docs/contratos/eventos.md)). Para processar mais vídeos ao mesmo tempo: `docker compose up --detach --scale processador=3` |
-| Serviço de notificação | sem porta publicada: só consome a fila | Avisa por e-mail, uma vez por vídeo, o dono do vídeo que ficou pronto ou falhou ([eventos](docs/contratos/eventos.md)). O e-mail aparece no Mailpit |
+| Serviço de notificação | sem porta publicada: só consome a fila | Envia os e-mails: vídeo pronto, erro no vídeo e link de senha nova ([eventos](docs/contratos/eventos.md)). O e-mail aparece no Mailpit |
 
 Para parar: `docker compose down`. Para apagar também os dados: `docker compose down --volumes`.
 
@@ -105,6 +105,10 @@ export URL_SERVICO_VIDEOS=http://127.0.0.1:8082
 export URL_MAILPIT_TESTES=http://127.0.0.1:8025
 go test -cover ./...
 ```
+
+### Endereço da página nos e-mails
+
+O link de senha nova aponta para `http://localhost:8080`. Se a página estiver em outro endereço, acrescente `ENDERECO_PUBLICO` ao `.env`, por exemplo `ENDERECO_PUBLICO=https://fiapx.example`, e rode `docker compose up --detach autenticacao`. Como é opcional, ela fica fora do `.env.example`.
 
 ### E-mail por um servidor SMTP real
 

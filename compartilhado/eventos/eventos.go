@@ -22,6 +22,7 @@ const (
 	TipoVideoProcessado       = "video.processado"
 	TipoVideoFalhou           = "video.falhou"
 	TipoNotificacaoSolicitada = "notificacao.solicitada"
+	TipoSenhaNovaSolicitada   = "senha-nova.solicitada"
 )
 
 // Motivos de falha de um video (codigoMotivo).
@@ -79,6 +80,16 @@ type NotificacaoSolicitada struct {
 	QuantidadeFrames   int       `json:"quantidadeFrames,omitzero"`
 	DisponivelAte      time.Time `json:"disponivelAte,omitzero"`
 	Mensagem           string    `json:"mensagem,omitzero"`
+}
+
+// SenhaNovaSolicitada pede o e-mail com o link para criar uma senha nova. O link da acesso a conta
+// ate vencer ou ser usado: nunca pode ir para o log.
+type SenhaNovaSolicitada struct {
+	IdentificadorPedido uuid.UUID `json:"idPedido"`
+	Email               string    `json:"email"`
+	NomeUsuario         string    `json:"nomeUsuario"`
+	Link                string    `json:"link"`
+	ExpiraEm            time.Time `json:"expiraEm"`
 }
 
 // Codificar monta o envelope completo, com a data em UTC, pronto para publicar.

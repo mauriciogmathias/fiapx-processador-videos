@@ -12,7 +12,8 @@ flowchart LR
     processador["Processador"] -->|"video.processando<br/>video.processado<br/>video.falhou"| eventos
     eventos -->|"video.enviado"| filaProcessador[["processador.videos-enviados"]]
     eventos -->|"video.processando<br/>video.processado<br/>video.falhou"| filaStatus[["videos.eventos-status"]]
-    eventos -->|"notificacao.solicitada"| filaNotificacao[["notificacao.pedidos"]]
+    autenticacao["Serviço de Autenticação"] -->|"senha-nova.solicitada"| eventos
+    eventos -->|"notificacao.solicitada<br/>senha-nova.solicitada"| filaNotificacao[["notificacao.pedidos"]]
     filaProcessador --> processador
     filaStatus --> videos
     filaNotificacao --> notificacao["Serviço de Notificação"]
@@ -29,7 +30,7 @@ flowchart LR
 | `fiapx.eventos` | Exchange topic, durável | Recebe todos os eventos |
 | `processador.videos-enviados` | Fila quorum | `video.enviado`; consumida pelo processador |
 | `videos.eventos-status` | Fila quorum | `video.processando`, `video.processado`, `video.falhou`; consumida pelo serviço de vídeos |
-| `notificacao.pedidos` | Fila quorum | `notificacao.solicitada`; consumida pelo serviço de notificação |
+| `notificacao.pedidos` | Fila quorum | `notificacao.solicitada` e `senha-nova.solicitada`; consumida pelo serviço de notificação |
 | `fiapx.mensagens-mortas` | Exchange topic, durável | Recebe as mensagens descartadas ou que passaram do limite de entregas, mantendo a chave de roteamento original |
 | `videos.mensagens-mortas` | Fila quorum | `video.enviado` morto; o serviço de vídeos marca o vídeo como `ERRO` |
 | `inspecao.mensagens-mortas` | Fila quorum | `#` (todas); guardadas para inspeção, ninguém consome |
@@ -161,6 +162,18 @@ Publicada pelo serviço de vídeos, pela outbox, quando confirma a transição p
 
 Ao atualizar, o serviço de notificação sobe **antes** do serviço de vídeos: a versão antiga exige `mensagem` e descartaria os pedidos de `CONCLUIDO`.
 
+### `senha-nova.solicitada`
+
+Publicada pelo serviço de autenticação quando alguém pede uma senha nova e existe conta com o e-mail (RL20). Sai direto para a fila, sem outbox: a outbox guardaria o link em texto no banco. Se a publicação falhar, a rota responde `503` e a pessoa pede de novo ([ADR 0020](../adr/0020-recuperacao-de-senha-por-link.md)).
+
+| Campo | Tipo | Descrição |
+|---|---|---|
+| `idPedido` | UUID | Identifica o pedido; chave da idempotência do e-mail |
+| `email` | texto | E-mail do cadastro |
+| `nomeUsuario` | texto | Para a saudação e para lembrar com que nome entrar |
+| `link` | texto | Endereço da página com o código. **Dá acesso à conta até vencer ou ser usado: nunca vai para o log** |
+| `expiraEm` | data e hora (UTC) | Até quando o link vale |
+
 ### Mensagem morta de `video.enviado`
 
 Não é um evento novo: é a própria mensagem `video.enviado` que esgotou as tentativas ou foi descartada pelo processador. O serviço de vídeos a recebe em `videos.mensagens-mortas` e marca o vídeo como `ERRO` com `codigoMotivo` igual a `FALHA_PROCESSAMENTO`. Se o vídeo já estiver num status final, nada muda.
@@ -180,5 +193,5 @@ Uma falha permanente **não** passa por aqui: depois que o broker aceita o `vide
 - Responder só depois de terminar o trabalho e gravar o resultado.
 - Todo consumidor é idempotente: a mesma mensagem pode chegar mais de uma vez.
 - O processador e o serviço de notificação consomem uma mensagem por vez (crédito de 1 no link).
-- O serviço de notificação trata cada pedido em até 30 s, dos quais até 20 s de SMTP. Pedido sem um campo obrigatório para o seu `status` ou com e-mail inválido é descartado; qualquer falha do SMTP, até uma recusa definitiva, é repetida até o limite e depois fica em `inspecao.mensagens-mortas`.
+- O serviço de notificação trata cada pedido em até 30 s, dos quais até 20 s de SMTP. Pedido sem um campo obrigatório ou com e-mail inválido é descartado; qualquer falha do SMTP, até uma recusa definitiva, é repetida até o limite e depois fica em `inspecao.mensagens-mortas`.
 - O serviço de vídeos aplica a máquina de estados: descarta eventos que fariam o status voltar e aceita pular o `PROCESSANDO`.

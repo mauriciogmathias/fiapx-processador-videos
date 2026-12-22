@@ -1,4 +1,4 @@
-// Package enviadorsmtp envia a notificacao por SMTP com a biblioteca padrao: o Mailpit na
+// Package enviadorsmtp envia os e-mails por SMTP com a biblioteca padrao: o Mailpit na
 // demonstracao, ou um servidor real com STARTTLS e autenticacao.
 package enviadorsmtp
 
@@ -48,8 +48,8 @@ func NovoEnviadorSmtp(configuracao Configuracao, registrador *slog.Logger, obter
 }
 
 // Enviar so devolve nil depois de o servidor SMTP aceitar a mensagem.
-func (enviador *EnviadorSmtp) Enviar(contexto context.Context, notificacao dominio.Notificacao) error {
-	mensagem, erro := montarMensagem(enviador.configuracao.Remetente, notificacao, enviador.obterAgora())
+func (enviador *EnviadorSmtp) Enviar(contexto context.Context, email dominio.Email) error {
+	mensagem, erro := montarMensagem(enviador.configuracao.Remetente, email, enviador.obterAgora())
 	if erro != nil {
 		return erro
 	}
@@ -57,7 +57,7 @@ func (enviador *EnviadorSmtp) Enviar(contexto context.Context, notificacao domin
 	if erro != nil {
 		return erro
 	}
-	if erro := enviador.entregar(cliente, notificacao.EmailDestinatario, mensagem); erro != nil {
+	if erro := enviador.entregar(cliente, email.Destinatario, mensagem); erro != nil {
 		return errors.Join(erro, cliente.Close())
 	}
 	// O e-mail ja foi aceito: um erro na despedida nao pode provocar um segundo envio.

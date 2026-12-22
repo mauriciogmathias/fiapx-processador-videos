@@ -27,13 +27,22 @@ erDiagram
         text hash_senha "algoritmo, iteracoes, salt e hash"
         timestamptz criado_em
     }
+    recuperacoes_senha {
+        uuid id_usuario PK, FK "um pedido em aberto por usuario"
+        text hash_codigo UK "SHA-256 do codigo do link"
+        timestamptz criada_em
+        timestamptz expira_em
+    }
+    usuarios ||--o| recuperacoes_senha : "pede"
 ```
 
-| Coluna | Regra |
+| Coluna de `usuarios` | Regra |
 |---|---|
 | `nome_usuario` | Único |
 | `email` | Único por `lower(email)` |
 | `hash_senha` | Texto no formato `pbkdf2-sha256$600000$<salt em base64>$<hash em base64>`, para permitir trocar os parâmetros no futuro ([ADR 0006](../adr/0006-hash-de-senha-pbkdf2.md)) |
+
+A tabela `recuperacoes_senha` guarda no máximo um pedido por usuário (RL20): pedir de novo substitui o link anterior, e usar o link apaga a linha no mesmo comando que troca a senha. O código em si nunca é gravado, só o hash ([ADR 0020](../adr/0020-recuperacao-de-senha-por-link.md)).
 
 ## Schema `videos`
 
@@ -84,12 +93,12 @@ O registro do vídeo e o evento da outbox são gravados na mesma transação. O 
 ```mermaid
 erDiagram
     notificacoes_enviadas {
-        uuid id_video PK "chave da idempotencia"
+        uuid id_notificacao PK "video ou pedido de senha nova"
         timestamptz enviada_em
     }
 ```
 
-A tabela guarda só o identificador do vídeo e a data, sem dados pessoais: o e-mail chega no pedido de notificação e não precisa ser gravado de novo. A linha é inserida antes do envio e confirmada só depois dele, na mesma transação, para duas réplicas nunca enviarem o mesmo aviso.
+A tabela guarda só o identificador da notificação (o do vídeo ou o do pedido de senha nova) e a data, sem dados pessoais: o e-mail chega no pedido de notificação e não precisa ser gravado de novo. A linha é inserida antes do envio e confirmada só depois dele, na mesma transação, para duas réplicas nunca enviarem o mesmo aviso.
 
 ## Cache no Redis
 

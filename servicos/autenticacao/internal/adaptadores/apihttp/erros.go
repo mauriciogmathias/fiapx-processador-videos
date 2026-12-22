@@ -32,6 +32,7 @@ var respostasErrosDominio = []struct {
 		"A senha deve ter de %d a %d caracteres.", dominio.TamanhoMinimoSenha, dominio.TamanhoMaximoSenha)}},
 	{dominio.ErroNomeUsuarioEmUso, respostaErro{http.StatusConflict, "NOME_USUARIO_EM_USO", "Este nome de usuário já está em uso."}},
 	{dominio.ErroEmailEmUso, respostaErro{http.StatusConflict, "EMAIL_EM_USO", "Este e-mail já está cadastrado."}},
+	{dominio.ErroLinkSenhaInvalido, respostaErro{http.StatusBadRequest, "LINK_SENHA_INVALIDO", "O link é inválido, venceu ou já foi usado. Peça outro."}},
 	// A mesma mensagem para usuario inexistente e senha errada, para nao revelar quem tem conta.
 	{dominio.ErroCredenciaisInvalidas, respostaErro{http.StatusUnauthorized, "CREDENCIAIS_INVALIDAS", "Nome de usuário ou senha incorretos."}},
 }

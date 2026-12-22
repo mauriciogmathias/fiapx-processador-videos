@@ -1,4 +1,4 @@
-// Package casosdeuso avisa o dono do video finalizado uma unica vez por video.
+// Package casosdeuso envia cada notificacao por e-mail uma unica vez.
 package casosdeuso
 
 import (
@@ -9,13 +9,13 @@ import (
 	"github.com/mauriciogmathias/fiapx-processador-videos/servicos/notificacao/internal/dominio"
 )
 
-// RegistroNotificacoes guarda quais videos ja foram notificados. RegistrarUmaVez so chama enviar
-// se o video ainda nao foi notificado, e so grava o registro se enviar der certo. Outra chamada
-// para o mesmo video espera a primeira terminar.
+// RegistroNotificacoes guarda quais notificacoes ja sairam. RegistrarUmaVez so chama enviar se a
+// notificacao ainda nao saiu, e so grava o registro se enviar der certo. Outra chamada para a mesma
+// notificacao espera a primeira terminar.
 type RegistroNotificacoes interface {
-	RegistrarUmaVez(contexto context.Context, identificadorVideo uuid.UUID, momento time.Time, enviar func() error) (enviada bool, erro error)
+	RegistrarUmaVez(contexto context.Context, identificadorNotificacao uuid.UUID, momento time.Time, enviar func() error) (enviada bool, erro error)
 }
 
 type EnviadorEmail interface {
-	Enviar(contexto context.Context, notificacao dominio.Notificacao) error
+	Enviar(contexto context.Context, email dominio.Email) error
 }

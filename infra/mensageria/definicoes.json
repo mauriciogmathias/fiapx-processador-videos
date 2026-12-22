@@ -174,6 +174,14 @@
       "arguments": {}
     },
     {
+      "source": "fiapx.eventos",
+      "vhost": "/",
+      "destination": "notificacao.pedidos",
+      "destination_type": "queue",
+      "routing_key": "senha-nova.solicitada",
+      "arguments": {}
+    },
+    {
       "source": "fiapx.mensagens-mortas",
       "vhost": "/",
       "destination": "videos.mensagens-mortas",

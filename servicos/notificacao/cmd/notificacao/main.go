@@ -1,5 +1,5 @@
-// Comando notificacao consome os pedidos de notificacao e avisa por e-mail o dono do video que
-// terminou em CONCLUIDO ou ERRO (RF08, RL10, RL19), ate receber o sinal de parada.
+// Comando notificacao consome os pedidos de e-mail e os envia: aviso do video que terminou em
+// CONCLUIDO ou ERRO (RF08, RL10, RL19) e link de senha nova (RL20), ate receber o sinal de parada.
 package main
 
 import (
@@ -66,8 +66,8 @@ func executar(registrador *slog.Logger) (erroFinal error) {
 	}
 	defer func() { erroFinal = errors.Join(erroFinal, conexao.Fechar(context.WithoutCancel(contexto))) }()
 
-	notificarVideoFinalizado := casosdeuso.NovoNotificarVideoFinalizado(registropostgres.NovoRegistroNotificacoesPostgres(banco), enviador, time.Now)
-	tratador := mensageriaeventos.NovoTratadorPedidosNotificacao(notificarVideoFinalizado, registrador)
+	enviarNotificacao := casosdeuso.NovoEnviarNotificacao(registropostgres.NovoRegistroNotificacoesPostgres(banco), enviador, time.Now)
+	tratador := mensageriaeventos.NovoTratadorPedidosNotificacao(enviarNotificacao, registrador)
 	servidor := montarServidorSaude(banco, configuracao.PortaHttp, registrador)
 	registrador.Info("servico pronto", "porta", configuracao.PortaHttp)
 	erro = execucao.ExecutarJuntas(contexto,

@@ -15,53 +15,53 @@ var (
 	erroSmtp     = errors.New("smtp fora do ar")
 )
 
-// registroEmMemoria segue a regra da porta: so guarda o video se o envio der certo.
+// registroEmMemoria segue a regra da porta: so guarda a notificacao se o envio der certo.
 type registroEmMemoria struct {
 	momentos map[uuid.UUID]time.Time
 }
 
-func (registro *registroEmMemoria) RegistrarUmaVez(_ context.Context, identificadorVideo uuid.UUID, momento time.Time, enviar func() error) (bool, error) {
-	if _, notificado := registro.momentos[identificadorVideo]; notificado {
+func (registro *registroEmMemoria) RegistrarUmaVez(_ context.Context, identificadorNotificacao uuid.UUID, momento time.Time, enviar func() error) (bool, error) {
+	if _, notificado := registro.momentos[identificadorNotificacao]; notificado {
 		return false, nil
 	}
 	if erro := enviar(); erro != nil {
 		return false, erro
 	}
-	registro.momentos[identificadorVideo] = momento
+	registro.momentos[identificadorNotificacao] = momento
 	return true, nil
 }
 
 type enviadorTeste struct {
 	erro     error
-	enviadas []dominio.Notificacao
+	enviados []dominio.Email
 }
 
-func (enviador *enviadorTeste) Enviar(_ context.Context, notificacao dominio.Notificacao) error {
+func (enviador *enviadorTeste) Enviar(_ context.Context, email dominio.Email) error {
 	if enviador.erro != nil {
 		return enviador.erro
 	}
-	enviador.enviadas = append(enviador.enviadas, notificacao)
+	enviador.enviados = append(enviador.enviados, email)
 	return nil
 }
 
-func montarCenario() (*NotificarVideoFinalizado, *registroEmMemoria, *enviadorTeste) {
+func montarCenario() (*EnviarNotificacao, *registroEmMemoria, *enviadorTeste) {
 	registro, enviador := &registroEmMemoria{momentos: map[uuid.UUID]time.Time{}}, &enviadorTeste{}
-	return NovoNotificarVideoFinalizado(registro, enviador, func() time.Time { return momentoTeste }), registro, enviador
+	return NovoEnviarNotificacao(registro, enviador, func() time.Time { return momentoTeste }), registro, enviador
 }
 
-func montarNotificacao() dominio.Notificacao {
-	return dominio.Notificacao{
+func montarNotificacao() dominio.NotificacaoVideo {
+	return dominio.NotificacaoVideo{
 		IdentificadorVideo: uuid.NewV7(), EmailDestinatario: "maria@exemplo.com", NomeUsuario: "maria", NomeArquivo: "aula.mp4", Status: dominio.StatusErro, MensagemErro: "falhou",
 	}
 }
 
-func TestNotificarVideoFinalizado(t *testing.T) {
+func TestEnviarNotificacao(t *testing.T) {
 	t.Run("deve enviar o e-mail e registrar o momento em UTC (RF08, RL10)", func(t *testing.T) {
 		notificar, registro, enviador := montarCenario()
 		notificacao := montarNotificacao()
 		enviada, erro := notificar.Executar(context.Background(), notificacao)
-		if erro != nil || !enviada || len(enviador.enviadas) != 1 || enviador.enviadas[0] != notificacao {
-			t.Fatalf("enviada=%v erro=%v enviadas=%+v", enviada, erro, enviador.enviadas)
+		if erro != nil || !enviada || len(enviador.enviados) != 1 || enviador.enviados[0] != notificacao.MontarEmail() {
+			t.Fatalf("enviada=%v erro=%v enviados=%+v", enviada, erro, enviador.enviados)
 		}
 		if registrado := registro.momentos[notificacao.IdentificadorVideo]; registrado != momentoTeste.UTC() {
 			t.Fatalf("momento inesperado: %v", registrado)
@@ -74,8 +74,8 @@ func TestNotificarVideoFinalizado(t *testing.T) {
 		if _, erro := notificar.Executar(context.Background(), notificacao); erro != nil {
 			t.Fatal(erro)
 		}
-		if enviada, erro := notificar.Executar(context.Background(), notificacao); enviada || erro != nil || len(enviador.enviadas) != 1 {
-			t.Fatalf("enviada=%v erro=%v quantidade=%d", enviada, erro, len(enviador.enviadas))
+		if enviada, erro := notificar.Executar(context.Background(), notificacao); enviada || erro != nil || len(enviador.enviados) != 1 {
+			t.Fatalf("enviada=%v erro=%v quantidade=%d", enviada, erro, len(enviador.enviados))
 		}
 	})
 
@@ -99,8 +99,8 @@ func TestNotificarVideoFinalizado(t *testing.T) {
 		if _, erro := notificar.Executar(context.Background(), notificacao); !errors.Is(erro, dominio.ErroNotificacaoInvalida) {
 			t.Fatalf("esperava ErroNotificacaoInvalida, recebeu %v", erro)
 		}
-		if len(enviador.enviadas) != 0 || len(registro.momentos) != 0 {
-			t.Fatalf("enviadas=%d registradas=%d", len(enviador.enviadas), len(registro.momentos))
+		if len(enviador.enviados) != 0 || len(registro.momentos) != 0 {
+			t.Fatalf("enviados=%d registradas=%d", len(enviador.enviados), len(registro.momentos))
 		}
 	})
 }

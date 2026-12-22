@@ -126,6 +126,12 @@ services:
       USUARIO_BANCO: usuario_autenticacao
       SENHA_BANCO: ${SENHA_BANCO_AUTENTICACAO:?defina no .env}
       CHAVE_PRIVADA_TOKEN: ${CHAVE_PRIVADA_TOKEN:?defina no .env}
+      ENDERECO_RABBITMQ: rabbitmq:5672
+      USUARIO_RABBITMQ: ${USUARIO_RABBITMQ:?defina no .env}
+      SENHA_RABBITMQ: ${SENHA_RABBITMQ:?defina no .env}
+      # Opcional no .env: endereco da pagina, usado no link do e-mail de senha nova (README)
+      ENDERECO_PUBLICO: ${ENDERECO_PUBLICO:-http://localhost:8080}
+    # Sem depender do RabbitMQ: so o pedido de senha nova usa a fila, e o login funciona sem ela
     depends_on:
       postgres:
         condition: service_healthy
