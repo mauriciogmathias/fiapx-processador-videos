@@ -160,6 +160,9 @@ services:
       CHAVE_ACESSO_ARMAZENAMENTO: ${CHAVE_ACESSO_ARMAZENAMENTO:?defina no .env}
       CHAVE_SECRETA_ARMAZENAMENTO: ${CHAVE_SECRETA_ARMAZENAMENTO:?defina no .env}
       CHAVE_PUBLICA_TOKEN: ${CHAVE_PUBLICA_TOKEN:?defina no .env}
+      ENDERECO_REDIS: redis:6379
+      SENHA_REDIS: ${SENHA_REDIS:?defina no .env}
+      CHAVE_LINK_DOWNLOAD: ${CHAVE_LINK_DOWNLOAD:?defina no .env}
     depends_on:
       postgres:
         condition: service_healthy
@@ -167,6 +170,9 @@ services:
         condition: service_healthy
       seaweedfs:
         condition: service_healthy
+      # So cache: o servico funciona sem ele, por isso nao espera o Redis ficar saudavel
+      redis:
+        condition: service_started
     # Porta provisoria, como a 8081 da autenticacao: sai na etapa 8, quando o teste ponta a
     # ponta passa a chamar a API pelo nginx (ADR 0016)
     ports:

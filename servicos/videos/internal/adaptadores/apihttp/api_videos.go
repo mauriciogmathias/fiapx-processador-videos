@@ -1,5 +1,6 @@
-// Package apihttp expoe o envio e a listagem de videos conforme docs/contratos/openapi/videos.yaml,
-// alem da rota interna GET /saude. Toda rota exige o token, menos as publicas listadas aqui.
+// Package apihttp expoe o envio, a listagem e o download dos videos conforme
+// docs/contratos/openapi/videos.yaml, alem da rota interna GET /saude. Toda rota exige o token,
+// menos as publicas listadas aqui.
 package apihttp
 
 import (
@@ -24,6 +25,22 @@ type listadorVideos interface {
 	Executar(contexto context.Context, identificadorUsuario uuid.UUID) ([]dominio.Video, error)
 }
 
+type geradorLinkDownload interface {
+	Executar(contexto context.Context, identificadorUsuario uuid.UUID, identificadorVideo uuid.UUID) (casosdeuso.LinkDownload, error)
+}
+
+type baixadorArquivo interface {
+	Executar(contexto context.Context, identificadorVideo uuid.UUID, token string) (casosdeuso.ArquivoDownload, error)
+}
+
+// CasosDeUso agrupa o que a API chama, um caso de uso por rota.
+type CasosDeUso struct {
+	ReceberVideo      receptorVideos
+	ListarVideos      listadorVideos
+	GerarLinkDownload geradorLinkDownload
+	BaixarArquivo     baixadorArquivo
+}
+
 type validadorToken interface {
 	Validar(token string) (tokenacesso.Identidade, error)
 }
@@ -37,8 +54,7 @@ type Configuracao struct {
 }
 
 type ApiVideos struct {
-	receberVideo     receptorVideos
-	listarVideos     listadorVideos
+	casosDeUso       CasosDeUso
 	validador        validadorToken
 	verificadorBanco servidorhttp.VerificadorDependencia
 	escritor         *respostahttp.Escritor
@@ -46,10 +62,9 @@ type ApiVideos struct {
 	vagasEnvio       chan struct{}
 }
 
-func NovaApiVideos(receberVideo receptorVideos, listarVideos listadorVideos, validador validadorToken, verificadorBanco servidorhttp.VerificadorDependencia, escritor *respostahttp.Escritor, configuracao Configuracao) *ApiVideos {
+func NovaApiVideos(casosDeUso CasosDeUso, validador validadorToken, verificadorBanco servidorhttp.VerificadorDependencia, escritor *respostahttp.Escritor, configuracao Configuracao) *ApiVideos {
 	return &ApiVideos{
-		receberVideo:     receberVideo,
-		listarVideos:     listarVideos,
+		casosDeUso:       casosDeUso,
 		validador:        validador,
 		verificadorBanco: verificadorBanco,
 		escritor:         escritor,
@@ -61,10 +76,13 @@ func NovaApiVideos(receberVideo receptorVideos, listarVideos listadorVideos, val
 func (api *ApiVideos) Rotas(registrador *slog.Logger) http.Handler {
 	roteadorPublico := http.NewServeMux()
 	roteadorPublico.Handle("GET /saude", servidorhttp.NovoManipuladorSaude(api.verificadorBanco, api.escritor))
+	// A autorizacao do download vem do token de download na URL, nao do token de acesso (ADR 0009).
+	roteadorPublico.HandleFunc("GET /api/videos/{idVideo}/arquivo", api.baixarArquivo)
 
 	roteadorProtegido := http.NewServeMux()
 	roteadorProtegido.HandleFunc("POST /api/videos", api.enviar)
 	roteadorProtegido.HandleFunc("GET /api/videos", api.listar)
+	roteadorProtegido.HandleFunc("POST /api/videos/{idVideo}/link-download", api.gerarLinkDownload)
 	roteadorProtegido.HandleFunc("/", api.escritor.ResponderRotaInexistente)
 
 	return servidorhttp.RegistrarRequisicoes(registrador, api.separarRotasPublicas(roteadorPublico, api.exigirToken(roteadorProtegido)))

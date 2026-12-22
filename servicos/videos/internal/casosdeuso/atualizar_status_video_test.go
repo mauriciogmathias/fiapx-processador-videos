@@ -11,16 +11,24 @@ import (
 )
 
 type cenarioStatus struct {
-	repositorio *repositorioVideosEmMemoria
-	atualizar   *AtualizarStatusVideo
-	video       dominio.Video
+	repositorio   *repositorioVideosEmMemoria
+	armazenamento *armazenamentoEmMemoria
+	atualizar     *AtualizarStatusVideo
+	video         dominio.Video
 }
 
 func novoCenarioStatus() cenarioStatus {
 	repositorio := novoRepositorioVideosEmMemoria()
+	armazenamento := novoArmazenamentoEmMemoria()
 	video := dominio.NovoVideoRecebido(uuid.NewV7(), donoEnvio, "aula-01.mp4", 1024, "videos/x.mp4", momentoFixo)
 	repositorio.videos[video.Identificador] = video
-	return cenarioStatus{repositorio: repositorio, atualizar: NovoAtualizarStatusVideo(repositorio, obterMomentoFixo), video: video}
+	armazenamento.objetos[video.ChaveObjetoVideo] = []byte("video original")
+	return cenarioStatus{
+		repositorio:   repositorio,
+		armazenamento: armazenamento,
+		atualizar:     NovoAtualizarStatusVideo(repositorio, armazenamento, obterMomentoFixo),
+		video:         video,
+	}
 }
 
 func (cenario cenarioStatus) videoGravado() dominio.Video {
@@ -122,4 +130,66 @@ func verificarPedidoNotificacao(t *testing.T, evento EventoSaida, video dominio.
 	if evento.ChaveRoteamento != eventos.TipoNotificacaoSolicitada || pedido != esperado {
 		t.Fatalf("pedido de notificacao inesperado: %+v", pedido)
 	}
+}
+
+func TestApagarOriginalNaConclusao(t *testing.T) {
+	contexto := context.Background()
+	concluir := func(cenario cenarioStatus) error {
+		return cenario.atualizar.MarcarConcluido(contexto, cenario.video.Identificador, "zips/x.zip", 245)
+	}
+
+	t.Run("deve apagar o original e registrar a exclusao ao confirmar a conclusao", func(t *testing.T) {
+		cenario := novoCenarioStatus()
+		if erro := concluir(cenario); erro != nil {
+			t.Fatalf("concluir: %v", erro)
+		}
+		if _, existe := cenario.armazenamento.objetos[cenario.video.ChaveObjetoVideo]; existe || !cenario.videoGravado().VideoOriginalApagadoEm.Equal(momentoFixo) {
+			t.Fatalf("o original devia ter sido apagado e registrado: %+v", cenario.videoGravado())
+		}
+	})
+
+	t.Run("nao deve tocar no armazenamento quando a conclusao chega repetida", func(t *testing.T) {
+		cenario := novoCenarioStatus()
+		for range 2 {
+			if erro := concluir(cenario); erro != nil {
+				t.Fatalf("concluir: %v", erro)
+			}
+		}
+		if len(cenario.armazenamento.chavesApagadas) != 1 {
+			t.Fatalf("esperava uma unica exclusao, recebeu %v", cenario.armazenamento.chavesApagadas)
+		}
+	})
+
+	t.Run("deve manter a conclusao e adiar a exclusao quando o armazenamento falha", func(t *testing.T) {
+		cenario := novoCenarioStatus()
+		cenario.armazenamento.erroRemocao = errors.New("armazenamento fora do ar")
+		if erro := concluir(cenario); !errors.Is(erro, ErroApagarOriginalAdiado) {
+			t.Fatalf("esperava ErroApagarOriginalAdiado, recebeu %v", erro)
+		}
+		if gravado := cenario.videoGravado(); gravado.Status != dominio.StatusConcluido || !originalPendente(gravado) {
+			t.Fatalf("o video devia estar concluido com o original pendente: %+v", gravado)
+		}
+	})
+
+	t.Run("deve adiar quando o registro da exclusao falha", func(t *testing.T) {
+		cenario := novoCenarioStatus()
+		cenario.repositorio.erroAlteracao, cenario.repositorio.alteracoesAntesDoErro = errors.New("banco fora do ar"), 1
+		if erro := concluir(cenario); !errors.Is(erro, ErroApagarOriginalAdiado) {
+			t.Fatalf("esperava ErroApagarOriginalAdiado, recebeu %v", erro)
+		}
+		if cenario.videoGravado().Status != dominio.StatusConcluido {
+			t.Fatal("a conclusao devia estar gravada")
+		}
+	})
+
+	t.Run("nao deve apagar nada quando a conclusao nao e gravada", func(t *testing.T) {
+		cenario := novoCenarioStatus()
+		cenario.repositorio.erroAlteracao = errors.New("banco fora do ar")
+		if erro := concluir(cenario); erro == nil || errors.Is(erro, ErroApagarOriginalAdiado) {
+			t.Fatalf("esperava so a falha do banco, recebeu %v", erro)
+		}
+		if len(cenario.armazenamento.chavesApagadas) != 0 {
+			t.Fatal("o original nao devia ser apagado")
+		}
+	})
 }
