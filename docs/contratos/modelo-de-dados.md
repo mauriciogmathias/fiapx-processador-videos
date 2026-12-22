@@ -89,7 +89,7 @@ erDiagram
     }
 ```
 
-A tabela guarda só o identificador do vídeo e a data, sem dados pessoais: o e-mail chega no pedido de notificação e não precisa ser gravado de novo.
+A tabela guarda só o identificador do vídeo e a data, sem dados pessoais: o e-mail chega no pedido de notificação e não precisa ser gravado de novo. A linha é inserida antes do envio e confirmada só depois dele, na mesma transação, para duas réplicas nunca enviarem o mesmo aviso.
 
 ## Cache no Redis
 

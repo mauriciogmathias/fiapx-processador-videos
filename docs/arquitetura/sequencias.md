@@ -167,10 +167,10 @@ sequenceDiagram
     V->>B: numa transação, muda para ERRO e grava o pedido de notificação na outbox
     V->>R: publicador da outbox envia o pedido, com confirmação
     R->>NT: entrega o pedido de notificação
-    NT->>B: este vídeo já foi notificado?
-    alt ainda não
+    NT->>B: abre a transação e registra o vídeo como notificado
+    alt o vídeo ainda não estava registrado
         NT->>M: envia o e-mail com a mensagem amigável
-        NT->>B: registra a notificação enviada
+        NT->>B: confirma a transação
     end
     NT->>R: confirma a mensagem (accept)
     M-->>U: e-mail de erro
@@ -182,7 +182,7 @@ sequenceDiagram
 - **Mensagens mortas:** o exchange de mensagens mortas entrega uma cópia ao serviço de vídeos, que marca o vídeo como `ERRO`, e guarda outra numa fila para inspeção. Assim, nem um vídeo que derruba o processador fica preso em `PROCESSANDO`.
 - O serviço de vídeos pede a notificação **só quando confirma** a transição para `ERRO`. Como `ERRO` é final, eventos repetidos não geram um segundo pedido.
 - O e-mail traz uma mensagem do sistema, nunca a saída do ffmpeg. O e-mail do dono foi gravado com o vídeo no envio, a partir do token.
-- Se o SMTP falhar, o pedido volta para nova tentativa pelo mesmo mecanismo de espera embutida. Se o serviço de notificação cair entre enviar o e-mail e registrá-lo, o e-mail pode sair duas vezes: o sistema garante "pelo menos uma vez", que é o aceitável para uma notificação.
+- Se o SMTP falhar, o pedido volta para nova tentativa pelo mesmo mecanismo de espera embutida. O registro só é confirmado depois do envio, então uma falha no SMTP o desfaz; enquanto ele está aberto, outra réplica com o mesmo vídeo espera. Se o serviço de notificação cair entre enviar o e-mail e confirmar o registro, o e-mail pode sair duas vezes: o sistema garante "pelo menos uma vez", que é o aceitável para uma notificação.
 
 ## 5. Acompanhamento e download
 
