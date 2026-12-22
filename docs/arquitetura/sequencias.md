@@ -97,7 +97,7 @@ sequenceDiagram
 
 ## 3. Processamento com sucesso
 
-Atende RF02, RF04, RF05, RF07, RL06, RL07, RL14 e RL15.
+Atende RF02, RF04, RF05, RF07, RL06, RL07, RL14, RL15 e RL19.
 
 ```mermaid
 sequenceDiagram
@@ -127,7 +127,7 @@ sequenceDiagram
     PR->>PR: apaga a pasta temporária
 
     R->>V: entrega video.processado
-    V->>B: PROCESSANDO para CONCLUIDO
+    V->>B: numa transação, muda para CONCLUIDO e grava o pedido de notificação na outbox
     V->>S: apaga o vídeo original
     V->>C: invalida a listagem do usuário
     V->>R: confirma a mensagem (accept)
@@ -136,6 +136,7 @@ sequenceDiagram
 - O processador só confirma (*accept*) a mensagem de entrada depois que o broker aceitou o `video.processado`. Se ele cair antes, a mensagem é entregue a outra réplica.
 - Se a mensagem chegar de novo e o zip já existir no armazenamento, o processador só republica o `video.processado` (idempotência).
 - A máquina de estados só anda para a frente: um evento repetido ou atrasado é descartado. Ela aceita pular o `PROCESSANDO` (por exemplo, `RECEBIDO` direto para `CONCLUIDO`) quando esse evento chega depois do resultado, para o vídeo nunca ficar preso.
+- O pedido de notificação avisa o dono, por e-mail, de que o zip está pronto. O envio segue os mesmos passos do e-mail de erro ([fluxo 4](#4-falhas-e-notificação-de-erro)).
 - Se apagar o vídeo original falhar, a limpeza periódica tenta de novo (fluxo 6).
 
 ## 4. Falhas e notificação de erro
@@ -180,7 +181,8 @@ sequenceDiagram
 - **Falha temporária** (por exemplo, armazenamento indisponível ou ffmpeg acima do tempo máximo) e **queda do processador** seguem o mesmo caminho: a espera embutida das filas quorum reentrega com espera crescente e, esgotadas as tentativas, a mensagem morta leva o vídeo a `ERRO` ([ADR 0018](../adr/0018-amqp-1-0-e-espera-embutida-nas-novas-tentativas.md)).
 - O processador nunca devolve a mensagem sem marcar a falha: essa devolução não conta para o limite e poderia repetir para sempre.
 - **Mensagens mortas:** o exchange de mensagens mortas entrega uma cópia ao serviço de vídeos, que marca o vídeo como `ERRO`, e guarda outra numa fila para inspeção. Assim, nem um vídeo que derruba o processador fica preso em `PROCESSANDO`.
-- O serviço de vídeos pede a notificação **só quando confirma** a transição para `ERRO`. Como `ERRO` é final, eventos repetidos não geram um segundo pedido.
+- O serviço de vídeos pede a notificação **só quando confirma** a transição para o status final, que neste fluxo é `ERRO`. Como ele é final, eventos repetidos não geram um segundo pedido.
+- O aviso de vídeo pronto (RL19) segue o mesmo caminho, a partir da transição para `CONCLUIDO` ([fluxo 3](#3-processamento-com-sucesso)).
 - O e-mail traz uma mensagem do sistema, nunca a saída do ffmpeg. O e-mail do dono foi gravado com o vídeo no envio, a partir do token.
 - Se o SMTP falhar, o pedido volta para nova tentativa pelo mesmo mecanismo de espera embutida. O registro só é confirmado depois do envio, então uma falha no SMTP o desfaz; enquanto ele está aberto, outra réplica com o mesmo vídeo espera. Se o serviço de notificação cair entre enviar o e-mail e confirmar o registro, o e-mail pode sair duas vezes: o sistema garante "pelo menos uma vez", que é o aceitável para uma notificação.
 

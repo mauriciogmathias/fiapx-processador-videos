@@ -146,15 +146,20 @@ O serviço de vídeos traduz o código numa mensagem amigável para o usuário; 
 
 ### `notificacao.solicitada`
 
-Publicada pelo serviço de vídeos, pela outbox, quando confirma a transição para `ERRO`.
+Publicada pelo serviço de vídeos, pela outbox, quando confirma a transição para `CONCLUIDO` ou `ERRO`.
 
 | Campo | Tipo | Descrição |
 |---|---|---|
-| `idVideo` | UUID | Vídeo que falhou; chave da idempotência da notificação |
+| `idVideo` | UUID | Vídeo finalizado; chave da idempotência da notificação |
 | `email` | texto | E-mail do dono, guardado no envio a partir do token |
 | `nomeUsuario` | texto | Para a saudação do e-mail |
-| `nomeArquivo` | texto | Para o usuário saber qual vídeo falhou |
-| `mensagem` | texto | Mensagem amigável do erro |
+| `nomeArquivo` | texto | Para o usuário saber de qual vídeo se trata |
+| `status` | texto | `CONCLUIDO` ou `ERRO`. Ausente nos pedidos gravados antes do RL19, que são todos de erro |
+| `quantidadeFrames` | inteiro | Só em `CONCLUIDO` |
+| `disponivelAte` | data e hora (UTC) | Só em `CONCLUIDO`: até quando o zip pode ser baixado |
+| `mensagem` | texto | Só em `ERRO`: mensagem amigável do erro |
+
+Ao atualizar, o serviço de notificação sobe **antes** do serviço de vídeos: a versão antiga exige `mensagem` e descartaria os pedidos de `CONCLUIDO`.
 
 ### Mensagem morta de `video.enviado`
 
@@ -175,5 +180,5 @@ Uma falha permanente **não** passa por aqui: depois que o broker aceita o `vide
 - Responder só depois de terminar o trabalho e gravar o resultado.
 - Todo consumidor é idempotente: a mesma mensagem pode chegar mais de uma vez.
 - O processador e o serviço de notificação consomem uma mensagem por vez (crédito de 1 no link).
-- O serviço de notificação trata cada pedido em até 30 s, dos quais até 20 s de SMTP. Pedido com campo vazio ou e-mail inválido é descartado; qualquer falha do SMTP, até uma recusa definitiva, é repetida até o limite e depois fica em `inspecao.mensagens-mortas`.
+- O serviço de notificação trata cada pedido em até 30 s, dos quais até 20 s de SMTP. Pedido sem um campo obrigatório para o seu `status` ou com e-mail inválido é descartado; qualquer falha do SMTP, até uma recusa definitiva, é repetida até o limite e depois fica em `inspecao.mensagens-mortas`.
 - O serviço de vídeos aplica a máquina de estados: descarta eventos que fariam o status voltar e aceita pular o `PROCESSANDO`.
