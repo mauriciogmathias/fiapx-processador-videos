@@ -25,7 +25,7 @@ func (api *ApiAutenticacao) cadastrar(escritorResposta http.ResponseWriter, requ
 		api.escreverCorpoInvalido(escritorResposta)
 		return
 	}
-	usuario, erro := api.cadastrarUsuario.Executar(requisicao.Context(), casosdeuso.PedidoCadastro{
+	usuario, erro := api.casosDeUso.CadastrarUsuario.Executar(requisicao.Context(), casosdeuso.PedidoCadastro{
 		NomeUsuario: corpoPedido.NomeUsuario,
 		Email:       corpoPedido.Email,
 		Senha:       corpoPedido.Senha,

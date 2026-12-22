@@ -45,6 +45,27 @@ func (autenticador *autenticadorFalso) Executar(contexto context.Context, nomeUs
 	return casosdeuso.TokenAcesso{Token: "token.assinado.aqui", ExpiraEm: expiraEm}, nil
 }
 
+type solicitadorRecuperacaoFalso struct {
+	erroDevolvido error
+	emailRecebido string
+}
+
+func (solicitador *solicitadorRecuperacaoFalso) Executar(contexto context.Context, email string) error {
+	solicitador.emailRecebido = email
+	return solicitador.erroDevolvido
+}
+
+type redefinidorFalso struct {
+	erroDevolvido  error
+	codigoRecebido string
+	senhaRecebida  string
+}
+
+func (redefinidor *redefinidorFalso) Executar(contexto context.Context, codigo string, novaSenha string) error {
+	redefinidor.codigoRecebido, redefinidor.senhaRecebida = codigo, novaSenha
+	return redefinidor.erroDevolvido
+}
+
 type verificadorBancoFalso struct {
 	erroDevolvido error
 }
@@ -56,15 +77,19 @@ func (verificador verificadorBancoFalso) PingContext(contexto context.Context) e
 type cenarioApi struct {
 	cadastrador  *cadastradorFalso
 	autenticador *autenticadorFalso
+	solicitador  *solicitadorRecuperacaoFalso
+	redefinidor  *redefinidorFalso
 	rotas        http.Handler
 }
 
 func montarCenarioApi(erroBanco error) cenarioApi {
 	registrador := slog.New(slog.DiscardHandler)
-	cadastrador := &cadastradorFalso{}
-	autenticador := &autenticadorFalso{}
-	api := NovaApiAutenticacao(cadastrador, autenticador, verificadorBancoFalso{erroDevolvido: erroBanco}, respostahttp.NovoEscritor(registrador))
-	return cenarioApi{cadastrador: cadastrador, autenticador: autenticador, rotas: api.Rotas(registrador)}
+	cenario := cenarioApi{cadastrador: &cadastradorFalso{}, autenticador: &autenticadorFalso{}, solicitador: &solicitadorRecuperacaoFalso{}, redefinidor: &redefinidorFalso{}}
+	api := NovaApiAutenticacao(CasosDeUso{
+		CadastrarUsuario: cenario.cadastrador, AutenticarUsuario: cenario.autenticador, PedirRecuperacaoSenha: cenario.solicitador, RedefinirSenha: cenario.redefinidor,
+	}, verificadorBancoFalso{erroDevolvido: erroBanco}, respostahttp.NovoEscritor(registrador))
+	cenario.rotas = api.Rotas(registrador)
+	return cenario
 }
 
 func enviar(rotas http.Handler, metodo string, caminho string, corpo string) *httptest.ResponseRecorder {

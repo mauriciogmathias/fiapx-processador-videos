@@ -5,6 +5,7 @@ import (
 	"errors"
 	"strings"
 	"time"
+	"uuid"
 
 	"github.com/mauriciogmathias/fiapx-processador-videos/servicos/autenticacao/internal/dominio"
 )
@@ -15,14 +16,16 @@ func relogioFixo() time.Time { return momentoFixo }
 
 var erroBancoIndisponivel = errors.New("banco indisponivel")
 
-// repositorioEmMemoria imita as restricoes de unicidade da tabela usuarios.
+// repositorioEmMemoria imita as restricoes de unicidade da tabela usuarios e o pedido unico, por
+// usuario, da tabela recuperacoes_senha.
 type repositorioEmMemoria struct {
 	usuariosPorNome map[string]dominio.Usuario
+	recuperacoes    map[uuid.UUID]dominio.RecuperacaoSenha
 	erroForcado     error
 }
 
 func novoRepositorioEmMemoria() *repositorioEmMemoria {
-	return &repositorioEmMemoria{usuariosPorNome: map[string]dominio.Usuario{}}
+	return &repositorioEmMemoria{usuariosPorNome: map[string]dominio.Usuario{}, recuperacoes: map[uuid.UUID]dominio.RecuperacaoSenha{}}
 }
 
 func (repositorio *repositorioEmMemoria) Inserir(contexto context.Context, usuario dominio.Usuario) error {
@@ -50,6 +53,39 @@ func (repositorio *repositorioEmMemoria) BuscarPorNomeUsuario(contexto context.C
 		return dominio.Usuario{}, dominio.ErroUsuarioNaoEncontrado
 	}
 	return usuario, nil
+}
+
+func (repositorio *repositorioEmMemoria) BuscarPorEmail(contexto context.Context, email string) (dominio.Usuario, error) {
+	if repositorio.erroForcado != nil {
+		return dominio.Usuario{}, repositorio.erroForcado
+	}
+	for _, usuario := range repositorio.usuariosPorNome {
+		if strings.EqualFold(usuario.Email, email) {
+			return usuario, nil
+		}
+	}
+	return dominio.Usuario{}, dominio.ErroUsuarioNaoEncontrado
+}
+
+func (repositorio *repositorioEmMemoria) Salvar(contexto context.Context, recuperacao dominio.RecuperacaoSenha) error {
+	repositorio.recuperacoes[recuperacao.IdentificadorUsuario] = recuperacao
+	return repositorio.erroForcado
+}
+
+func (repositorio *repositorioEmMemoria) RedefinirSenha(contexto context.Context, hashCodigo string, novoHashSenha string, agora time.Time) error {
+	if repositorio.erroForcado != nil {
+		return repositorio.erroForcado
+	}
+	for nomeUsuario, usuario := range repositorio.usuariosPorNome {
+		recuperacao, existe := repositorio.recuperacoes[usuario.Identificador]
+		if existe && recuperacao.HashCodigo == hashCodigo && recuperacao.ExpiraEm.After(agora) {
+			usuario.HashSenha = novoHashSenha
+			repositorio.usuariosPorNome[nomeUsuario] = usuario
+			delete(repositorio.recuperacoes, usuario.Identificador)
+			return nil
+		}
+	}
+	return dominio.ErroLinkSenhaInvalido
 }
 
 // servicoSenhasFalso usa um "hash" legivel e anota cada hash conferido.

@@ -28,7 +28,7 @@ func (api *ApiAutenticacao) autenticar(escritorResposta http.ResponseWriter, req
 		api.escreverCorpoInvalido(escritorResposta)
 		return
 	}
-	tokenAcesso, erro := api.autenticarUsuario.Executar(requisicao.Context(), corpoPedido.NomeUsuario, corpoPedido.Senha)
+	tokenAcesso, erro := api.casosDeUso.AutenticarUsuario.Executar(requisicao.Context(), corpoPedido.NomeUsuario, corpoPedido.Senha)
 	if erro != nil {
 		api.escreverErroCasoDeUso(escritorResposta, requisicao, erro)
 		return

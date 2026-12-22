@@ -41,11 +41,12 @@ type Usuario struct {
 }
 
 // RepositorioUsuarios guarda os usuarios. Inserir devolve ErroNomeUsuarioEmUso ou
-// ErroEmailEmUso quando o cadastro repete um usuario existente; BuscarPorNomeUsuario devolve
-// ErroUsuarioNaoEncontrado quando nao ha usuario com o nome.
+// ErroEmailEmUso quando o cadastro repete um usuario existente; as buscas devolvem
+// ErroUsuarioNaoEncontrado quando nao ha usuario, e a por e-mail nao diferencia maiusculas.
 type RepositorioUsuarios interface {
 	Inserir(contexto context.Context, usuario Usuario) error
 	BuscarPorNomeUsuario(contexto context.Context, nomeUsuario string) (Usuario, error)
+	BuscarPorEmail(contexto context.Context, email string) (Usuario, error)
 }
 
 func ValidarNomeUsuario(nomeUsuario string) error {

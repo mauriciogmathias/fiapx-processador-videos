@@ -14,6 +14,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/mauriciogmathias/fiapx-processador-videos/compartilhado/mensageria"
 	"github.com/mauriciogmathias/fiapx-processador-videos/compartilhado/migracoes"
 	"github.com/mauriciogmathias/fiapx-processador-videos/compartilhado/respostahttp"
 	"github.com/mauriciogmathias/fiapx-processador-videos/compartilhado/servidorhttp"
@@ -21,6 +22,7 @@ import (
 	"github.com/mauriciogmathias/fiapx-processador-videos/servicos/autenticacao/internal/adaptadores/apihttp"
 	"github.com/mauriciogmathias/fiapx-processador-videos/servicos/autenticacao/internal/adaptadores/emissortoken"
 	"github.com/mauriciogmathias/fiapx-processador-videos/servicos/autenticacao/internal/adaptadores/hashsenha"
+	"github.com/mauriciogmathias/fiapx-processador-videos/servicos/autenticacao/internal/adaptadores/publicadorlinksenha"
 	"github.com/mauriciogmathias/fiapx-processador-videos/servicos/autenticacao/internal/adaptadores/repositoriopostgres"
 	"github.com/mauriciogmathias/fiapx-processador-videos/servicos/autenticacao/internal/casosdeuso"
 	"github.com/mauriciogmathias/fiapx-processador-videos/servicos/autenticacao/internal/infraestrutura"
@@ -84,5 +86,14 @@ func montarApi(banco *sql.DB, configuracao infraestrutura.Configuracao, registra
 	if erro != nil {
 		return nil, fmt.Errorf("montar o login: %w", erro)
 	}
-	return apihttp.NovaApiAutenticacao(cadastrarUsuario, autenticarUsuario, banco, respostahttp.NovoEscritor(registrador)), nil
+	repositorioRecuperacoes := repositoriopostgres.NovoRepositorioRecuperacoesSenhaPostgres(banco)
+	publicadorLinkSenha := publicadorlinksenha.NovoPublicadorLinkSenha(
+		mensageria.NovoPublicadorAvulso(mensageria.MontarUrlConexao(configuracao.Mensageria), mensageria.ExchangeEventos, registrador),
+		configuracao.EnderecoPublico, time.Now)
+	return apihttp.NovaApiAutenticacao(apihttp.CasosDeUso{
+		CadastrarUsuario:      cadastrarUsuario,
+		AutenticarUsuario:     autenticarUsuario,
+		PedirRecuperacaoSenha: casosdeuso.NovoPedirRecuperacaoSenha(repositorioUsuarios, repositorioRecuperacoes, publicadorLinkSenha, configuracao.ValidadeLinkSenha, time.Now),
+		RedefinirSenha:        casosdeuso.NovoRedefinirSenha(repositorioRecuperacoes, servicoSenhas, time.Now),
+	}, banco, respostahttp.NovoEscritor(registrador)), nil
 }
