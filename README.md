@@ -44,6 +44,7 @@ infra/testes/verificar_infraestrutura.sh     # opcional: confere a infraestrutur
 | Mailpit | `127.0.0.1:1025` (SMTP) e http://127.0.0.1:8025 (caixa de entrada) | E-mails de teste |
 | Serviço de autenticação | http://127.0.0.1:8081 (até o nginx existir) | Cadastro e login ([contrato](docs/contratos/openapi/autenticacao.yaml)) |
 | Serviço de vídeos | http://127.0.0.1:8082 (até o nginx existir) | Envio, status e download dos vídeos, e a limpeza dos arquivos vencidos ([contrato](docs/contratos/openapi/videos.yaml)) |
+| Processador | sem porta: só consome a fila | Extrai 1 frame por segundo com o ffmpeg e gera o zip ([eventos](docs/contratos/eventos.md)). Para processar mais vídeos ao mesmo tempo: `docker compose up --detach --scale processador=3` |
 
 Para parar: `docker compose down`. Para apagar também os dados: `docker compose down --volumes`.
 
@@ -71,10 +72,17 @@ O `.env` fica só na sua máquina e nunca vai para o Git; o modelo versionado é
 
 ### Testes
 
-Dentro da pasta de cada módulo (`compartilhado`, `servicos/autenticacao`, `servicos/videos`):
+Dentro da pasta de cada módulo (`compartilhado`, `servicos/autenticacao`, `servicos/videos`, `servicos/processador`):
 
 ```sh
 go test ./...                     # unitários; os de integração e os ponta a ponta são pulados
+```
+
+Os testes do processador que usam o ffmpeg são pulados se ele não estiver instalado na máquina. Para rodá-los com o mesmo ffmpeg da imagem, a partir da raiz do repositório:
+
+```sh
+docker run --rm --volume "$PWD:/repositorio:ro" --workdir /repositorio/servicos/processador --env GOFLAGS=-buildvcs=false \
+  golang:1.27.5-alpine3.25 sh -c 'apk add --no-cache "ffmpeg~9.1" && go test ./...'
 ```
 
 Com o ambiente local no ar, os testes de integração usam um schema temporário no PostgreSQL e filas, objetos e chaves próprios no RabbitMQ, no SeaweedFS e no Redis, e os ponta a ponta chamam os serviços rodando:

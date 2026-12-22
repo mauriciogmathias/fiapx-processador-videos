@@ -21,7 +21,8 @@ A revisão do manual do RabbitMQ, em 14/12/2026, mostrou três problemas e uma s
 - **Como cada consumidor responde a uma mensagem:**
   - sucesso: `Accept`;
   - falha temporária: `RequeueWithAnnotationsAndDeliveryFailed` com falha marcada, que conta para o limite e aciona a espera;
-  - falha permanente ou mensagem inválida: `Discard`, que manda direto para as mensagens mortas;
+  - mensagem inválida: `Discard`, que manda direto para as mensagens mortas;
+  - falha permanente: `Accept`, depois que o broker aceita o `video.falhou` (revisto em 21/12/2026: com `Discard`, a mensagem morta podia chegar antes do `video.falhou` e trocar o motivo real pelo genérico; aconteceu em 12 de 12 vídeos com o serviço de vídeos parado por alguns segundos);
   - **nunca** `Requeue` simples, que não conta para o limite.
 - **Tempo máximo do ffmpeg menor que o tempo de consumo da fila:** o processador interrompe o ffmpeg ao passar do limite e devolve a mensagem marcando falha, que conta. Assim o estouro do tempo de consumo do broker nunca é o mecanismo de proteção. Valores: ffmpeg em 3 min e tempo de consumo em 10 min. Um vídeo de 10 min em 1080p levou 40 s com 1 CPU, então o limite tem folga de cerca de 4,5 vezes, e um vídeo que trave o ffmpeg chega a `ERRO` em cerca de 15 min (4 tentativas e as esperas), e não em cerca de 43 min, como seria com o limite de 10 min.
 - Na publicação, o resultado `released` (a mensagem não chegou a nenhuma fila) é tratado como falha.
