@@ -89,10 +89,24 @@ func ValidarAssinatura(extensao string, cabecalho []byte) error {
 	return ErroFormatoNaoAceito
 }
 
+// ExtrairIdentificadorDaChaveVideo faz o caminho inverso de MontarChaveObjetoVideo, para a
+// limpeza encontrar objetos sem video no banco. Uma chave fora do formato nunca e do servico.
+func ExtrairIdentificadorDaChaveVideo(chave string) (uuid.UUID, bool) {
+	nomeObjeto, temPrefixo := strings.CutPrefix(chave, PrefixoObjetosVideo)
+	if !temPrefixo {
+		return uuid.UUID{}, false
+	}
+	identificador, erro := uuid.Parse(strings.TrimSuffix(nomeObjeto, path.Ext(nomeObjeto)))
+	return identificador, erro == nil
+}
+
+// PrefixoObjetosVideo agrupa os videos enviados no armazenamento (docs/contratos/modelo-de-dados.md).
+const PrefixoObjetosVideo = "videos/"
+
 // MontarChaveObjetoVideo usa so o identificador e a extensao: o nome enviado nunca vira caminho
 // (ADR 0016).
 func MontarChaveObjetoVideo(identificador uuid.UUID, extensao string) string {
-	return "videos/" + identificador.String() + extensao
+	return PrefixoObjetosVideo + identificador.String() + extensao
 }
 
 // LimparNomeArquivo tira caracteres de controle e espacos das pontas e limita o tamanho; o nome
