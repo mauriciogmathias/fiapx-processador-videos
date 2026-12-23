@@ -74,7 +74,7 @@ func (repositorioComCache *RepositorioComCache) ListarDoUsuario(contexto context
 func (repositorioComCache *RepositorioComCache) lerVersao(contexto context.Context, identificadorUsuario uuid.UUID) (string, bool) {
 	versao, encontrada, erro := repositorioComCache.cache.Ler(contexto, montarChaveVersao(identificadorUsuario))
 	if erro != nil {
-		repositorioComCache.registrador.Warn("cache da listagem indisponivel; lendo do banco", "erro", erro)
+		repositorioComCache.registrador.WarnContext(contexto, "cache da listagem indisponivel; lendo do banco", "erro", erro)
 		return "", false
 	}
 	if !encontrada {
@@ -86,7 +86,7 @@ func (repositorioComCache *RepositorioComCache) lerVersao(contexto context.Conte
 func (repositorioComCache *RepositorioComCache) lerDoCache(contexto context.Context, chave string) ([]dominio.Video, bool) {
 	conteudo, encontrado, erro := repositorioComCache.cache.Ler(contexto, chave)
 	if erro != nil {
-		repositorioComCache.registrador.Warn("cache da listagem indisponivel; lendo do banco", "erro", erro)
+		repositorioComCache.registrador.WarnContext(contexto, "cache da listagem indisponivel; lendo do banco", "erro", erro)
 		return nil, false
 	}
 	if !encontrado {
@@ -94,7 +94,7 @@ func (repositorioComCache *RepositorioComCache) lerDoCache(contexto context.Cont
 	}
 	var videos []dominio.Video
 	if erro := json.Unmarshal(conteudo, &videos); erro != nil {
-		repositorioComCache.registrador.Warn("listagem invalida no cache; lendo do banco", "erro", erro)
+		repositorioComCache.registrador.WarnContext(contexto, "listagem invalida no cache; lendo do banco", "erro", erro)
 		return nil, false
 	}
 	return videos, true
@@ -103,11 +103,11 @@ func (repositorioComCache *RepositorioComCache) lerDoCache(contexto context.Cont
 func (repositorioComCache *RepositorioComCache) gravarNoCache(contexto context.Context, chave string, videos []dominio.Video) {
 	conteudo, erro := json.Marshal(videos)
 	if erro != nil {
-		repositorioComCache.registrador.Warn("falha ao codificar a listagem para o cache", "erro", erro)
+		repositorioComCache.registrador.WarnContext(contexto, "falha ao codificar a listagem para o cache", "erro", erro)
 		return
 	}
 	if erro := repositorioComCache.cache.Gravar(contexto, chave, conteudo, repositorioComCache.validade); erro != nil {
-		repositorioComCache.registrador.Warn("falha ao gravar a listagem no cache", "erro", erro)
+		repositorioComCache.registrador.WarnContext(contexto, "falha ao gravar a listagem no cache", "erro", erro)
 	}
 }
 
@@ -148,6 +148,6 @@ func (repositorioComCache *RepositorioComCache) BuscarPorIdentificador(contexto 
 // o Redis nao grava em disco.
 func (repositorioComCache *RepositorioComCache) invalidar(contexto context.Context, identificadorUsuario uuid.UUID) {
 	if _, erro := repositorioComCache.cache.Incrementar(contexto, montarChaveVersao(identificadorUsuario)); erro != nil {
-		repositorioComCache.registrador.Warn("falha ao invalidar o cache da listagem", "erro", erro)
+		repositorioComCache.registrador.WarnContext(contexto, "falha ao invalidar o cache da listagem", "erro", erro)
 	}
 }

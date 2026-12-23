@@ -1,16 +1,20 @@
 package mensageriaeventos
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
 	"log/slog"
+	"strings"
 	"testing"
 	"time"
 	"uuid"
 
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/eventos"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/mensageria"
+	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/rastreamento"
+	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/rastreamento/rastreamentoteste"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/servicos/videos/internal/casosdeuso"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/servicos/videos/internal/dominio"
 )
@@ -174,23 +178,54 @@ func TestTratarMensagemMorta(t *testing.T) {
 }
 
 type publicadorTeste struct {
-	mensagem mensageria.Mensagem
+	mensagem      mensageria.Mensagem
+	erroDevolvido error
 }
 
 func (publicador *publicadorTeste) Publicar(contexto context.Context, mensagem mensageria.Mensagem) error {
 	publicador.mensagem = mensagem
-	return nil
+	return publicador.erroDevolvido
 }
 
 func TestPublicadorEventos(t *testing.T) {
 	t.Run("deve publicar com o message-id igual ao idEvento e a chave de roteamento do evento", func(t *testing.T) {
 		publicador := &publicadorTeste{}
 		evento := casosdeuso.EventoSaida{IdentificadorEvento: identificadorVideoTeste, ChaveRoteamento: eventos.TipoVideoEnviado, Conteudo: []byte(`{}`)}
-		if erro := NovoPublicadorEventos(publicador).Publicar(context.Background(), evento); erro != nil {
+		if erro := NovoPublicadorEventos(publicador, slog.New(slog.DiscardHandler)).Publicar(context.Background(), evento); erro != nil {
 			t.Fatal(erro)
 		}
 		if publicador.mensagem.Identificador != identificadorVideoTeste.String() || publicador.mensagem.ChaveRoteamento != eventos.TipoVideoEnviado || string(publicador.mensagem.Corpo) != `{}` {
 			t.Fatalf("mensagem inesperada: %+v", publicador.mensagem)
+		}
+	})
+
+	evento := casosdeuso.EventoSaida{IdentificadorEvento: identificadorVideoTeste, ChaveRoteamento: eventos.TipoVideoEnviado, Conteudo: []byte(`{}`)}
+	erroBroker := errors.New("broker recusou")
+
+	t.Run("deve devolver a falha e registra-la no log com o rastro do evento (RL21)", func(t *testing.T) {
+		rastreamentoteste.GravarTrechos(t)
+		contexto, trecho := rastreamento.IniciarTrecho(context.Background(), rastreamento.Interno, "envio", nil)
+		defer trecho.Encerrar(false, nil)
+		var log bytes.Buffer
+		registrador := slog.New(rastreamento.NovoManipuladorLogs(slog.NewTextHandler(&log, nil)))
+		erro := NovoPublicadorEventos(&publicadorTeste{erroDevolvido: erroBroker}, registrador).Publicar(contexto, evento)
+		if !errors.Is(erro, ErroEventoNaoPublicado) || !errors.Is(erro, erroBroker) {
+			t.Fatalf("erro inesperado: %v", erro)
+		}
+		for _, trechoEsperado := range []string{"idRastro=", identificadorVideoTeste.String(), "broker recusou"} {
+			if !strings.Contains(log.String(), trechoEsperado) {
+				t.Errorf("falta %q no log: %s", trechoEsperado, log.String())
+			}
+		}
+	})
+
+	t.Run("nao deve registrar a publicacao interrompida pelo encerramento", func(t *testing.T) {
+		contextoEncerrado, cancelar := context.WithCancel(context.Background())
+		cancelar()
+		var log bytes.Buffer
+		erro := NovoPublicadorEventos(&publicadorTeste{erroDevolvido: erroBroker}, slog.New(slog.NewTextHandler(&log, nil))).Publicar(contextoEncerrado, evento)
+		if !errors.Is(erro, ErroEventoNaoPublicado) || log.Len() != 0 {
+			t.Fatalf("erro=%v log=%s", erro, log.String())
 		}
 	})
 }

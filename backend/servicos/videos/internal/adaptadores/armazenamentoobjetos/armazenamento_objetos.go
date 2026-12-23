@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/armazenamento"
+	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/rastreamento"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/servicos/videos/internal/casosdeuso"
 )
 
@@ -28,7 +29,10 @@ func NovoArmazenamentoObjetos(armazenamento armazenamentoCompartilhado) *Armazen
 	return &ArmazenamentoObjetos{armazenamento: armazenamento}
 }
 
-func (adaptador *ArmazenamentoObjetos) GravarObjeto(contexto context.Context, chave string, conteudo io.Reader) (int64, error) {
+// GravarObjeto le o conteudo enquanto grava: o trecho do rastro cobre tambem a chegada do video.
+func (adaptador *ArmazenamentoObjetos) GravarObjeto(contexto context.Context, chave string, conteudo io.Reader) (tamanhoBytes int64, erroFinal error) {
+	contexto, trecho := rastreamento.IniciarTrecho(contexto, rastreamento.Interno, "gravar o video no armazenamento", nil)
+	defer func() { trecho.Encerrar(erroFinal != nil, nil) }()
 	return adaptador.armazenamento.GravarObjeto(contexto, chave, conteudo)
 }
 

@@ -88,7 +88,7 @@ func (api *ApiVideos) Rotas(registroMetricas *metricas.Registro, registrador *sl
 	roteadorProtegido.HandleFunc("/", api.escritor.ResponderRotaInexistente)
 
 	rotas := api.separarRotasPublicas(roteadorPublico, api.exigirToken(roteadorProtegido))
-	return servidorhttp.RegistrarRequisicoes(registrador, servidorhttp.MedirRequisicoes(registroMetricas, rotas))
+	return servidorhttp.RastrearRequisicoes(servidorhttp.RegistrarRequisicoes(registrador, servidorhttp.MedirRequisicoes(registroMetricas, rotas)))
 }
 
 // separarRotasPublicas manda ao roteador publico so as rotas que ele conhece; qualquer outra,
