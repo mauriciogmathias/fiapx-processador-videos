@@ -158,7 +158,7 @@ jobs:
         run: infra/criar_arquivo_env.sh
 
       - name: Sobe os servicos e as dependencias
-        run: docker compose up --detach --wait --build autenticacao videos processador notificacao nginx
+        run: docker compose up --detach --wait --build autenticacao videos processador notificacao nginx jaeger
 
       - name: Roda os testes ponta a ponta
         run: |
@@ -171,6 +171,7 @@ jobs:
           export URL_RABBITMQ_TESTES="amqp://${USUARIO_RABBITMQ}:${SENHA_RABBITMQ}@127.0.0.1:5672"
           export ENDERECO_ARMAZENAMENTO_TESTES=127.0.0.1:8333
           export URL_MAILPIT_TESTES=http://127.0.0.1:8025
+          export URL_JAEGER_TESTES=http://127.0.0.1:16686
           for servico in autenticacao videos; do
             (cd "backend/servicos/$servico" && go test -count=1 -v ./testes/...) | tee -a resultado_ponta_a_ponta.txt
           done
