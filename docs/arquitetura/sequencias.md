@@ -30,7 +30,7 @@ sequenceDiagram
     alt nome de usuário ou e-mail já cadastrado
         A-->>P: erro com mensagem clara
     else cadastrado
-        A-->>P: usuário criado
+        A-->>P: usuário criado e token, como no login
     end
 
     U->>P: informa nome de usuário e senha

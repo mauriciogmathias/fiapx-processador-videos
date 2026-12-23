@@ -10,11 +10,10 @@ import (
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/respostahttp"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/servidorhttp"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/servicos/autenticacao/internal/casosdeuso"
-	"github.com/mauriciogmathias/fiapx-processador-videos/backend/servicos/autenticacao/internal/dominio"
 )
 
 type cadastradorUsuarios interface {
-	Executar(contexto context.Context, pedido casosdeuso.PedidoCadastro) (dominio.Usuario, error)
+	Executar(contexto context.Context, pedido casosdeuso.PedidoCadastro) (casosdeuso.UsuarioCadastrado, error)
 }
 
 type autenticadorUsuarios interface {

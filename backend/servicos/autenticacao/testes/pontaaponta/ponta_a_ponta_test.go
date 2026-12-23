@@ -129,8 +129,9 @@ func TestCadastroELoginPontaAPonta(t *testing.T) {
 		Identificador string `json:"id"`
 		NomeUsuario   string `json:"nomeUsuario"`
 		Email         string `json:"email"`
+		Token         string `json:"token"`
 	}
-	t.Run("deve cadastrar o usuario e devolver 201 com UUID", func(t *testing.T) {
+	t.Run("deve cadastrar o usuario e devolver 201 com UUID e um token valido", func(t *testing.T) {
 		resposta := ambiente.enviar(t, http.MethodPost, "/api/autenticacao/cadastro", corpoCadastro(nomeUsuario, email))
 		if resposta.codigoStatus != http.StatusCreated {
 			t.Fatalf("esperava 201, recebeu %d %s", resposta.codigoStatus, resposta.corpo)
@@ -140,6 +141,9 @@ func TestCadastroELoginPontaAPonta(t *testing.T) {
 		}
 		if _, erro := uuid.Parse(usuarioCadastrado.Identificador); erro != nil || usuarioCadastrado.NomeUsuario != nomeUsuario || usuarioCadastrado.Email != email {
 			t.Fatalf("corpo inesperado: %s", resposta.corpo)
+		}
+		if identidade, erro := ambiente.validador.Validar(usuarioCadastrado.Token); erro != nil || identidade.IdentificadorUsuario.String() != usuarioCadastrado.Identificador {
+			t.Fatalf("token do cadastro: %+v %v", identidade, erro)
 		}
 	})
 

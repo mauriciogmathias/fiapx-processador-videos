@@ -16,24 +16,31 @@ type PedidoCadastro struct {
 	Senha       string
 }
 
+// UsuarioCadastrado leva o token junto: quem acabou de escolher a senha ja entra (RL02).
+type UsuarioCadastrado struct {
+	Usuario     dominio.Usuario
+	TokenAcesso TokenAcesso
+}
+
 // CadastrarUsuario atende RL01: cria a conta com nome de usuario e e-mail unicos.
 type CadastrarUsuario struct {
 	repositorioUsuarios dominio.RepositorioUsuarios
 	servicoSenhas       ServicoSenhas
+	emissorToken        EmissorToken
 	obterAgora          func() time.Time
 }
 
-func NovoCadastrarUsuario(repositorioUsuarios dominio.RepositorioUsuarios, servicoSenhas ServicoSenhas, obterAgora func() time.Time) *CadastrarUsuario {
-	return &CadastrarUsuario{repositorioUsuarios: repositorioUsuarios, servicoSenhas: servicoSenhas, obterAgora: obterAgora}
+func NovoCadastrarUsuario(repositorioUsuarios dominio.RepositorioUsuarios, servicoSenhas ServicoSenhas, emissorToken EmissorToken, obterAgora func() time.Time) *CadastrarUsuario {
+	return &CadastrarUsuario{repositorioUsuarios: repositorioUsuarios, servicoSenhas: servicoSenhas, emissorToken: emissorToken, obterAgora: obterAgora}
 }
 
-func (cadastrarUsuario *CadastrarUsuario) Executar(contexto context.Context, pedido PedidoCadastro) (dominio.Usuario, error) {
+func (cadastrarUsuario *CadastrarUsuario) Executar(contexto context.Context, pedido PedidoCadastro) (UsuarioCadastrado, error) {
 	if erro := validarPedidoCadastro(pedido); erro != nil {
-		return dominio.Usuario{}, erro
+		return UsuarioCadastrado{}, erro
 	}
 	hashSenha, erro := cadastrarUsuario.servicoSenhas.GerarHash(pedido.Senha)
 	if erro != nil {
-		return dominio.Usuario{}, fmt.Errorf("gerar hash da senha: %w", erro)
+		return UsuarioCadastrado{}, fmt.Errorf("gerar hash da senha: %w", erro)
 	}
 	usuario := dominio.Usuario{
 		Identificador: uuid.NewV7(),
@@ -44,11 +51,15 @@ func (cadastrarUsuario *CadastrarUsuario) Executar(contexto context.Context, ped
 	}
 	if erro := cadastrarUsuario.repositorioUsuarios.Inserir(contexto, usuario); erro != nil {
 		if errors.Is(erro, dominio.ErroNomeUsuarioEmUso) || errors.Is(erro, dominio.ErroEmailEmUso) {
-			return dominio.Usuario{}, erro
+			return UsuarioCadastrado{}, erro
 		}
-		return dominio.Usuario{}, fmt.Errorf("inserir usuario: %w", erro)
+		return UsuarioCadastrado{}, fmt.Errorf("inserir usuario: %w", erro)
 	}
-	return usuario, nil
+	tokenAcesso, erro := cadastrarUsuario.emissorToken.Emitir(usuario)
+	if erro != nil {
+		return UsuarioCadastrado{}, fmt.Errorf("emitir token: %w", erro)
+	}
+	return UsuarioCadastrado{Usuario: usuario, TokenAcesso: tokenAcesso}, nil
 }
 
 // validarPedidoCadastro confere os campos na ordem do formulario, para a pagina apontar o

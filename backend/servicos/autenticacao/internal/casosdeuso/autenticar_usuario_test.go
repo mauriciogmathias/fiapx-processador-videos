@@ -19,7 +19,7 @@ func montarCenarioLoginComMaria(t *testing.T) cenarioLogin {
 	t.Helper()
 	repositorio := novoRepositorioEmMemoria()
 	servicoSenhas := &servicoSenhasFalso{}
-	if _, erro := NovoCadastrarUsuario(repositorio, servicoSenhas, relogioFixo).Executar(context.Background(), pedidoCadastroValido()); erro != nil {
+	if _, erro := NovoCadastrarUsuario(repositorio, servicoSenhas, &emissorTokenFalso{}, relogioFixo).Executar(context.Background(), pedidoCadastroValido()); erro != nil {
 		t.Fatalf("cadastrar maria: %v", erro)
 	}
 	emissorToken := &emissorTokenFalso{}

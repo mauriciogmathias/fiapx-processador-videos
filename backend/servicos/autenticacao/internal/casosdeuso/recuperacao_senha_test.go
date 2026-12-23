@@ -42,7 +42,7 @@ func montarCenarioRecuperacaoComMaria(t *testing.T) *cenarioRecuperacao {
 	t.Helper()
 	cenario := &cenarioRecuperacao{repositorio: novoRepositorioEmMemoria(), publicador: &publicadorLinkFalso{}, agora: momentoFixo}
 	servicoSenhas := &servicoSenhasFalso{}
-	if _, erro := NovoCadastrarUsuario(cenario.repositorio, servicoSenhas, relogioFixo).Executar(context.Background(), pedidoCadastroValido()); erro != nil {
+	if _, erro := NovoCadastrarUsuario(cenario.repositorio, servicoSenhas, &emissorTokenFalso{}, relogioFixo).Executar(context.Background(), pedidoCadastroValido()); erro != nil {
 		t.Fatalf("cadastrar maria: %v", erro)
 	}
 	obterAgora := func() time.Time { return cenario.agora }

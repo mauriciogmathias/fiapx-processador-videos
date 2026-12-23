@@ -1,5 +1,5 @@
 // Package pontaaponta testa o fluxo do video com os servicos ja rodando (docker compose), pelo
-// HTTP: o login real da autenticacao, o servico de videos, o processador, com o ffmpeg, e a
+// HTTP: o cadastro real na autenticacao, o servico de videos, o processador, com o ffmpeg, e a
 // notificacao, com o e-mail lido no Mailpit. O banco, o RabbitMQ e o armazenamento so sao
 // acessados direto para conferir ou simular o que a API nao mostra. Sem as variaveis abaixo, os
 // testes sao pulados.
@@ -151,15 +151,12 @@ func (ambiente ambientePontaAPonta) entrarComUsuarioNovo(t *testing.T) string {
 	}
 	nomeUsuario := "teste." + hex.EncodeToString(sufixo)
 	cadastro := `{"nomeUsuario":"` + nomeUsuario + `","email":"` + nomeUsuario + `@exemplo.com","senha":"` + senhaTeste + `"}`
-	if resposta := ambiente.enviarJson(t, ambiente.urlAutenticacao+"/api/autenticacao/cadastro", cadastro); resposta.codigoStatus != http.StatusCreated {
-		t.Fatalf("cadastro: %d %s", resposta.codigoStatus, resposta.corpo)
-	}
-	resposta := ambiente.enviarJson(t, ambiente.urlAutenticacao+"/api/autenticacao/login", `{"nomeUsuario":"`+nomeUsuario+`","senha":"`+senhaTeste+`"}`)
+	resposta := ambiente.enviarJson(t, ambiente.urlAutenticacao+"/api/autenticacao/cadastro", cadastro)
 	var tokenAcesso struct {
 		Token string `json:"token"`
 	}
 	if erro := json.Unmarshal(resposta.corpo, &tokenAcesso); erro != nil || tokenAcesso.Token == "" {
-		t.Fatalf("login: %d %s %v", resposta.codigoStatus, resposta.corpo, erro)
+		t.Fatalf("cadastro: %d %s %v", resposta.codigoStatus, resposta.corpo, erro)
 	}
 	return tokenAcesso.Token
 }

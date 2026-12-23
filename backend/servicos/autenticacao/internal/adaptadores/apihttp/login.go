@@ -5,6 +5,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/mauriciogmathias/fiapx-processador-videos/backend/servicos/autenticacao/internal/casosdeuso"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/servicos/autenticacao/internal/dominio"
 )
 
@@ -33,11 +34,15 @@ func (api *ApiAutenticacao) autenticar(escritorResposta http.ResponseWriter, req
 		api.escreverErroCasoDeUso(escritorResposta, requisicao, erro)
 		return
 	}
-	api.escritor.EscreverJson(escritorResposta, http.StatusOK, corpoTokenAcesso{
+	api.escritor.EscreverJson(escritorResposta, http.StatusOK, montarCorpoTokenAcesso(tokenAcesso))
+}
+
+func montarCorpoTokenAcesso(tokenAcesso casosdeuso.TokenAcesso) corpoTokenAcesso {
+	return corpoTokenAcesso{
 		Token:    tokenAcesso.Token,
 		Tipo:     tipoTokenBearer,
 		ExpiraEm: tokenAcesso.ExpiraEm.UTC(),
-	})
+	}
 }
 
 // pedidoLoginRespeitaContrato exige os dois campos preenchidos e dentro do tamanho maximo do

@@ -22,7 +22,7 @@ paths:
               $ref: '#/components/schemas/PedidoCadastro'
       responses:
         '201':
-          description: Usuário cadastrado
+          description: Usuário cadastrado e já autenticado
           content:
             application/json:
               schema:
@@ -154,19 +154,22 @@ components:
           description: Sem regras de composição (NIST SP 800-63B).
           example: uma frase longa e facil de lembrar
     UsuarioCadastrado:
-      type: object
-      required: [id, nomeUsuario, email]
-      properties:
-        id:
-          type: string
-          format: uuid
-          example: 0193f0d2-5c1e-7a3b-9d4f-2b6c8e1a7f30
-        nomeUsuario:
-          type: string
-          example: maria.silva
-        email:
-          type: string
-          example: maria@exemplo.com
+      description: O usuário e o mesmo token do login, para a página já entrar.
+      allOf:
+        - $ref: '#/components/schemas/TokenAcesso'
+        - type: object
+          required: [id, nomeUsuario, email]
+          properties:
+            id:
+              type: string
+              format: uuid
+              example: 0193f0d2-5c1e-7a3b-9d4f-2b6c8e1a7f30
+            nomeUsuario:
+              type: string
+              example: maria.silva
+            email:
+              type: string
+              example: maria@exemplo.com
     PedidoLogin:
       type: object
       additionalProperties: false

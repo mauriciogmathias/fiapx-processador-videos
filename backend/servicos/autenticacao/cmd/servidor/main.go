@@ -81,7 +81,7 @@ func montarApi(banco *sql.DB, configuracao infraestrutura.Configuracao, registra
 	servicoSenhas := hashsenha.NovoServicoSenhasPbkdf2(hashsenha.IteracoesRecomendadas)
 	emissorToken := emissortoken.NovoEmissorTokenJwt(tokenacesso.NovoEmissor(configuracao.ChavePrivadaToken, configuracao.ValidadeToken, time.Now))
 
-	cadastrarUsuario := casosdeuso.NovoCadastrarUsuario(repositorioUsuarios, servicoSenhas, time.Now)
+	cadastrarUsuario := casosdeuso.NovoCadastrarUsuario(repositorioUsuarios, servicoSenhas, emissorToken, time.Now)
 	autenticarUsuario, erro := casosdeuso.NovoAutenticarUsuario(repositorioUsuarios, servicoSenhas, emissorToken)
 	if erro != nil {
 		return nil, fmt.Errorf("montar o login: %w", erro)

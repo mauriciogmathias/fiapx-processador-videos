@@ -18,17 +18,25 @@ import (
 
 var identificadorMaria = uuid.MustParse("0193f0d2-5c1e-7a3b-9d4f-2b6c8e1a7f30")
 
+var tokenAcessoTeste = casosdeuso.TokenAcesso{
+	Token:    "token.assinado.aqui",
+	ExpiraEm: time.Date(2026, 12, 20, 13, 0, 0, 0, time.FixedZone("BRT", -3*60*60)),
+}
+
 type cadastradorFalso struct {
 	erroDevolvido  error
 	pedidoRecebido casosdeuso.PedidoCadastro
 }
 
-func (cadastrador *cadastradorFalso) Executar(contexto context.Context, pedido casosdeuso.PedidoCadastro) (dominio.Usuario, error) {
+func (cadastrador *cadastradorFalso) Executar(contexto context.Context, pedido casosdeuso.PedidoCadastro) (casosdeuso.UsuarioCadastrado, error) {
 	cadastrador.pedidoRecebido = pedido
 	if cadastrador.erroDevolvido != nil {
-		return dominio.Usuario{}, cadastrador.erroDevolvido
+		return casosdeuso.UsuarioCadastrado{}, cadastrador.erroDevolvido
 	}
-	return dominio.Usuario{Identificador: identificadorMaria, NomeUsuario: pedido.NomeUsuario, Email: pedido.Email, HashSenha: "nunca-sai"}, nil
+	return casosdeuso.UsuarioCadastrado{
+		Usuario:     dominio.Usuario{Identificador: identificadorMaria, NomeUsuario: pedido.NomeUsuario, Email: pedido.Email, HashSenha: "nunca-sai"},
+		TokenAcesso: tokenAcessoTeste,
+	}, nil
 }
 
 type autenticadorFalso struct {
@@ -41,8 +49,7 @@ func (autenticador *autenticadorFalso) Executar(contexto context.Context, nomeUs
 	if autenticador.erroDevolvido != nil {
 		return casosdeuso.TokenAcesso{}, autenticador.erroDevolvido
 	}
-	expiraEm := time.Date(2026, 12, 20, 13, 0, 0, 0, time.FixedZone("BRT", -3*60*60))
-	return casosdeuso.TokenAcesso{Token: "token.assinado.aqui", ExpiraEm: expiraEm}, nil
+	return tokenAcessoTeste, nil
 }
 
 type solicitadorRecuperacaoFalso struct {
@@ -114,11 +121,11 @@ const corpoCadastroValido = `{"nomeUsuario":"maria.silva","email":"maria@exemplo
 const respostaCorpoInvalido = `{"codigo":"CORPO_INVALIDO","mensagem":"Não foi possível ler os dados enviados."}`
 
 func TestRotaCadastro(t *testing.T) {
-	t.Run("deve responder 201 com id, nome de usuario e e-mail, sem o hash da senha", func(t *testing.T) {
+	t.Run("deve responder 201 com o usuario e o token, sem o hash da senha", func(t *testing.T) {
 		cenario := montarCenarioApi(nil)
 		gravador := enviar(cenario.rotas, http.MethodPost, caminhoCadastro, corpoCadastroValido)
 		verificarResposta(t, gravador, http.StatusCreated,
-			`{"id":"0193f0d2-5c1e-7a3b-9d4f-2b6c8e1a7f30","nomeUsuario":"maria.silva","email":"maria@exemplo.com"}`)
+			`{"id":"0193f0d2-5c1e-7a3b-9d4f-2b6c8e1a7f30","nomeUsuario":"maria.silva","email":"maria@exemplo.com","token":"token.assinado.aqui","tipo":"Bearer","expiraEm":"2026-12-20T16:00:00Z"}`)
 		if cenario.cadastrador.pedidoRecebido.Senha != "uma frase longa" {
 			t.Fatalf("o pedido nao chegou ao caso de uso: %+v", cenario.cadastrador.pedidoRecebido)
 		}
