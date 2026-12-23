@@ -3,10 +3,7 @@ package infraestrutura
 
 import (
 	"crypto/ed25519"
-	"errors"
 	"fmt"
-	"net/url"
-	"strings"
 	"time"
 
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/bancodedados"
@@ -49,7 +46,7 @@ func LerConfiguracao() (Configuracao, error) {
 			Usuario:  leitor.LerTextoObrigatorio("USUARIO_RABBITMQ"),
 			Senha:    leitor.LerTextoObrigatorio("SENHA_RABBITMQ"),
 		},
-		EnderecoPublico:   lerEnderecoPublico(&leitor),
+		EnderecoPublico:   leitor.LerEnderecoHttpObrigatorio("ENDERECO_PUBLICO"),
 		ValidadeLinkSenha: leitor.LerDuracaoOuPadrao("VALIDADE_LINK_SENHA", validadeLinkSenhaPadrao),
 		PortaHttp:         leitor.LerTextoOuPadrao("PORTA_HTTP", portaHttpPadrao),
 		ValidadeToken:     leitor.LerDuracaoOuPadrao("VALIDADE_TOKEN", validadeTokenPadrao),
@@ -65,16 +62,4 @@ func LerConfiguracao() (Configuracao, error) {
 		return Configuracao{}, erro
 	}
 	return configuracaoLida, nil
-}
-
-func lerEnderecoPublico(leitor *configuracao.LeitorVariaveis) string {
-	enderecoPublico := leitor.LerTextoObrigatorio("ENDERECO_PUBLICO")
-	if enderecoPublico == "" {
-		return ""
-	}
-	enderecoLido, erro := url.Parse(enderecoPublico)
-	if erro != nil || (enderecoLido.Scheme != "http" && enderecoLido.Scheme != "https") || enderecoLido.Host == "" {
-		leitor.RegistrarErro(errors.New("a variavel ENDERECO_PUBLICO precisa ser um endereco http ou https completo"))
-	}
-	return strings.TrimSuffix(enderecoPublico, "/")
 }

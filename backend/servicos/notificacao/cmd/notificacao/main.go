@@ -67,7 +67,7 @@ func executar(registrador *slog.Logger) (erroFinal error) {
 	defer func() { erroFinal = errors.Join(erroFinal, conexao.Fechar(context.WithoutCancel(contexto))) }()
 
 	enviarNotificacao := casosdeuso.NovoEnviarNotificacao(registropostgres.NovoRegistroNotificacoesPostgres(banco), enviador, time.Now)
-	tratador := mensageriaeventos.NovoTratadorPedidosNotificacao(enviarNotificacao, registrador)
+	tratador := mensageriaeventos.NovoTratadorPedidosNotificacao(enviarNotificacao, configuracao.EnderecoPublico, registrador)
 	servidor := montarServidorSaude(banco, configuracao.PortaHttp, registrador)
 	registrador.Info("servico pronto", "porta", configuracao.PortaHttp)
 	erro = execucao.ExecutarJuntas(contexto,

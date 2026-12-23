@@ -233,6 +233,8 @@ services:
       USUARIO_SMTP: ${USUARIO_SMTP:-}
       SENHA_SMTP: ${SENHA_SMTP:-}
       REMETENTE_EMAIL: ${REMETENTE_EMAIL:-}
+      # Opcional no .env: endereco da pagina, usado no link do aviso de video pronto (README)
+      ENDERECO_PUBLICO: ${ENDERECO_PUBLICO:-http://localhost:8080}
     depends_on:
       postgres:
         condition: service_healthy

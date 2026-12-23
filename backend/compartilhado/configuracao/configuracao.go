@@ -5,8 +5,10 @@ package configuracao
 import (
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -54,6 +56,20 @@ func (leitor *LeitorVariaveis) LerInteiroPositivoOuPadrao(nomeVariavel string, v
 		return valorPadrao
 	}
 	return inteiro
+}
+
+// LerEnderecoHttpObrigatorio aceita so um endereco http ou https completo e o devolve sem a barra
+// final, para quem monta um link so acrescentar o caminho.
+func (leitor *LeitorVariaveis) LerEnderecoHttpObrigatorio(nomeVariavel string) string {
+	endereco := leitor.LerTextoObrigatorio(nomeVariavel)
+	if endereco == "" {
+		return ""
+	}
+	enderecoLido, erro := url.Parse(endereco)
+	if erro != nil || (enderecoLido.Scheme != "http" && enderecoLido.Scheme != "https") || enderecoLido.Host == "" {
+		leitor.RegistrarErro(fmt.Errorf("a variavel %s precisa ser um endereco http ou https completo", nomeVariavel))
+	}
+	return strings.TrimSuffix(endereco, "/")
 }
 
 func (leitor *LeitorVariaveis) RegistrarErro(erro error) {

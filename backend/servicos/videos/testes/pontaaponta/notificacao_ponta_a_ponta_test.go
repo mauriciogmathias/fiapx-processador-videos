@@ -57,7 +57,7 @@ func TestNotificacaoPontaAPonta(t *testing.T) {
 		if len(email.Destinatarios) != 1 || email.Destinatarios[0].Endereco != ambiente.buscarEmailDono(t, video.Identificador) {
 			t.Fatalf("destinatarios inesperados: %+v", email.Destinatarios)
 		}
-		if email.Assunto != "As imagens do seu vídeo estão prontas" || !strings.Contains(email.Texto, video.NomeArquivo) || !strings.Contains(email.Texto, "Imagens extraídas: 3") {
+		if email.Assunto != "As imagens do seu vídeo estão prontas" || !strings.Contains(email.Texto, video.NomeArquivo) || !strings.Contains(email.Texto, "Imagens extraídas: 3") || !strings.Contains(email.Texto, "/#/videos") {
 			t.Fatalf("e-mail inesperado: %+v", email)
 		}
 		ambiente.publicarEvento(t, mensageria.ExchangeEventos, eventos.TipoVideoProcessado, eventos.VideoProcessado{

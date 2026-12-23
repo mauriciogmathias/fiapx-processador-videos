@@ -19,6 +19,7 @@ import (
 const (
 	emailTeste = "maria@exemplo.com"
 	linkTeste  = "http://localhost:8080/#/nova-senha/CODIGO"
+	linkPagina = "http://localhost:8080/#/videos"
 )
 
 var videoTeste = uuid.MustParse("0193f0d4-1a2b-7c3d-8e4f-5a6b7c8d9e0f")
@@ -49,7 +50,7 @@ func codificarEvento(t *testing.T, tipo string, conteudoEvento any) []byte {
 
 func tratar(notificador *notificadorTeste, corpo []byte) (mensageria.Resposta, string) {
 	var log bytes.Buffer
-	tratador := NovoTratadorPedidosNotificacao(notificador, slog.New(slog.NewTextHandler(&log, nil)))
+	tratador := NovoTratadorPedidosNotificacao(notificador, "http://localhost:8080", slog.New(slog.NewTextHandler(&log, nil)))
 	return tratador.Tratar(context.Background(), mensageria.Entrega{Corpo: corpo, NumeroTentativa: 1}), log.String()
 }
 
@@ -58,7 +59,7 @@ func TestTratarPedidoNotificacao(t *testing.T) {
 		IdentificadorVideo: videoTeste, Email: emailTeste, NomeUsuario: "maria", NomeArquivo: "aula.mp4", Status: dominio.StatusErro, Mensagem: "falhou",
 	})
 	esperada := dominio.NotificacaoVideo{
-		IdentificadorVideo: videoTeste, EmailDestinatario: emailTeste, NomeUsuario: "maria", NomeArquivo: "aula.mp4", Status: dominio.StatusErro, MensagemErro: "falhou",
+		IdentificadorVideo: videoTeste, EmailDestinatario: emailTeste, NomeUsuario: "maria", NomeArquivo: "aula.mp4", Status: dominio.StatusErro, MensagemErro: "falhou", LinkPagina: linkPagina,
 	}
 	casos := []struct {
 		nome     string
@@ -90,7 +91,7 @@ func TestTratarPedidoNotificacao(t *testing.T) {
 
 func TestLerPedido(t *testing.T) {
 	disponivelAte := time.Date(2026, time.December, 29, 13, 0, 0, 0, time.UTC)
-	esperada := dominio.NotificacaoVideo{IdentificadorVideo: videoTeste, EmailDestinatario: emailTeste, NomeUsuario: "maria", NomeArquivo: "aula.mp4"}
+	esperada := dominio.NotificacaoVideo{IdentificadorVideo: videoTeste, EmailDestinatario: emailTeste, NomeUsuario: "maria", NomeArquivo: "aula.mp4", LinkPagina: linkPagina}
 
 	t.Run("deve levar os frames e o prazo do video concluido (RL19)", func(t *testing.T) {
 		esperada := esperada

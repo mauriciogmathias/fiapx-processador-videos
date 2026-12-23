@@ -74,4 +74,23 @@ func TestLeitorVariaveis(t *testing.T) {
 			}
 		}
 	})
+
+	t.Run("deve ler um endereco http sem a barra final", func(t *testing.T) {
+		t.Setenv("ENDERECO_TESTE", "https://fiapx.example/")
+		var leitor LeitorVariaveis
+		if endereco := leitor.LerEnderecoHttpObrigatorio("ENDERECO_TESTE"); endereco != "https://fiapx.example" || leitor.Erro() != nil {
+			t.Fatalf("endereco=%q erro=%v", endereco, leitor.Erro())
+		}
+	})
+
+	t.Run("deve recusar um endereco ausente ou que nao serve para um link", func(t *testing.T) {
+		for _, enderecoInvalido := range []string{"", "localhost:8080", "ftp://fiapx.example", "http://", "/pagina"} {
+			t.Setenv("ENDERECO_TESTE", enderecoInvalido)
+			var leitor LeitorVariaveis
+			leitor.LerEnderecoHttpObrigatorio("ENDERECO_TESTE")
+			if erro := leitor.Erro(); erro == nil || !strings.Contains(erro.Error(), "ENDERECO_TESTE") {
+				t.Errorf("%q: esperava erro do endereco, recebeu %v", enderecoInvalido, erro)
+			}
+		}
+	})
 }

@@ -64,12 +64,10 @@ func TestLerConfiguracao(t *testing.T) {
 	})
 
 	t.Run("nao deve subir com um endereco publico que nao serve para o link do e-mail", func(t *testing.T) {
-		for _, enderecoInvalido := range []string{"localhost:8080", "ftp://fiapx.example", "http://", "/pagina"} {
-			definirVariaveisValidas(t)
-			t.Setenv("ENDERECO_PUBLICO", enderecoInvalido)
-			if _, erro := LerConfiguracao(); erro == nil || !strings.Contains(erro.Error(), "ENDERECO_PUBLICO") {
-				t.Errorf("%q: esperava erro do endereco, recebeu %v", enderecoInvalido, erro)
-			}
+		definirVariaveisValidas(t)
+		t.Setenv("ENDERECO_PUBLICO", "localhost:8080")
+		if _, erro := LerConfiguracao(); erro == nil || !strings.Contains(erro.Error(), "ENDERECO_PUBLICO") {
+			t.Fatalf("esperava erro do endereco, recebeu %v", erro)
 		}
 	})
 

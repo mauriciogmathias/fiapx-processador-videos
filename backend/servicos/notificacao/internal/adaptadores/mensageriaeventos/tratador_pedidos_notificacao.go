@@ -24,6 +24,8 @@ const (
 	// a fila. Precisa ser maior que o tempo maximo do SMTP: se acabasse logo depois do envio, o
 	// registro falharia e o e-mail sairia de novo.
 	tempoMaximoTratamento = 30 * time.Second
+	// caminhoPaginaVideos e a tela Meus videos (frontend/scripts/principal.js).
+	caminhoPaginaVideos = "/#/videos"
 )
 
 type enviadorNotificacoes interface {
@@ -31,17 +33,18 @@ type enviadorNotificacoes interface {
 }
 
 type TratadorPedidosNotificacao struct {
-	notificador enviadorNotificacoes
-	registrador *slog.Logger
+	notificador      enviadorNotificacoes
+	linkPaginaVideos string
+	registrador      *slog.Logger
 }
 
-func NovoTratadorPedidosNotificacao(notificador enviadorNotificacoes, registrador *slog.Logger) *TratadorPedidosNotificacao {
-	return &TratadorPedidosNotificacao{notificador: notificador, registrador: registrador}
+func NovoTratadorPedidosNotificacao(notificador enviadorNotificacoes, enderecoPublico string, registrador *slog.Logger) *TratadorPedidosNotificacao {
+	return &TratadorPedidosNotificacao{notificador: notificador, linkPaginaVideos: enderecoPublico + caminhoPaginaVideos, registrador: registrador}
 }
 
 // Tratar aceita tambem o pedido repetido: o e-mail dele ja saiu.
 func (tratador *TratadorPedidosNotificacao) Tratar(contexto context.Context, entrega mensageria.Entrega) mensageria.Resposta {
-	tipo, notificacao, erro := lerNotificacao(entrega.Corpo)
+	tipo, notificacao, erro := tratador.lerNotificacao(entrega.Corpo)
 	if erro != nil {
 		tratador.registrador.Warn("mensagem invalida descartada", "tentativa", entrega.NumeroTentativa, "erro", erro)
 		return mensageria.Descartar
@@ -65,14 +68,14 @@ func (tratador *TratadorPedidosNotificacao) Tratar(contexto context.Context, ent
 	return mensageria.Aceitar
 }
 
-func lerNotificacao(corpo []byte) (tipo string, notificacao dominio.Notificacao, erro error) {
+func (tratador *TratadorPedidosNotificacao) lerNotificacao(corpo []byte) (tipo string, notificacao dominio.Notificacao, erro error) {
 	envelope, erro := eventos.Decodificar(corpo)
 	if erro != nil {
 		return "", nil, erro
 	}
 	switch envelope.Tipo {
 	case eventos.TipoNotificacaoSolicitada:
-		notificacao, erro = lerNotificacaoVideo(envelope)
+		notificacao, erro = lerNotificacaoVideo(envelope, tratador.linkPaginaVideos)
 	case eventos.TipoSenhaNovaSolicitada:
 		notificacao, erro = lerNotificacaoSenha(envelope)
 	default:
@@ -81,7 +84,7 @@ func lerNotificacao(corpo []byte) (tipo string, notificacao dominio.Notificacao,
 	return envelope.Tipo, notificacao, erro
 }
 
-func lerNotificacaoVideo(envelope eventos.Envelope) (dominio.Notificacao, error) {
+func lerNotificacaoVideo(envelope eventos.Envelope, linkPagina string) (dominio.Notificacao, error) {
 	var solicitada eventos.NotificacaoSolicitada
 	if erro := envelope.LerDados(&solicitada); erro != nil {
 		return nil, erro
@@ -95,6 +98,7 @@ func lerNotificacaoVideo(envelope eventos.Envelope) (dominio.Notificacao, error)
 		Status:           cmp.Or(solicitada.Status, dominio.StatusErro),
 		QuantidadeFrames: solicitada.QuantidadeFrames,
 		DisponivelAte:    solicitada.DisponivelAte,
+		LinkPagina:       linkPagina,
 		MensagemErro:     solicitada.Mensagem,
 	}, nil
 }

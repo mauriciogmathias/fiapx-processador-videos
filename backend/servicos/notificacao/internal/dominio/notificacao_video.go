@@ -28,6 +28,8 @@ type NotificacaoVideo struct {
 	// QuantidadeFrames e DisponivelAte so existem em CONCLUIDO.
 	QuantidadeFrames int
 	DisponivelAte    time.Time
+	// LinkPagina leva a lista de videos, onde fica o botao de baixar; so o aviso de CONCLUIDO o mostra.
+	LinkPagina string
 	// MensagemErro so existe em ERRO.
 	MensagemErro string
 }
@@ -49,8 +51,8 @@ func (notificacao NotificacaoVideo) Validar() error {
 func (notificacao NotificacaoVideo) validarResultado() error {
 	switch notificacao.Status {
 	case StatusConcluido:
-		if notificacao.QuantidadeFrames <= 0 || notificacao.DisponivelAte.IsZero() {
-			return fmt.Errorf("%w: quantidade de frames e prazo sao obrigatorios em %s", ErroNotificacaoInvalida, StatusConcluido)
+		if notificacao.QuantidadeFrames <= 0 || notificacao.DisponivelAte.IsZero() || notificacao.LinkPagina == "" {
+			return fmt.Errorf("%w: quantidade de frames, prazo e link da pagina sao obrigatorios em %s", ErroNotificacaoInvalida, StatusConcluido)
 		}
 	case StatusErro:
 		if notificacao.MensagemErro == "" {
@@ -81,8 +83,11 @@ func (notificacao NotificacaoVideo) descreverResultado() string {
 
 Imagens extraídas: %d
 
-Entre no FIAP X para baixar o arquivo .zip. Ele fica disponível até %s.`,
-			notificacao.NomeArquivo, notificacao.QuantidadeFrames, formatarDataHora(notificacao.DisponivelAte))
+Para baixar o arquivo .zip, acesse:
+%s
+
+Ele fica disponível até %s.`,
+			notificacao.NomeArquivo, notificacao.QuantidadeFrames, notificacao.LinkPagina, formatarDataHora(notificacao.DisponivelAte))
 	}
 	return fmt.Sprintf(`Não foi possível processar o vídeo "%s".
 
