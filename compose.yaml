@@ -117,7 +117,7 @@ services:
 
   autenticacao:
     build:
-      context: .
+      context: ./backend
       dockerfile: servicos/autenticacao/Dockerfile
     image: fiapx/autenticacao:local
     environment:
@@ -150,7 +150,7 @@ services:
 
   videos:
     build:
-      context: .
+      context: ./backend
       dockerfile: servicos/videos/Dockerfile
     image: fiapx/videos:local
     environment:
@@ -194,7 +194,7 @@ services:
   # o restart o sobe de novo. Para mais replicas: docker compose up -d --scale processador=3
   processador:
     build:
-      context: .
+      context: ./backend
       dockerfile: servicos/processador/Dockerfile
     image: fiapx/processador:local
     environment:
@@ -217,7 +217,7 @@ services:
   # Sem porta publicada: consome a fila e atende so o GET /saude, dentro da rede do compose
   notificacao:
     build:
-      context: .
+      context: ./backend
       dockerfile: servicos/notificacao/Dockerfile
     image: fiapx/notificacao:local
     environment:

@@ -18,7 +18,7 @@ gerar_par_chaves_token() {
         echo "Instale o Go (go.dev/dl) para gerar as chaves do token." >&2
         exit 1
     fi
-    par_chaves=$(cd "$pasta_raiz" && go run ./compartilhado/cmd/gerarchavestoken)
+    par_chaves=$(cd "$pasta_raiz/backend" && go run ./compartilhado/cmd/gerarchavestoken)
     chave_privada_token=$(printf '%s\n' "$par_chaves" | sed -n 's/^CHAVE_PRIVADA_TOKEN=//p')
     chave_publica_token=$(printf '%s\n' "$par_chaves" | sed -n 's/^CHAVE_PUBLICA_TOKEN=//p')
 }

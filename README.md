@@ -16,7 +16,15 @@ Este projeto é a evolução de um protótipo monolítico, reconstruído com mic
 - **Monitoramento:** Prometheus e Grafana.
 - **CI/CD:** GitHub Actions.
 
-A análise completa dos requisitos, as decisões de projeto e o plano de trabalho estão em [docs/ANALISE_PROJETO.md](docs/ANALISE_PROJETO.md).
+As decisões de projeto, com as alternativas avaliadas, estão nos [ADRs](docs/adr/README.md).
+
+### Organização do repositório
+
+| Pasta | Conteúdo |
+|---|---|
+| [`backend/`](backend) | Tudo o que é Go: os quatro serviços em `servicos/`, o módulo `compartilhado/` e a configuração do lint |
+| [`infra/`](infra) | O que serve às duas partes: criação do banco, filas do RabbitMQ, script do `.env` e verificações |
+| [`docs/`](docs) | Arquitetura, decisões e contratos |
 
 ## Como executar
 
@@ -79,7 +87,7 @@ O `.env` fica só na sua máquina e nunca vai para o Git; o modelo versionado é
 
 ### Testes
 
-Dentro da pasta de cada módulo (`compartilhado`, `servicos/autenticacao`, `servicos/videos`, `servicos/processador`, `servicos/notificacao`):
+Dentro da pasta de cada módulo em `backend/` (`compartilhado`, `servicos/autenticacao`, `servicos/videos`, `servicos/processador`, `servicos/notificacao`):
 
 ```sh
 go test ./...                     # unitários; os de integração e os ponta a ponta são pulados
@@ -88,14 +96,14 @@ go test ./...                     # unitários; os de integração e os ponta a 
 Os testes do processador que usam o ffmpeg são pulados se ele não estiver instalado na máquina. Para rodá-los com o mesmo ffmpeg da imagem, a partir da raiz do repositório:
 
 ```sh
-docker run --rm --volume "$PWD:/repositorio:ro" --workdir /repositorio/servicos/processador --env GOFLAGS=-buildvcs=false \
+docker run --rm --volume "$PWD:/repositorio:ro" --workdir /repositorio/backend/servicos/processador --env GOFLAGS=-buildvcs=false \
   golang:1.27.5-alpine3.25 sh -c 'apk add --no-cache "ffmpeg~9.1" && go test ./...'
 ```
 
 Com o ambiente local no ar, os testes de integração usam um schema temporário no PostgreSQL e filas, objetos e chaves próprios no RabbitMQ, no SeaweedFS e no Redis, e os ponta a ponta chamam os serviços rodando:
 
 ```sh
-set -a; . ../../.env; set +a      # a partir de servicos/<servico> (em compartilhado: . ../.env)
+set -a; . ../../../.env; set +a   # a partir de backend/servicos/<servico> (em backend/compartilhado: . ../../.env)
 export URL_BANCO_TESTES="postgres://administrador:${SENHA_ADMINISTRADOR_BANCO}@127.0.0.1:5432/fiapx?sslmode=disable"
 export URL_RABBITMQ_TESTES="amqp://${USUARIO_RABBITMQ}:${SENHA_RABBITMQ}@127.0.0.1:5672"
 export ENDERECO_ARMAZENAMENTO_TESTES=127.0.0.1:8333

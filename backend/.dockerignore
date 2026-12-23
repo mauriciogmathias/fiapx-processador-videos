@@ -1,0 +1,5 @@
+# As imagens dos servicos so precisam do codigo Go dos modulos; o resto fica de fora.
+*
+!compartilhado/
+!servicos/
+**/*_test.go

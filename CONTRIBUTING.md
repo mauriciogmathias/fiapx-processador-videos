@@ -24,6 +24,7 @@ Convenções do time para todo código, teste, commit e Pull Request deste repos
 
 ## Arquitetura
 
+- O repositório tem duas partes: `backend/`, com tudo o que é Go (os serviços e o módulo `compartilhado`), e `frontend/`, com a página web. `infra/`, `docs/` e o `compose.yaml` ficam na raiz, porque servem às duas.
 - Clean Architecture em cada serviço: `internal/dominio`, `internal/casosdeuso`, `internal/adaptadores`, `internal/infraestrutura`, com a composição das dependências em `cmd/`.
 - As dependências apontam sempre para dentro. O domínio é Go puro: não importa HTTP, banco, fila, frameworks nem módulos externos.
 - Cada serviço tem o seu próprio schema no banco. Serviços não acessam o banco uns dos outros; comunicam-se por HTTP ou por eventos.
@@ -32,7 +33,7 @@ Convenções do time para todo código, teste, commit e Pull Request deste repos
 ## Banco de dados
 
 - Cada serviço usa um usuário de banco com permissão **só no próprio schema**.
-- As migrações ficam em `servicos/<servico>/migracoes/`, em SQL puro, numeradas em ordem (`0001_cria_tabela_usuarios.sql`, `0002_...`), e são aplicadas pelo próprio serviço na inicialização.
+- As migrações ficam em `backend/servicos/<servico>/migracoes/`, em SQL puro, numeradas em ordem (`0001_cria_tabela_usuarios.sql`, `0002_...`), e são aplicadas pelo próprio serviço na inicialização.
 - Migrações são **só para a frente**: nunca altere uma migração que já foi integrada à `develop`. Para mudar o esquema, crie uma nova.
 
 ## Variáveis de ambiente
@@ -102,7 +103,7 @@ As regras abaixo são a forma de escrever o código, não funcionalidades à par
   - todos os testes: `go test ./...`
   - com cobertura: `go test -cover ./...`
   - um subteste: `go test ./internal/casosdeuso -run 'TestEnviarVideo/deve_rejeitar_video_maior_que_o_limite_de_tamanho'` (no `-run`, os espaços do nome viram `_`)
-- Testes de integração usam o pacote `compartilhado/bancodedados/bancodetestes`, que cria um schema temporário por teste; sem a variável `URL_BANCO_TESTES`, eles são pulados. Testes ponta a ponta ficam em `servicos/<servico>/testes/` e chamam o serviço rodando no compose. O README mostra como rodar os dois.
+- Testes de integração usam o pacote `backend/compartilhado/bancodedados/bancodetestes`, que cria um schema temporário por teste; sem a variável `URL_BANCO_TESTES`, eles são pulados. Testes ponta a ponta ficam em `backend/servicos/<servico>/testes/` e chamam o serviço rodando no compose. O README mostra como rodar os dois.
 
 ## Branches
 
