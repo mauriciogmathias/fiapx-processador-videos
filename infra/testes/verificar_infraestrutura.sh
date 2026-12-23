@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Verifica a infraestrutura local subida pelo compose.yaml: isolamento do banco por servico
 # (ADR 0012), topologia do RabbitMQ igual ao contrato (docs/contratos/eventos.md), bucket e
-# autenticacao do armazenamento, senha do Redis, SMTP de teste e persistencia dos dados
-# depois de recriar os containers (RF05). Roda localmente e no CI.
+# autenticacao do armazenamento, senha do Redis, SMTP de teste, coleta das metricas, painel do
+# Grafana e persistencia dos dados depois de recriar os containers (RF05). Roda localmente e no CI.
 # Atencao: recria os containers da infraestrutura (docker compose down e up, sem apagar volumes).
 set -uo pipefail
 
@@ -16,6 +16,8 @@ set +a
 readonly endereco_s3="http://127.0.0.1:8333"
 readonly endereco_gestao_rabbitmq="http://127.0.0.1:15672/api"
 readonly endereco_mailpit="http://127.0.0.1:8025/api/v1"
+readonly endereco_prometheus="http://127.0.0.1:9090/api/v1"
+readonly endereco_grafana="http://127.0.0.1:3000/api"
 readonly nome_bucket="fiapx-arquivos"
 readonly chave_objeto_verificacao="verificacao/infraestrutura.txt"
 readonly conteudo_verificacao="verificacao da infraestrutura"
@@ -241,6 +243,51 @@ verificar_nginx() {
     registrar_verificacao "nginx: encaminha a API de videos, que exige token" responde_com_status /api/videos 401
     registrar_verificacao "nginx: encaminha a API de autenticacao" servico_de_autenticacao_responde
     registrar_verificacao "nginx: nao expoe a saude dos servicos" responde_com_status /saude 404
+    registrar_verificacao "nginx: nao expoe as metricas dos servicos" responde_com_status /metricas 404
+}
+
+# ---------- Monitoramento (Prometheus e Grafana) ----------
+
+consulta_prometheus_devolve() {
+    local consulta="$1" valor_esperado="$2"
+    curl -fsS --get "$endereco_prometheus/query" --data-urlencode "query=$consulta" |
+        python3 -c '
+import json, sys
+resultado = json.load(sys.stdin)["data"]["result"]
+sys.exit(0 if resultado and resultado[0]["value"][1] == sys.argv[1] else 1)
+' "$valor_esperado"
+}
+
+# Logo depois de subir, o Prometheus ainda nao fez a primeira coleta
+prometheus_coleta_o_alvo() {
+    local nome_alvo="$1"
+    for _ in {1..30}; do
+        consulta_prometheus_devolve "min(up{job=\"$nome_alvo\"})" 1 && return 0
+        sleep 2
+    done
+    return 1
+}
+
+grafana_responde_com_codigo() {
+    local codigo_esperado="$1" senha="$2" caminho="$3"
+    [[ "$(curl -s -o /dev/null -w '%{http_code}' -u "admin:$senha" "$endereco_grafana$caminho")" = "$codigo_esperado" ]]
+}
+
+grafana_consulta_o_prometheus() {
+    curl -fsS -u "admin:$SENHA_GRAFANA" "$endereco_grafana/datasources/uid/prometheus/health" | grep -q '"status":"OK"'
+}
+
+verificar_monitoramento() {
+    local nome_alvo
+    for nome_alvo in autenticacao videos processador notificacao rabbitmq; do
+        registrar_verificacao "Prometheus: coleta as metricas de $nome_alvo" prometheus_coleta_o_alvo "$nome_alvo"
+    done
+    registrar_verificacao "Prometheus: separa as metricas por fila" \
+        consulta_prometheus_devolve 'count(rabbitmq_detailed_queue_messages{queue="processador.videos-enviados"})' 1
+    registrar_verificacao "Grafana: painel do repositorio carregado" \
+        grafana_responde_com_codigo 200 "$SENHA_GRAFANA" /dashboards/uid/fiapx-visao-geral
+    registrar_verificacao "Grafana: consulta o Prometheus" grafana_consulta_o_prometheus
+    registrar_verificacao "Grafana: senha errada e recusada" grafana_responde_com_codigo 401 "senha-errada" /dashboards/uid/fiapx-visao-geral
 }
 
 criar_tabela_de_persistencia() {
@@ -281,6 +328,7 @@ verificar_armazenamento
 verificar_redis
 verificar_mailpit
 verificar_nginx
+verificar_monitoramento
 verificar_persistencia
 
 if [[ "$quantidade_falhas" -gt 0 ]]; then

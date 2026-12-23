@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 
+	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/metricas"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/respostahttp"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/servidorhttp"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/servicos/autenticacao/internal/casosdeuso"
@@ -46,13 +47,14 @@ func NovaApiAutenticacao(casosDeUso CasosDeUso, verificadorBanco servidorhttp.Ve
 }
 
 // Rotas lista cada rota explicitamente; qualquer outra responde 404 no formato de erro comum.
-func (api *ApiAutenticacao) Rotas(registrador *slog.Logger) http.Handler {
+func (api *ApiAutenticacao) Rotas(registroMetricas *metricas.Registro, registrador *slog.Logger) http.Handler {
 	roteador := http.NewServeMux()
 	roteador.HandleFunc("POST /api/autenticacao/cadastro", api.cadastrar)
 	roteador.HandleFunc("POST /api/autenticacao/login", api.autenticar)
 	roteador.HandleFunc("POST /api/autenticacao/recuperacao-senha", api.pedirRecuperacaoSenha)
 	roteador.HandleFunc("POST /api/autenticacao/nova-senha", api.redefinirSenha)
 	roteador.Handle("GET /saude", servidorhttp.NovoManipuladorSaude(api.verificadorBanco, api.escritor))
+	roteador.Handle("GET /metricas", registroMetricas.NovoManipulador(registrador))
 	roteador.HandleFunc("/", api.escritor.ResponderRotaInexistente)
-	return servidorhttp.RegistrarRequisicoes(registrador, roteador)
+	return servidorhttp.RegistrarRequisicoes(registrador, servidorhttp.MedirRequisicoes(registroMetricas, roteador))
 }

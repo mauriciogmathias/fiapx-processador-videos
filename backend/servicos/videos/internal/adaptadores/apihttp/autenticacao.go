@@ -28,7 +28,10 @@ func (api *ApiVideos) exigirToken(proximo http.Handler) http.Handler {
 			api.escritor.EscreverErro(escritorResposta, http.StatusUnauthorized, codigoTokenInvalido, mensagemTokenInvalido)
 			return
 		}
-		proximo.ServeHTTP(escritorResposta, requisicao.WithContext(context.WithValue(requisicao.Context(), chaveIdentidade{}, identidade)))
+		requisicaoComIdentidade := requisicao.WithContext(context.WithValue(requisicao.Context(), chaveIdentidade{}, identidade))
+		proximo.ServeHTTP(escritorResposta, requisicaoComIdentidade)
+		// O roteador anota a rota na copia, e as metricas a leem na requisicao original.
+		requisicao.Pattern = requisicaoComIdentidade.Pattern
 	})
 }
 

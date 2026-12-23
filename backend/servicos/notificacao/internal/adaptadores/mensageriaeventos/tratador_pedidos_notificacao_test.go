@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -13,6 +15,7 @@ import (
 
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/eventos"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/mensageria"
+	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/metricas"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/servicos/notificacao/internal/dominio"
 )
 
@@ -49,8 +52,12 @@ func codificarEvento(t *testing.T, tipo string, conteudoEvento any) []byte {
 }
 
 func tratar(notificador *notificadorTeste, corpo []byte) (mensageria.Resposta, string) {
+	return tratarComMetricas(notificador, corpo, metricas.NovoRegistro())
+}
+
+func tratarComMetricas(notificador *notificadorTeste, corpo []byte, registroMetricas *metricas.Registro) (mensageria.Resposta, string) {
 	var log bytes.Buffer
-	tratador := NovoTratadorPedidosNotificacao(notificador, "http://localhost:8080", slog.New(slog.NewTextHandler(&log, nil)))
+	tratador := NovoTratadorPedidosNotificacao(notificador, "http://localhost:8080", NovasMetricasNotificacao(registroMetricas), slog.New(slog.NewTextHandler(&log, nil)))
 	return tratador.Tratar(context.Background(), mensageria.Entrega{Corpo: corpo, NumeroTentativa: 1}), log.String()
 }
 
@@ -62,20 +69,22 @@ func TestTratarPedidoNotificacao(t *testing.T) {
 		IdentificadorVideo: videoTeste, EmailDestinatario: emailTeste, NomeUsuario: "maria", NomeArquivo: "aula.mp4", Status: dominio.StatusErro, MensagemErro: "falhou", LinkPagina: linkPagina,
 	}
 	casos := []struct {
-		nome     string
-		enviada  bool
-		erro     error
-		resposta mensageria.Resposta
+		nome      string
+		enviada   bool
+		erro      error
+		resposta  mensageria.Resposta
+		resultado string
 	}{
-		{"deve aceitar depois de enviar o e-mail", true, nil, mensageria.Aceitar},
-		{"deve aceitar o pedido repetido de um video ja notificado", false, nil, mensageria.Aceitar},
-		{"deve repetir marcando falha quando o SMTP ou o banco falha (RL09)", false, errors.New("smtp fora do ar"), mensageria.RepetirComFalha},
-		{"deve descartar o pedido que nunca vai poder ser enviado", false, fmt.Errorf("%w: e-mail", dominio.ErroNotificacaoInvalida), mensageria.Descartar},
+		{"deve aceitar depois de enviar o e-mail", true, nil, mensageria.Aceitar, "enviada"},
+		{"deve aceitar o pedido repetido de um video ja notificado", false, nil, mensageria.Aceitar, "repetida"},
+		{"deve repetir marcando falha quando o SMTP ou o banco falha (RL09)", false, errors.New("smtp fora do ar"), mensageria.RepetirComFalha, "falha_temporaria"},
+		{"deve descartar o pedido que nunca vai poder ser enviado", false, fmt.Errorf("%w: e-mail", dominio.ErroNotificacaoInvalida), mensageria.Descartar, "invalida"},
 	}
 	for _, caso := range casos {
 		t.Run(caso.nome, func(t *testing.T) {
 			notificador := &notificadorTeste{enviada: caso.enviada, erro: caso.erro}
-			resposta, log := tratar(notificador, corpoValido)
+			registroMetricas := metricas.NovoRegistro()
+			resposta, log := tratarComMetricas(notificador, corpoValido, registroMetricas)
 			if resposta != caso.resposta || len(notificador.notificacoes) != 1 || notificador.notificacoes[0] != esperada {
 				t.Fatalf("resposta=%v notificacoes=%+v", resposta, notificador.notificacoes)
 			}
@@ -85,7 +94,25 @@ func TestTratarPedidoNotificacao(t *testing.T) {
 			if notificador.tempoRestante <= 0 || notificador.tempoRestante > tempoMaximoTratamento {
 				t.Fatalf("tempo restante inesperado: %s", notificador.tempoRestante)
 			}
+			conferirMetricas(t, registroMetricas, caso.resultado)
 		})
+	}
+}
+
+// conferirMetricas espera 1 no resultado do caso e 0 nos outros.
+func conferirMetricas(t *testing.T, registroMetricas *metricas.Registro, resultadoEsperado string) {
+	t.Helper()
+	gravador := httptest.NewRecorder()
+	registroMetricas.NovoManipulador(slog.New(slog.DiscardHandler))(gravador, httptest.NewRequest(http.MethodGet, "/metricas", nil))
+	for _, resultado := range []string{"enviada", "repetida", "invalida", "falha_temporaria"} {
+		quantidade := 0
+		if resultado == resultadoEsperado {
+			quantidade = 1
+		}
+		linha := fmt.Sprintf("fiapx_notificacoes_total{resultado=%q,tipo=\"notificacao.solicitada\"} %d\n", resultado, quantidade)
+		if !strings.Contains(gravador.Body.String(), linha) {
+			t.Fatalf("falta %q em:\n%s", linha, gravador.Body.String())
+		}
 	}
 }
 

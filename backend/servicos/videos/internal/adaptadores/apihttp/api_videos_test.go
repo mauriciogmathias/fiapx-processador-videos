@@ -15,6 +15,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/metricas"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/respostahttp"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/tokenacesso"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/servicos/videos/internal/casosdeuso"
@@ -105,7 +106,7 @@ func montarApiComCasosDeUso(casosDeUso CasosDeUso, maximoEnviosSimultaneos int) 
 		MaximoEnviosSimultaneos: maximoEnviosSimultaneos,
 		PrazoRetencao:           prazoRetencaoTeste,
 	})
-	return api.Rotas(registrador)
+	return api.Rotas(metricas.NovoRegistro(), registrador)
 }
 
 type parteFormulario struct {
@@ -162,6 +163,26 @@ func conferirErro(t *testing.T, gravador *httptest.ResponseRecorder, codigoStatu
 		t.Fatalf("esperava %d %s, recebeu %d %+v", codigoStatus, codigo, gravador.Code, corpo)
 	}
 	return corpo
+}
+
+func TestMetricasHttp(t *testing.T) {
+	api := montarApi(&receptorTeste{}, &listadorTeste{}, 1)
+	comToken := httptest.NewRequest(http.MethodGet, "/api/videos", nil)
+	comToken.Header.Set("Authorization", "Bearer "+tokenValidoTeste)
+	executar(api, comToken)
+	executar(api, httptest.NewRequest(http.MethodGet, "/api/videos", nil))
+	metricasColetadas := executar(api, httptest.NewRequest(http.MethodGet, "/metricas", nil)).Body.String()
+
+	t.Run("deve identificar a rota protegida, mesmo com a requisicao copiada (RL12)", func(t *testing.T) {
+		if !strings.Contains(metricasColetadas, `_count{rota="GET /api/videos",status="200"} 1`) {
+			t.Fatalf("metricas inesperadas:\n%s", metricasColetadas)
+		}
+	})
+	t.Run("deve contar a parte o pedido sem token", func(t *testing.T) {
+		if !strings.Contains(metricasColetadas, `_count{rota="nao identificada",status="401"} 1`) {
+			t.Fatalf("metricas inesperadas:\n%s", metricasColetadas)
+		}
+	})
 }
 
 func TestExigenciaDoToken(t *testing.T) {

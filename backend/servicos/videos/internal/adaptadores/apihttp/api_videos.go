@@ -10,6 +10,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/metricas"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/respostahttp"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/servidorhttp"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/tokenacesso"
@@ -73,9 +74,10 @@ func NovaApiVideos(casosDeUso CasosDeUso, validador validadorToken, verificadorB
 	}
 }
 
-func (api *ApiVideos) Rotas(registrador *slog.Logger) http.Handler {
+func (api *ApiVideos) Rotas(registroMetricas *metricas.Registro, registrador *slog.Logger) http.Handler {
 	roteadorPublico := http.NewServeMux()
 	roteadorPublico.Handle("GET /saude", servidorhttp.NovoManipuladorSaude(api.verificadorBanco, api.escritor))
+	roteadorPublico.Handle("GET /metricas", registroMetricas.NovoManipulador(registrador))
 	// A autorizacao do download vem do token de download na URL, nao do token de acesso (ADR 0009).
 	roteadorPublico.HandleFunc("GET /api/videos/{idVideo}/arquivo", api.baixarArquivo)
 
@@ -85,7 +87,8 @@ func (api *ApiVideos) Rotas(registrador *slog.Logger) http.Handler {
 	roteadorProtegido.HandleFunc("POST /api/videos/{idVideo}/link-download", api.gerarLinkDownload)
 	roteadorProtegido.HandleFunc("/", api.escritor.ResponderRotaInexistente)
 
-	return servidorhttp.RegistrarRequisicoes(registrador, api.separarRotasPublicas(roteadorPublico, api.exigirToken(roteadorProtegido)))
+	rotas := api.separarRotasPublicas(roteadorPublico, api.exigirToken(roteadorProtegido))
+	return servidorhttp.RegistrarRequisicoes(registrador, servidorhttp.MedirRequisicoes(registroMetricas, rotas))
 }
 
 // separarRotasPublicas manda ao roteador publico so as rotas que ele conhece; qualquer outra,

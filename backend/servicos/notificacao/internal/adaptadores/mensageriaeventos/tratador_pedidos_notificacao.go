@@ -35,11 +35,12 @@ type enviadorNotificacoes interface {
 type TratadorPedidosNotificacao struct {
 	notificador      enviadorNotificacoes
 	linkPaginaVideos string
+	metricas         *MetricasNotificacao
 	registrador      *slog.Logger
 }
 
-func NovoTratadorPedidosNotificacao(notificador enviadorNotificacoes, enderecoPublico string, registrador *slog.Logger) *TratadorPedidosNotificacao {
-	return &TratadorPedidosNotificacao{notificador: notificador, linkPaginaVideos: enderecoPublico + caminhoPaginaVideos, registrador: registrador}
+func NovoTratadorPedidosNotificacao(notificador enviadorNotificacoes, enderecoPublico string, metricasNotificacao *MetricasNotificacao, registrador *slog.Logger) *TratadorPedidosNotificacao {
+	return &TratadorPedidosNotificacao{notificador: notificador, linkPaginaVideos: enderecoPublico + caminhoPaginaVideos, metricas: metricasNotificacao, registrador: registrador}
 }
 
 // Tratar aceita tambem o pedido repetido: o e-mail dele ja saiu.
@@ -55,14 +56,18 @@ func (tratador *TratadorPedidosNotificacao) Tratar(contexto context.Context, ent
 	enviada, erro := tratador.notificador.Executar(contextoLimitado, notificacao)
 	switch {
 	case errors.Is(erro, dominio.ErroNotificacaoInvalida):
+		tratador.metricas.registrar(tipo, resultadoInvalida)
 		registrador.Warn("pedido de notificacao invalido descartado", "erro", erro)
 		return mensageria.Descartar
 	case erro != nil:
+		tratador.metricas.registrar(tipo, resultadoFalhaTemporaria)
 		registrador.Warn("falha ao notificar; a mensagem sera repetida", "erro", erro)
 		return mensageria.RepetirComFalha
 	case enviada:
+		tratador.metricas.registrar(tipo, resultadoEnviada)
 		registrador.Info("notificacao enviada")
 	default:
+		tratador.metricas.registrar(tipo, resultadoRepetida)
 		registrador.Info("notificacao ja enviada; pedido repetido ignorado")
 	}
 	return mensageria.Aceitar

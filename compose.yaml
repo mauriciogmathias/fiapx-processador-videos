@@ -182,8 +182,9 @@ services:
     stop_grace_period: 20s
     restart: unless-stopped
 
-  # Sem porta nem verificacao de saude: so consome a fila. Se perder o RabbitMQ de vez, encerra e
-  # o restart o sobe de novo. Para mais replicas: docker compose up -d --scale processador=3
+  # Sem porta publicada: consome a fila e atende so a saude e as metricas, dentro da rede do
+  # compose. Se perder o RabbitMQ de vez, encerra e o restart o sobe de novo.
+  # Para mais replicas: docker compose up -d --scale processador=3
   processador:
     build:
       context: ./backend
@@ -201,12 +202,17 @@ services:
         condition: service_healthy
       seaweedfs:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/saude"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
     # No encerramento gracioso ele termina o video atual: ate 3 min de ffmpeg, mais o download do
     # video e o envio do zip
     stop_grace_period: 5m
     restart: unless-stopped
 
-  # Sem porta publicada: consome a fila e atende so o GET /saude, dentro da rede do compose
+  # Sem porta publicada: consome a fila e atende so a saude e as metricas, dentro da rede do compose
   notificacao:
     build:
       context: ./backend
@@ -264,7 +270,54 @@ services:
       retries: 12
     restart: unless-stopped
 
+  # Coleta as metricas dos servicos e das filas (RL12, ADR 0021). Sem senha: a porta so atende esta maquina
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      # O padrao, de 5 min, contaria replicas que ja nao existem quando ele reinicia junto com os
+      # servicos. Precisa ser maior que o scrape_interval
+      - --query.lookback-delta=30s
+    volumes:
+      - ./infra/monitoramento/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - dados-prometheus:/prometheus
+    ports:
+      - "127.0.0.1:9090:9090"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9090/-/healthy"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  # Mostra o painel do sistema, que vem do repositorio
+  grafana:
+    image: grafana/grafana:13.3.3
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${SENHA_GRAFANA:?defina no .env}
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/paineis/visao-geral.json
+      # Sem estas opcoes, ele envia estatisticas de uso, procura atualizacoes e baixa plugins na subida
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+    volumes:
+      - ./infra/monitoramento/grafana/provisionamento:/etc/grafana/provisioning:ro
+      - ./infra/monitoramento/grafana/paineis:/etc/grafana/paineis:ro
+      - dados-grafana:/var/lib/grafana
+    ports:
+      - "127.0.0.1:3000:3000"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+    restart: unless-stopped
+
 volumes:
   dados-postgres:
   dados-rabbitmq:
   dados-seaweedfs:
+  dados-prometheus:
+  dados-grafana:

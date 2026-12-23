@@ -12,7 +12,7 @@ func definirVariaveisValidas(t *testing.T) {
 	variaveis := map[string]string{
 		"ENDERECO_RABBITMQ": "rabbitmq:5672", "USUARIO_RABBITMQ": "fiapx", "SENHA_RABBITMQ": "senha-de-teste",
 		"ENDERECO_ARMAZENAMENTO": "seaweedfs:8333", "CHAVE_ACESSO_ARMAZENAMENTO": "acesso", "CHAVE_SECRETA_ARMAZENAMENTO": "secreta",
-		"BUCKET_ARMAZENAMENTO": "", "DURACAO_MAXIMA_VIDEO": "", "TEMPO_MAXIMO_FFMPEG": "", "PASTA_TRABALHO": "",
+		"BUCKET_ARMAZENAMENTO": "", "DURACAO_MAXIMA_VIDEO": "", "TEMPO_MAXIMO_FFMPEG": "", "PASTA_TRABALHO": "", "PORTA_HTTP": "",
 	}
 	for nome, valor := range variaveis {
 		t.Setenv(nome, valor)
@@ -27,7 +27,7 @@ func TestLerConfiguracao(t *testing.T) {
 			t.Fatal(erro)
 		}
 		if configuracaoLida.DuracaoMaximaVideo != 10*time.Minute || configuracaoLida.TempoMaximoFfmpeg != 3*time.Minute ||
-			configuracaoLida.PastaTrabalho != os.TempDir() || configuracaoLida.Armazenamento.Bucket != "fiapx-arquivos" {
+			configuracaoLida.PastaTrabalho != os.TempDir() || configuracaoLida.Armazenamento.Bucket != "fiapx-arquivos" || configuracaoLida.PortaHttp != "8080" {
 			t.Fatalf("padroes inesperados: %+v", configuracaoLida)
 		}
 		if configuracaoLida.Mensageria.Endereco != "rabbitmq:5672" || configuracaoLida.Armazenamento.ChaveSecreta != "secreta" {

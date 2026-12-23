@@ -243,6 +243,33 @@ func esvaziarFilaMortas(t *testing.T, topologia topologiaTeste) {
 	}
 }
 
+func TestPingContext(t *testing.T) {
+	t.Run("deve responder com a conexao aberta e falhar depois de fechada", func(t *testing.T) {
+		urlConexao := os.Getenv(variavelUrlRabbitMqTestes)
+		if urlConexao == "" {
+			t.Skipf("defina %s para rodar os testes de integracao", variavelUrlRabbitMqTestes)
+		}
+		conexao, erro := Conectar(context.Background(), urlConexao, slog.New(slog.DiscardHandler))
+		if erro != nil {
+			t.Fatalf("conectar: %v", erro)
+		}
+		if erro := conexao.PingContext(context.Background()); erro != nil {
+			t.Errorf("a conexao aberta devia responder: %v", erro)
+		}
+		if erro := conexao.Fechar(context.Background()); erro != nil {
+			t.Fatalf("fechar: %v", erro)
+		}
+		// O cliente marca a conexao como fechada em segundo plano.
+		prazo := time.Now().Add(tempoMaximoEsperaTeste)
+		for erro = nil; erro == nil && time.Now().Before(prazo); time.Sleep(intervaloVerificacaoTeste) {
+			erro = conexao.PingContext(context.Background())
+		}
+		if !errors.Is(erro, ErroConexaoIndisponivel) {
+			t.Fatalf("esperava ErroConexaoIndisponivel, recebeu %v", erro)
+		}
+	})
+}
+
 func TestAguardarPerdaDefinitiva(t *testing.T) {
 	topologia := prepararTopologiaTeste(t)
 
