@@ -13,7 +13,8 @@ on:
       - frontend/pagina/**
       - .github/workflows/infraestrutura.yaml
   push:
-    branches: [develop, main]
+    # Na main, quem chama este workflow e a publicacao das imagens
+    branches: [develop]
     paths:
       - compose.yaml
       - .env.example
@@ -22,6 +23,7 @@ on:
       - backend/**
       - frontend/pagina/**
       - .github/workflows/infraestrutura.yaml
+  workflow_call:
 
 permissions:
   contents: read

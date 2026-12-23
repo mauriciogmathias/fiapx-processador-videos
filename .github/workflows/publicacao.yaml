@@ -1,0 +1,33 @@
+name: Publicacao
+
+# A cada merge na main, roda todas as verificacoes e so entao publica as imagens no GHCR (RT05).
+on:
+  push:
+    branches: [main]
+
+# Dois merges seguidos: o segundo espera, para a latest nunca ficar com a versao mais antiga
+concurrency: publicacao
+
+permissions:
+  contents: read
+
+jobs:
+  go:
+    name: Go
+    uses: ./.github/workflows/go.yaml
+
+  frontend:
+    name: Frontend
+    uses: ./.github/workflows/frontend.yaml
+
+  infraestrutura:
+    name: Infraestrutura
+    uses: ./.github/workflows/infraestrutura.yaml
+
+  imagens:
+    name: Imagens
+    needs: [go, frontend, infraestrutura]
+    permissions:
+      contents: read
+      packages: write
+    uses: ./.github/workflows/imagens.yaml
