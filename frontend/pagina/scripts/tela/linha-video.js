@@ -36,7 +36,7 @@ function atualizarProgresso(linha, descricao) {
 function criarBotao(acao, texto, nome) {
   const botao = document.createElement('button');
   botao.type = 'button';
-  botao.className = `botao ${acao === 'baixar' ? 'botao-escuro' : 'botao-contorno'}`;
+  botao.className = `botao ${acao === 'baixar' ? 'botao-principal' : 'botao-contorno'}`;
   botao.dataset.acao = acao;
   botao.textContent = texto;
   botao.setAttribute('aria-label', `${texto}: ${nome}`);

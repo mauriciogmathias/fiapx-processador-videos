@@ -5,7 +5,7 @@ import { estaOcupado, liberar, ocupar } from './botoes.js';
 import { esconderSenha, limparErro, mostrarErros } from './campos.js';
 import { mostrarTela } from './telas.js';
 
-const formularioDe = (tela) => document.querySelector(`[data-tela="${tela}"] form`);
+const formularioDe = (tela) => document.querySelector(`form[data-tela="${tela}"]`);
 const campo = (id) => document.getElementById(id);
 const regiaoDe = (formulario) => formulario.querySelector('[data-regiao-aviso]');
 
@@ -14,7 +14,7 @@ export function avisarEmEntrar(tipo, texto) {
 }
 
 export function limparEntradas() {
-  document.querySelectorAll('[data-tela] form .campo-entrada').forEach((entrada) => {
+  document.querySelectorAll('form[data-tela] .campo-entrada').forEach((entrada) => {
     if (entrada.id.includes('senha')) {
       entrada.value = '';
       esconderSenha(entrada);

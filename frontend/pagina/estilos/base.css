@@ -20,9 +20,9 @@ body {
   min-height: 100dvh;
   background: var(--cor-fundo);
   color: var(--cor-texto);
-  font-family: var(--fonte-texto);
+  font-family: var(--fonte);
   font-size: var(--texto-medio);
-  line-height: 1.45;
+  line-height: 1.5;
 }
 
 h1,
@@ -41,8 +41,14 @@ ol {
 
 h1,
 h2 {
-  font-family: var(--fonte-titulo);
+  font-weight: var(--peso-fino);
+  letter-spacing: var(--espaco-entre-letras);
+  text-transform: uppercase;
   text-wrap: balance;
+}
+
+strong {
+  font-weight: var(--peso-forte);
 }
 
 button,
@@ -51,19 +57,14 @@ input {
   letter-spacing: inherit;
 }
 
-a {
+::selection {
+  background: var(--cor-selecao);
   color: var(--cor-texto);
-  text-underline-offset: 0.25em;
-  text-decoration-color: var(--cor-contorno);
-}
-
-a:hover {
-  text-decoration-color: currentColor;
 }
 
 :focus-visible {
-  outline: 3px solid var(--cor-foco);
-  outline-offset: 3px;
+  outline: 2px solid var(--cor-foco);
+  outline-offset: 4px;
 }
 
 h1:focus {
