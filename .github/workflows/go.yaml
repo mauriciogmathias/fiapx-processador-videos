@@ -11,6 +11,7 @@ on:
       - .env.example
       - infra/criar_arquivo_env.sh
       - infra/banco_de_dados/**
+      - infra/proxy/**
       - .github/workflows/go.yaml
   push:
     branches: [develop, main]
@@ -157,15 +158,15 @@ jobs:
         run: infra/criar_arquivo_env.sh
 
       - name: Sobe os servicos e as dependencias
-        run: docker compose up --detach --wait --build autenticacao videos processador notificacao
+        run: docker compose up --detach --wait --build autenticacao videos processador notificacao nginx
 
       - name: Roda os testes ponta a ponta
         run: |
           set -a
           . ./.env
           set +a
-          export URL_SERVICO_AUTENTICACAO=http://127.0.0.1:8081
-          export URL_SERVICO_VIDEOS=http://127.0.0.1:8082
+          export URL_SERVICO_AUTENTICACAO=http://127.0.0.1:8080
+          export URL_SERVICO_VIDEOS=http://127.0.0.1:8080
           export URL_BANCO_TESTES="postgres://administrador:${SENHA_ADMINISTRADOR_BANCO}@127.0.0.1:5432/fiapx?sslmode=disable"
           export URL_RABBITMQ_TESTES="amqp://${USUARIO_RABBITMQ}:${SENHA_RABBITMQ}@127.0.0.1:5672"
           export ENDERECO_ARMAZENAMENTO_TESTES=127.0.0.1:8333

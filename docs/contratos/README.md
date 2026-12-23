@@ -22,6 +22,7 @@ Os contratos são a referência entre as frentes de trabalho: com eles definidos
   ```
 
 - **Erros comuns a todos os serviços:** `NAO_ENCONTRADO` (404) para rota inexistente e `ERRO_INTERNO` (500) para falha inesperada, com mensagem genérica; a causa fica só no log.
+- **Erros do nginx:** `ARQUIVO_MUITO_GRANDE` (413) e `MUITAS_TENTATIVAS` (429) usam o mesmo corpo. Com um serviço fora do ar, o nginx responde `502` ou `504` sem esse corpo, e a página avisa que está sem conexão.
 - **Rotas internas:** cada serviço expõe `GET /saude` e `GET /metricas` só na rede interna. Elas não passam pelo nginx e por isso não aparecem no OpenAPI. A saúde responde `200 {"situacao": "disponivel"}` ou, sem as dependências (como o banco), `503 {"situacao": "indisponivel"}`.
 
 ## Token de acesso (JWT)
@@ -48,6 +49,7 @@ Configuráveis por variável de ambiente, salvo quando a tabela diz outra coisa.
 |---|---|---|
 | Tamanho máximo do vídeo | 500 MB | RL08 |
 | Tempo máximo de um envio ou de um download | 30 minutos; fixo no código. Um envio de 500 MB precisa de uns 2,3 Mbit/s; o zip pode ser maior que o vídeo e pedir mais | RL08, RF05 |
+| Tentativas de login e de senha nova por IP | 10 por minuto, com folga de 20 seguidas; configurado no nginx | RL18 |
 | Duração máxima do vídeo | 10 minutos (600 frames) | RL14 |
 | Validade do token de acesso | 60 minutos | DP03 |
 | Validade do link de download | 5 minutos | DP02 |

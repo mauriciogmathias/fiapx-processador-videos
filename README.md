@@ -23,12 +23,11 @@ As decisões de projeto, com as alternativas avaliadas, estão nos [ADRs](docs/a
 | Pasta | Conteúdo |
 |---|---|
 | [`backend/`](backend) | Tudo o que é Go: os quatro serviços em `servicos/`, o módulo `compartilhado/` e a configuração do lint |
+| [`frontend/`](frontend) | A página web, em HTML, CSS e JavaScript puros |
 | [`infra/`](infra) | O que serve às duas partes: criação do banco, filas do RabbitMQ, script do `.env` e verificações |
 | [`docs/`](docs) | Arquitetura, decisões e contratos |
 
 ## Como executar
-
-> Em construção. Por enquanto, sobe a infraestrutura e os serviços de autenticação e de vídeos; os demais serviços entram nas próximas etapas.
 
 ### Pré-requisitos
 
@@ -43,15 +42,18 @@ docker compose up --detach --wait --build    # compila os serviços, sobe e espe
 infra/testes/verificar_infraestrutura.sh     # opcional: confere a infraestrutura (recria os containers)
 ```
 
+Abra http://localhost:8080, crie uma conta e envie um vídeo. Os e-mails aparecem em http://127.0.0.1:8025.
+
 | Componente | Endereço nesta máquina | Uso |
 |---|---|---|
+| nginx | http://localhost:8080 | Única entrada da aplicação: entrega a página de `frontend/` e encaminha a API |
 | PostgreSQL 18 | `127.0.0.1:5432`, banco `fiapx` | Um schema e um usuário por serviço |
 | RabbitMQ 4.4 | `127.0.0.1:5672` (AMQP) e http://127.0.0.1:15672 (painel) | Usuário e senha no `.env` |
 | Redis 8 | `127.0.0.1:6379` | Cache da listagem, com senha |
 | SeaweedFS | http://127.0.0.1:8333 (API S3) | Bucket `fiapx-arquivos` |
 | Mailpit | `127.0.0.1:1025` (SMTP) e http://127.0.0.1:8025 (caixa de entrada) | E-mails de teste |
-| Serviço de autenticação | http://127.0.0.1:8081 (até o nginx existir) | Cadastro, login e senha nova ([contrato](docs/contratos/openapi/autenticacao.yaml)) |
-| Serviço de vídeos | http://127.0.0.1:8082 (até o nginx existir) | Envio, status e download dos vídeos, e a limpeza dos arquivos vencidos ([contrato](docs/contratos/openapi/videos.yaml)) |
+| Serviço de autenticação | http://localhost:8080/api/autenticacao, pelo nginx | Cadastro, login e senha nova ([contrato](docs/contratos/openapi/autenticacao.yaml)) |
+| Serviço de vídeos | http://localhost:8080/api/videos, pelo nginx | Envio, status e download dos vídeos, e a limpeza dos arquivos vencidos ([contrato](docs/contratos/openapi/videos.yaml)) |
 | Processador | sem porta: só consome a fila | Extrai 1 frame por segundo com o ffmpeg e gera o zip ([eventos](docs/contratos/eventos.md)). Para processar mais vídeos ao mesmo tempo: `docker compose up --detach --scale processador=3` |
 | Serviço de notificação | sem porta publicada: só consome a fila | Envia os e-mails: vídeo pronto, erro no vídeo e link de senha nova ([eventos](docs/contratos/eventos.md)). O e-mail aparece no Mailpit |
 
@@ -108,11 +110,13 @@ export URL_BANCO_TESTES="postgres://administrador:${SENHA_ADMINISTRADOR_BANCO}@1
 export URL_RABBITMQ_TESTES="amqp://${USUARIO_RABBITMQ}:${SENHA_RABBITMQ}@127.0.0.1:5672"
 export ENDERECO_ARMAZENAMENTO_TESTES=127.0.0.1:8333
 export ENDERECO_REDIS_TESTES=127.0.0.1:6379
-export URL_SERVICO_AUTENTICACAO=http://127.0.0.1:8081
-export URL_SERVICO_VIDEOS=http://127.0.0.1:8082
+export URL_SERVICO_AUTENTICACAO=http://127.0.0.1:8080
+export URL_SERVICO_VIDEOS=http://127.0.0.1:8080
 export URL_MAILPIT_TESTES=http://127.0.0.1:8025
 go test -cover ./...
 ```
+
+Os testes ponta a ponta passam pelo nginx e contam no limite de tentativas de login. Antes de repetir os de autenticação, espere uns 2 minutos, senão eles recebem `429`.
 
 ### Endereço da página nos e-mails
 

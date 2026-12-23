@@ -223,6 +223,26 @@ verificar_mailpit() {
 
 # ---------- Persistencia (RF05) ----------
 
+responde_com_status() {
+    [ "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:8080$1")" = "$2" ]
+}
+
+pagina_tem_politica_de_seguranca() {
+    curl -sf -D - -o /dev/null http://127.0.0.1:8080/ | grep -qi "^content-security-policy: default-src 'none'"
+}
+
+# O codigo do erro prova que quem respondeu foi o servico, e nao o proprio nginx
+servico_de_autenticacao_responde() {
+    curl -s http://127.0.0.1:8080/api/autenticacao/rota-inexistente | grep -q NAO_ENCONTRADO
+}
+
+verificar_nginx() {
+    registrar_verificacao "nginx: entrega a pagina com a politica de seguranca" pagina_tem_politica_de_seguranca
+    registrar_verificacao "nginx: encaminha a API de videos, que exige token" responde_com_status /api/videos 401
+    registrar_verificacao "nginx: encaminha a API de autenticacao" servico_de_autenticacao_responde
+    registrar_verificacao "nginx: nao expoe a saude dos servicos" responde_com_status /saude 404
+}
+
 criar_tabela_de_persistencia() {
     executar_sql_como usuario_videos "$SENHA_BANCO_VIDEOS" \
         "CREATE TABLE verificacao_persistencia (conteudo text); INSERT INTO verificacao_persistencia VALUES ('$conteudo_verificacao');"
@@ -260,6 +280,7 @@ verificar_rabbitmq
 verificar_armazenamento
 verificar_redis
 verificar_mailpit
+verificar_nginx
 verificar_persistencia
 
 if [ "$quantidade_falhas" -gt 0 ]; then

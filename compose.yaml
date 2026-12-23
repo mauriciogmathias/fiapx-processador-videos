@@ -1,4 +1,4 @@
-# Ambiente local do FIAP X: infraestrutura e servicos. O nginx entra neste arquivo na proxima etapa.
+# Ambiente local do FIAP X: infraestrutura, servicos e nginx, que entrega a pagina.
 # Uso: infra/criar_arquivo_env.sh && docker compose up -d --wait --build
 # As portas ficam presas ao 127.0.0.1: acessiveis so desta maquina.
 name: fiapx
@@ -135,10 +135,6 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
-    # Porta provisoria, so enquanto o nginx nao existe: na etapa do nginx ela sai, e o teste
-    # ponta a ponta passa a chamar a API pelo nginx (ADR 0016)
-    ports:
-      - "127.0.0.1:8081:8080"
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/saude"]
       interval: 5s
@@ -178,10 +174,6 @@ services:
       # So cache: o servico funciona sem ele, por isso nao espera o Redis ficar saudavel
       redis:
         condition: service_started
-    # Porta provisoria, como a 8081 da autenticacao: sai na etapa 8, quando o teste ponta a
-    # ponta passa a chamar a API pelo nginx (ADR 0016)
-    ports:
-      - "127.0.0.1:8082:8080"
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/saude"]
       interval: 5s
@@ -250,6 +242,24 @@ services:
       retries: 12
     # No encerramento gracioso ele termina o e-mail atual, que leva ate 30 s
     stop_grace_period: 40s
+    restart: unless-stopped
+
+  # Unica entrada da aplicacao: entrega a pagina e encaminha a API (ADR 0008)
+  nginx:
+    image: nginx:1.30.9-alpine
+    environment:
+      # A imagem descobre o DNS do Docker e o coloca em NGINX_LOCAL_RESOLVERS
+      NGINX_ENTRYPOINT_LOCAL_RESOLVERS: "1"
+    volumes:
+      - ./infra/proxy/default.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ./frontend:/usr/share/nginx/html:ro
+    ports:
+      - "127.0.0.1:8080:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
     restart: unless-stopped
 
 volumes:

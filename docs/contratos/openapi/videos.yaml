@@ -12,7 +12,7 @@ info:
     Erros gerados pelo próprio nginx (`413` acima do limite de tamanho) usam o
     mesmo corpo de erro dos serviços.
 servers:
-  - url: http://localhost
+  - url: http://localhost:8080
     description: nginx no ambiente local
 security:
   - tokenAcesso: []

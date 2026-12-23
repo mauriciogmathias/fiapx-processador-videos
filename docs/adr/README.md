@@ -13,7 +13,7 @@ Se uma decisão aceita mudar, um novo ADR a substitui, e o antigo passa a ter o 
 | [0005](0005-armazenamento-de-objetos-minio.md) | MinIO para vídeos e zips | Substituída pela 0017 |
 | [0006](0006-hash-de-senha-pbkdf2.md) | Senha com PBKDF2-HMAC-SHA256 | Aceita |
 | [0007](0007-token-jwt-ed25519.md) | Token JWT assinado com Ed25519 | Aceita |
-| [0008](0008-nginx-como-proxy-reverso.md) | nginx como proxy reverso | Aceita |
+| [0008](0008-nginx-como-proxy-reverso.md) | nginx como proxy reverso | Aceita, revisada em 22/12/2026 |
 | [0009](0009-download-por-link-temporario.md) | Download por link temporário | Aceita |
 | [0010](0010-notificacao-pedida-pelo-servico-de-videos.md) | Notificação pedida pelo serviço de vídeos | Aceita, revisada em 22/12/2026 |
 | [0011](0011-atualizacao-da-lista-por-polling.md) | Atualização da lista por polling | Aceita |
