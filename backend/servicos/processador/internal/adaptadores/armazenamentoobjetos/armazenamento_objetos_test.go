@@ -12,6 +12,7 @@ import (
 	"testing"
 
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/armazenamento"
+	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/rastreamento/rastreamentoteste"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/servicos/processador/internal/casosdeuso"
 )
 
@@ -115,6 +116,34 @@ func TestBaixarParaArquivo(t *testing.T) {
 		erro := NovoArmazenamentoObjetos(armazenamentoObjetos).BaixarParaArquivo(contexto, "videos/1.mp4", filepath.Join(t.TempDir(), "nao-existe", "video"))
 		if !errors.Is(erro, fs.ErrNotExist) || armazenamentoObjetos.fechados != 1 {
 			t.Fatalf("erro=%v fechados=%d", erro, armazenamentoObjetos.fechados)
+		}
+	})
+}
+
+func TestRastrearDownload(t *testing.T) {
+	baixar := func(t *testing.T, armazenamentoObjetos *armazenamentoTeste, chave string) rastreamentoteste.Trecho {
+		t.Helper()
+		gravador := rastreamentoteste.GravarTrechos(t)
+		// So o trecho interessa: os outros testes conferem o erro.
+		_ = NovoArmazenamentoObjetos(armazenamentoObjetos).BaixarParaArquivo(contexto, chave, filepath.Join(t.TempDir(), "arquivo"))
+		return gravador.Encerrados()[0]
+	}
+
+	t.Run("nao deve mostrar como falha o zip que ainda nao existe, o caso normal da primeira tentativa", func(t *testing.T) {
+		if trecho := baixar(t, novoArmazenamentoTeste(), "zips/1.zip"); trecho.Falhou || trecho.Atributos["encontrado"] != "false" {
+			t.Fatalf("trecho inesperado: %+v", trecho)
+		}
+	})
+	t.Run("deve mostrar o objeto baixado", func(t *testing.T) {
+		if trecho := baixar(t, novoArmazenamentoTeste(), "videos/1.mp4"); trecho.Falhou || trecho.Atributos["encontrado"] != "true" || trecho.Atributos["objeto"] != "videos/1.mp4" {
+			t.Fatalf("trecho inesperado: %+v", trecho)
+		}
+	})
+	t.Run("deve mostrar a falha do armazenamento, sem dizer se o objeto existe", func(t *testing.T) {
+		armazenamentoObjetos := novoArmazenamentoTeste()
+		armazenamentoObjetos.erroAbrir = erroArmazenamento
+		if trecho := baixar(t, armazenamentoObjetos, "videos/1.mp4"); !trecho.Falhou || trecho.Atributos["encontrado"] != "" {
+			t.Fatalf("trecho inesperado: %+v", trecho)
 		}
 	})
 }

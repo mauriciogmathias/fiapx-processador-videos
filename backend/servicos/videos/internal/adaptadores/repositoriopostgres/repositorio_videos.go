@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"uuid"
 
+	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/rastreamento"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/servicos/videos/internal/casosdeuso"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/servicos/videos/internal/dominio"
 )
@@ -44,7 +45,7 @@ SET status = $2, chave_objeto_zip = $3, quantidade_frames = $4, codigo_motivo_er
     finalizado_em = $7, video_original_apagado_em = $8, arquivos_expirados_em = $9
 WHERE id = $1`
 
-const sqlInserirEvento = `INSERT INTO outbox (id, chave_roteamento, conteudo) VALUES ($1, $2, $3)`
+const sqlInserirEvento = `INSERT INTO outbox (id, chave_roteamento, conteudo, contexto_rastro) VALUES ($1, $2, $3, $4)`
 
 type RepositorioVideosPostgres struct {
 	banco *sql.DB
@@ -121,9 +122,13 @@ func (repositorio *RepositorioVideosPostgres) BuscarPorIdentificador(contexto co
 	return video, erro
 }
 
+// inserirEventos guarda tambem a posicao no rastro, para a publicacao, que roda depois, continuar nele
+// (ADR 0022).
 func inserirEventos(contexto context.Context, transacao *sql.Tx, eventosGerados []casosdeuso.EventoSaida) error {
+	contextoRastro := rastreamento.LerContextoRastro(contexto)
 	for _, evento := range eventosGerados {
-		if _, erro := transacao.ExecContext(contexto, sqlInserirEvento, evento.IdentificadorEvento.String(), evento.ChaveRoteamento, evento.Conteudo); erro != nil {
+		if _, erro := transacao.ExecContext(contexto, sqlInserirEvento, evento.IdentificadorEvento.String(), evento.ChaveRoteamento, evento.Conteudo,
+			sql.NullString{String: contextoRastro, Valid: contextoRastro != ""}); erro != nil {
 			return fmt.Errorf("gravar evento %s na outbox: %w", evento.ChaveRoteamento, erro)
 		}
 	}

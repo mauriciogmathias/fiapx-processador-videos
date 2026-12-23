@@ -111,7 +111,7 @@ func (processarVideo *ProcessarVideo) recuperarZipExistente(contexto context.Con
 	if erro != nil {
 		return ResumoZip{}, false, fmt.Errorf("baixar o zip existente: %w", erro)
 	}
-	resumo, valido := processarVideo.dependencias.Compactador.LerResumoValido(caminhoZip)
+	resumo, valido := processarVideo.dependencias.Compactador.LerResumoValido(contexto, caminhoZip)
 	return resumo, valido, nil
 }
 
@@ -141,7 +141,7 @@ func (processarVideo *ProcessarVideo) gerarZip(contexto context.Context, pedido 
 	if erro := limites.VerificarQuantidadeFrames(len(caminhosFrames)); erro != nil {
 		return ResumoZip{}, erro
 	}
-	resumo, erro := dependencias.Compactador.Compactar(caminhosFrames, caminhoZip)
+	resumo, erro := dependencias.Compactador.Compactar(contexto, caminhosFrames, caminhoZip)
 	if erro != nil {
 		return ResumoZip{}, fmt.Errorf("gerar o zip: %w", erro)
 	}

@@ -34,13 +34,17 @@ func MedirRequisicoes(registroMetricas *metricas.Registro, proximo http.Handler)
 		if caminhosSondas[requisicao.URL.Path] {
 			return
 		}
-		rota := requisicao.Pattern
-		if rota == "" {
-			rota = rotaNaoIdentificada
-		}
 		respostas.Incrementar(metricas.Rotulos{"classe": montarClasseResposta(escritorComStatus.codigoStatus)})
-		duracoes.Observar(time.Since(inicio), metricas.Rotulos{"rota": rota, "status": strconv.Itoa(escritorComStatus.codigoStatus)})
+		duracoes.Observar(time.Since(inicio), metricas.Rotulos{"rota": identificarRota(requisicao), "status": strconv.Itoa(escritorComStatus.codigoStatus)})
 	})
+}
+
+// identificarRota so funciona depois de o roteador atender a requisicao, porque e ele que guarda o padrao.
+func identificarRota(requisicao *http.Request) string {
+	if requisicao.Pattern == "" {
+		return rotaNaoIdentificada
+	}
+	return requisicao.Pattern
 }
 
 func montarClasseResposta(codigoStatus int) string {

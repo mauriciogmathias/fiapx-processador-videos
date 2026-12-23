@@ -8,8 +8,10 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"strconv"
 
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/armazenamento"
+	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/rastreamento"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/servicos/processador/internal/casosdeuso"
 )
 
@@ -28,6 +30,15 @@ func NovoArmazenamentoObjetos(armazenamentoObjetos armazenamentoCompartilhado) *
 
 // BaixarParaArquivo copia o objeto em streaming, sem carregar o video inteiro na memoria.
 func (armazenamentoObjetos *ArmazenamentoObjetos) BaixarParaArquivo(contexto context.Context, chave string, caminhoDestino string) (erroFinal error) {
+	contexto, trecho := rastreamento.IniciarTrecho(contexto, rastreamento.Interno, "baixar do armazenamento", rastreamento.Atributos{"objeto": chave})
+	defer func() {
+		// Nao achar o objeto e uma resposta esperada: e assim que se descobre que o zip ainda nao existe.
+		if erroFinal == nil || errors.Is(erroFinal, casosdeuso.ErroObjetoInexistente) {
+			trecho.Encerrar(false, rastreamento.Atributos{"encontrado": strconv.FormatBool(erroFinal == nil)})
+			return
+		}
+		trecho.Encerrar(true, nil)
+	}()
 	conteudo, _, erro := armazenamentoObjetos.armazenamento.AbrirObjeto(contexto, chave)
 	if errors.Is(erro, armazenamento.ErroObjetoInexistente) {
 		return fmt.Errorf("baixar %s: %w", chave, casosdeuso.ErroObjetoInexistente)
@@ -52,6 +63,8 @@ func (armazenamentoObjetos *ArmazenamentoObjetos) BaixarParaArquivo(contexto con
 }
 
 func (armazenamentoObjetos *ArmazenamentoObjetos) GravarArquivo(contexto context.Context, chave string, caminhoOrigem string) (erroFinal error) {
+	contexto, trecho := rastreamento.IniciarTrecho(contexto, rastreamento.Interno, "gravar no armazenamento", rastreamento.Atributos{"objeto": chave})
+	defer func() { trecho.Encerrar(erroFinal != nil, nil) }()
 	origem, erro := os.Open(caminhoOrigem)
 	if erro != nil {
 		return fmt.Errorf("abrir o arquivo de %s: %w", chave, erro)

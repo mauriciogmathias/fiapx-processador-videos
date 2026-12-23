@@ -3,6 +3,7 @@ package compactacaozip
 import (
 	"archive/zip"
 	"bytes"
+	"context"
 	"errors"
 	"io"
 	"io/fs"
@@ -37,7 +38,7 @@ func TestCompactar(t *testing.T) {
 		pasta := t.TempDir()
 		caminhoZip := filepath.Join(pasta, "frames.zip")
 		compactador, _ := novoCompactadorComLog()
-		resumo, erro := compactador.Compactar(criarFrames(t, pasta, 3), caminhoZip)
+		resumo, erro := compactador.Compactar(context.Background(), criarFrames(t, pasta, 3), caminhoZip)
 		if erro != nil {
 			t.Fatal(erro)
 		}
@@ -63,7 +64,7 @@ func TestCompactar(t *testing.T) {
 		pasta := t.TempDir()
 		caminhosFrames := criarFrames(t, pasta, 2)
 		compactador, _ := novoCompactadorComLog()
-		if _, erro := compactador.Compactar(caminhosFrames, filepath.Join(pasta, "frames.zip")); erro != nil {
+		if _, erro := compactador.Compactar(context.Background(), caminhosFrames, filepath.Join(pasta, "frames.zip")); erro != nil {
 			t.Fatal(erro)
 		}
 		for _, caminho := range caminhosFrames {
@@ -80,10 +81,10 @@ func TestCompactar(t *testing.T) {
 			t.Fatal(erro)
 		}
 		compactador, _ := novoCompactadorComLog()
-		if _, erro := compactador.Compactar(criarFrames(t, pasta, 1), caminhoZip); erro != nil {
+		if _, erro := compactador.Compactar(context.Background(), criarFrames(t, pasta, 1), caminhoZip); erro != nil {
 			t.Fatal(erro)
 		}
-		if resumo, valido := compactador.LerResumoValido(caminhoZip); !valido || resumo.QuantidadeFrames != 1 {
+		if resumo, valido := compactador.LerResumoValido(context.Background(), caminhoZip); !valido || resumo.QuantidadeFrames != 1 {
 			t.Fatalf("resumo=%+v valido=%v", resumo, valido)
 		}
 	})
@@ -91,7 +92,7 @@ func TestCompactar(t *testing.T) {
 	t.Run("deve falhar quando um frame nao existe", func(t *testing.T) {
 		pasta := t.TempDir()
 		compactador, _ := novoCompactadorComLog()
-		_, erro := compactador.Compactar([]string{filepath.Join(pasta, "frame_0001.png")}, filepath.Join(pasta, "frames.zip"))
+		_, erro := compactador.Compactar(context.Background(), []string{filepath.Join(pasta, "frame_0001.png")}, filepath.Join(pasta, "frames.zip"))
 		if !errors.Is(erro, fs.ErrNotExist) {
 			t.Fatalf("esperava fs.ErrNotExist, recebeu %v", erro)
 		}
@@ -100,7 +101,7 @@ func TestCompactar(t *testing.T) {
 	t.Run("deve falhar quando o zip nao pode ser criado", func(t *testing.T) {
 		pasta := t.TempDir()
 		compactador, _ := novoCompactadorComLog()
-		_, erro := compactador.Compactar(criarFrames(t, pasta, 1), filepath.Join(pasta, "pasta-que-nao-existe", "frames.zip"))
+		_, erro := compactador.Compactar(context.Background(), criarFrames(t, pasta, 1), filepath.Join(pasta, "pasta-que-nao-existe", "frames.zip"))
 		if !errors.Is(erro, fs.ErrNotExist) {
 			t.Fatalf("esperava fs.ErrNotExist, recebeu %v", erro)
 		}
@@ -112,11 +113,11 @@ func TestLerResumoValido(t *testing.T) {
 		pasta := t.TempDir()
 		caminhoZip := filepath.Join(pasta, "frames.zip")
 		compactador, _ := novoCompactadorComLog()
-		gerado, erro := compactador.Compactar(criarFrames(t, pasta, 3), caminhoZip)
+		gerado, erro := compactador.Compactar(context.Background(), criarFrames(t, pasta, 3), caminhoZip)
 		if erro != nil {
 			t.Fatal(erro)
 		}
-		if resumo, valido := compactador.LerResumoValido(caminhoZip); !valido || resumo != gerado {
+		if resumo, valido := compactador.LerResumoValido(context.Background(), caminhoZip); !valido || resumo != gerado {
 			t.Fatalf("resumo=%+v valido=%v esperado=%+v", resumo, valido, gerado)
 		}
 	})
@@ -127,7 +128,7 @@ func TestLerResumoValido(t *testing.T) {
 			t.Fatal(erro)
 		}
 		compactador, log := novoCompactadorComLog()
-		if _, valido := compactador.LerResumoValido(caminhoZip); valido || !strings.Contains(log.String(), "processado de novo") {
+		if _, valido := compactador.LerResumoValido(context.Background(), caminhoZip); valido || !strings.Contains(log.String(), "processado de novo") {
 			t.Fatalf("valido=%v log=%q", valido, log.String())
 		}
 	})

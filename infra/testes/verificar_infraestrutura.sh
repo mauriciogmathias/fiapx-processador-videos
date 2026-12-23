@@ -2,7 +2,7 @@
 # Verifica a infraestrutura local subida pelo compose.yaml: isolamento do banco por servico
 # (ADR 0012), topologia do RabbitMQ igual ao contrato (docs/contratos/eventos.md), bucket e
 # autenticacao do armazenamento, senha do Redis, SMTP de teste, coleta das metricas, painel do
-# Grafana e persistencia dos dados depois de recriar os containers (RF05). Roda localmente e no CI.
+# Grafana, rastreamento e persistencia dos dados depois de recriar os containers (RF05). Roda localmente e no CI.
 # Atencao: recria os containers da infraestrutura (docker compose down e up, sem apagar volumes).
 set -uo pipefail
 
@@ -18,6 +18,7 @@ readonly endereco_gestao_rabbitmq="http://127.0.0.1:15672/api"
 readonly endereco_mailpit="http://127.0.0.1:8025/api/v1"
 readonly endereco_prometheus="http://127.0.0.1:9090/api/v1"
 readonly endereco_grafana="http://127.0.0.1:3000/api"
+readonly endereco_jaeger="http://127.0.0.1:16686/api/v3"
 readonly nome_bucket="fiapx-arquivos"
 readonly chave_objeto_verificacao="verificacao/infraestrutura.txt"
 readonly conteudo_verificacao="verificacao da infraestrutura"
@@ -223,7 +224,7 @@ verificar_mailpit() {
     registrar_verificacao "Mailpit: limpeza do e-mail de verificacao" apagar_email_de_verificacao
 }
 
-# ---------- Persistencia (RF05) ----------
+# ---------- nginx ----------
 
 responde_com_status() {
     [[ "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:8080$1")" = "$2" ]]
@@ -290,6 +291,26 @@ verificar_monitoramento() {
     registrar_verificacao "Grafana: senha errada e recusada" grafana_responde_com_codigo 401 "senha-errada" /dashboards/uid/fiapx-visao-geral
 }
 
+# ---------- Rastreamento (Jaeger) ----------
+
+# Uma rota inexistente basta: todo POST abre um rastro. Os servicos enviam os trechos a cada 5 s
+servico_envia_rastros() {
+    local nome_servico="$1" caminho="$2"
+    curl -s -o /dev/null -X POST "http://127.0.0.1:8080$caminho"
+    for _ in {1..15}; do
+        curl -fsS "$endereco_jaeger/services" | grep -q "\"$nome_servico\"" && return 0
+        sleep 2
+    done
+    return 1
+}
+
+verificar_rastreamento() {
+    registrar_verificacao "Jaeger: recebe os rastros da autenticacao" servico_envia_rastros autenticacao /api/autenticacao/rota-inexistente
+    registrar_verificacao "Jaeger: recebe os rastros do servico de videos" servico_envia_rastros videos /api/videos/rota-inexistente
+}
+
+# ---------- Persistencia (RF05) ----------
+
 criar_tabela_de_persistencia() {
     executar_sql_como usuario_videos "$SENHA_BANCO_VIDEOS" \
         "CREATE TABLE verificacao_persistencia (conteudo text); INSERT INTO verificacao_persistencia VALUES ('$conteudo_verificacao');"
@@ -330,6 +351,8 @@ verificar_mailpit
 verificar_nginx
 verificar_monitoramento
 verificar_persistencia
+# Depois da recriacao dos containers: com o Jaeger vazio, um rastro antigo nao engana a verificacao
+verificar_rastreamento
 
 if [[ "$quantidade_falhas" -gt 0 ]]; then
     echo "$quantidade_falhas verificacao(oes) falharam."

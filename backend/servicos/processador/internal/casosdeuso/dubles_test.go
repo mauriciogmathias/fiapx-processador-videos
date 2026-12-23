@@ -95,7 +95,7 @@ type compactadorTeste struct {
 	zipsLidos         []string
 }
 
-func (compactador *compactadorTeste) Compactar(caminhosFrames []string, caminhoZip string) (ResumoZip, error) {
+func (compactador *compactadorTeste) Compactar(contexto context.Context, caminhosFrames []string, caminhoZip string) (ResumoZip, error) {
 	if compactador.erroCompactar != nil {
 		return ResumoZip{}, compactador.erroCompactar
 	}
@@ -103,7 +103,7 @@ func (compactador *compactadorTeste) Compactar(caminhosFrames []string, caminhoZ
 	return ResumoZip{QuantidadeFrames: len(caminhosFrames), TamanhoBytes: int64(len(caminhosFrames)) * 1000}, nil
 }
 
-func (compactador *compactadorTeste) LerResumoValido(caminhoZip string) (ResumoZip, bool) {
+func (compactador *compactadorTeste) LerResumoValido(contexto context.Context, caminhoZip string) (ResumoZip, bool) {
 	compactador.zipsLidos = append(compactador.zipsLidos, caminhoZip)
 	return compactador.resumoExistente, compactador.existenteValido
 }

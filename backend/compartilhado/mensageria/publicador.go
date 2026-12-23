@@ -6,9 +6,15 @@ import (
 	"fmt"
 
 	"github.com/rabbitmq/rabbitmq-amqp-go-client/pkg/rabbitmqamqp"
+
+	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/rastreamento"
 )
 
-const tipoConteudoJson = "application/json"
+const (
+	tipoConteudoJson = "application/json"
+	// propriedadeContextoRastro leva o rastro ao servico que consome a mensagem (ADR 0022).
+	propriedadeContextoRastro = "traceparent"
+)
 
 var (
 	// ErroMensagemNaoRoteada e o resultado released: a mensagem nao chegou a nenhuma fila.
@@ -40,7 +46,9 @@ func (conexao *Conexao) NovoPublicador(contexto context.Context, exchange string
 	return &Publicador{publicador: publicadorAmqp, exchange: exchange}, nil
 }
 
-func (publicador *Publicador) Publicar(contexto context.Context, mensagem Mensagem) error {
+func (publicador *Publicador) Publicar(contexto context.Context, mensagem Mensagem) (erroFinal error) {
+	contexto, trecho := rastreamento.IniciarTrecho(contexto, rastreamento.Publicacao, "publicar "+mensagem.ChaveRoteamento, nil)
+	defer func() { trecho.Encerrar(erroFinal != nil, nil) }()
 	mensagemAmqp, erro := rabbitmqamqp.NewMessageWithAddress(mensagem.Corpo, &rabbitmqamqp.ExchangeAddress{
 		Exchange: publicador.exchange,
 		Key:      mensagem.ChaveRoteamento,
@@ -51,6 +59,9 @@ func (publicador *Publicador) Publicar(contexto context.Context, mensagem Mensag
 	tipoConteudo := tipoConteudoJson
 	mensagemAmqp.Properties.MessageID = mensagem.Identificador
 	mensagemAmqp.Properties.ContentType = &tipoConteudo
+	if contextoRastro := rastreamento.LerContextoRastro(contexto); contextoRastro != "" {
+		mensagemAmqp.ApplicationProperties = map[string]any{propriedadeContextoRastro: contextoRastro}
+	}
 	resultado, erro := publicador.publicador.Publish(contexto, mensagemAmqp)
 	if erro != nil {
 		return fmt.Errorf("publicar %s: %w", mensagem.ChaveRoteamento, erro)

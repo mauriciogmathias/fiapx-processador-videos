@@ -37,10 +37,10 @@ type ResumoZip struct {
 }
 
 type CompactadorFrames interface {
-	Compactar(caminhosFrames []string, caminhoZip string) (ResumoZip, error)
+	Compactar(contexto context.Context, caminhosFrames []string, caminhoZip string) (ResumoZip, error)
 	// LerResumoValido devolve falso para um zip que nao abre, e o motivo vai para o log: o video
 	// e processado de novo, e o zip novo sobrescreve o antigo.
-	LerResumoValido(caminhoZip string) (ResumoZip, bool)
+	LerResumoValido(contexto context.Context, caminhoZip string) (ResumoZip, bool)
 }
 
 type AreaTrabalho interface {

@@ -12,6 +12,7 @@ import (
 
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/eventos"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/mensageria"
+	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/rastreamento"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/servicos/processador/internal/casosdeuso"
 )
 
@@ -49,9 +50,10 @@ func NovoTratadorVideosEnviados(processador processadorVideos, metricasProcessam
 func (tratador *TratadorVideosEnviados) Tratar(contexto context.Context, entrega mensageria.Entrega) mensageria.Resposta {
 	pedido, erro := lerPedido(entrega)
 	if erro != nil {
-		tratador.registrador.Warn("mensagem invalida descartada", "tentativa", entrega.NumeroTentativa, "erro", erro)
+		tratador.registrador.WarnContext(contexto, "mensagem invalida descartada", "tentativa", entrega.NumeroTentativa, "erro", erro)
 		return mensageria.Descartar
 	}
+	rastreamento.AnotarTrechoAtual(contexto, rastreamento.Atributos{rastreamento.AtributoVideo: pedido.IdentificadorVideo.String()})
 	registrador := tratador.registrador.With("idVideo", pedido.IdentificadorVideo, "tentativa", pedido.Tentativa)
 	tratador.metricas.registrarInicio()
 	inicio := tratador.obterAgora()
@@ -63,13 +65,13 @@ func (tratador *TratadorVideosEnviados) Tratar(contexto context.Context, entrega
 	tratador.metricas.registrarFim(resultado, duracao)
 	switch resultado {
 	case resultadoConcluido:
-		registrador.Info("video processado", "duracaoMs", duracao.Milliseconds())
+		registrador.InfoContext(contexto, "video processado", "duracaoMs", duracao.Milliseconds())
 	case resultadoRecusado:
-		registrador.Warn("video recusado; o motivo foi publicado", "duracaoMs", duracao.Milliseconds(), "erro", erro)
+		registrador.WarnContext(contexto, "video recusado; o motivo foi publicado", "duracaoMs", duracao.Milliseconds(), "erro", erro)
 	case resultadoSemOriginal:
-		registrador.Warn("video sem o original; a mensagem foi descartada", "duracaoMs", duracao.Milliseconds(), "erro", erro)
+		registrador.WarnContext(contexto, "video sem o original; a mensagem foi descartada", "duracaoMs", duracao.Milliseconds(), "erro", erro)
 	default:
-		registrador.Warn("falha temporaria no processamento; a mensagem sera repetida", "duracaoMs", duracao.Milliseconds(), "erro", erro)
+		registrador.WarnContext(contexto, "falha temporaria no processamento; a mensagem sera repetida", "duracaoMs", duracao.Milliseconds(), "erro", erro)
 	}
 	return resposta
 }

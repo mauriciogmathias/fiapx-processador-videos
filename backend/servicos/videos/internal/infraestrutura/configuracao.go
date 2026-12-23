@@ -39,12 +39,14 @@ const (
 )
 
 type Configuracao struct {
-	Banco                     bancodedados.Configuracao
-	Mensageria                mensageria.Configuracao
-	Armazenamento             armazenamento.Configuracao
-	Redis                     clienteredis.Configuracao
-	ChaveLinkDownload         []byte
-	PortaHttp                 string
+	Banco             bancodedados.Configuracao
+	Mensageria        mensageria.Configuracao
+	Armazenamento     armazenamento.Configuracao
+	Redis             clienteredis.Configuracao
+	ChaveLinkDownload []byte
+	PortaHttp         string
+	// EnderecoRastreamento vazio desliga o rastreamento.
+	EnderecoRastreamento      string
 	ChavePublicaToken         ed25519.PublicKey
 	TamanhoMaximoVideoBytes   int64
 	MaximoEnviosSimultaneos   int
@@ -86,6 +88,7 @@ func LerConfiguracao() (Configuracao, error) {
 			MaximoConexoes: maximoConexoesRedis,
 		},
 		PortaHttp:                 leitor.LerTextoOuPadrao("PORTA_HTTP", portaHttpPadrao),
+		EnderecoRastreamento:      leitor.LerEnderecoHttpOpcional("ENDERECO_RASTREAMENTO"),
 		TamanhoMaximoVideoBytes:   leitor.LerInteiroPositivoOuPadrao("TAMANHO_MAXIMO_VIDEO_BYTES", tamanhoMaximoVideoPadraoBytes),
 		MaximoEnviosSimultaneos:   int(leitor.LerInteiroPositivoOuPadrao("MAXIMO_ENVIOS_SIMULTANEOS", maximoEnviosSimultaneosPadrao)),
 		PrazoRetencao:             leitor.LerDuracaoOuPadrao("PRAZO_RETENCAO", prazoRetencaoPadrao),

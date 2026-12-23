@@ -20,11 +20,13 @@ const (
 )
 
 type Configuracao struct {
-	Banco             bancodedados.Configuracao
-	Mensageria        mensageria.Configuracao
-	PortaHttp         string
-	ValidadeToken     time.Duration
-	ChavePrivadaToken ed25519.PrivateKey
+	Banco      bancodedados.Configuracao
+	Mensageria mensageria.Configuracao
+	PortaHttp  string
+	// EnderecoRastreamento vazio desliga o rastreamento.
+	EnderecoRastreamento string
+	ValidadeToken        time.Duration
+	ChavePrivadaToken    ed25519.PrivateKey
 	// EnderecoPublico e o da pagina, usado no link do e-mail de senha nova, sem barra no fim.
 	EnderecoPublico   string
 	ValidadeLinkSenha time.Duration
@@ -46,10 +48,11 @@ func LerConfiguracao() (Configuracao, error) {
 			Usuario:  leitor.LerTextoObrigatorio("USUARIO_RABBITMQ"),
 			Senha:    leitor.LerTextoObrigatorio("SENHA_RABBITMQ"),
 		},
-		EnderecoPublico:   leitor.LerEnderecoHttpObrigatorio("ENDERECO_PUBLICO"),
-		ValidadeLinkSenha: leitor.LerDuracaoOuPadrao("VALIDADE_LINK_SENHA", validadeLinkSenhaPadrao),
-		PortaHttp:         leitor.LerTextoOuPadrao("PORTA_HTTP", portaHttpPadrao),
-		ValidadeToken:     leitor.LerDuracaoOuPadrao("VALIDADE_TOKEN", validadeTokenPadrao),
+		EnderecoPublico:      leitor.LerEnderecoHttpObrigatorio("ENDERECO_PUBLICO"),
+		ValidadeLinkSenha:    leitor.LerDuracaoOuPadrao("VALIDADE_LINK_SENHA", validadeLinkSenhaPadrao),
+		PortaHttp:            leitor.LerTextoOuPadrao("PORTA_HTTP", portaHttpPadrao),
+		EnderecoRastreamento: leitor.LerEnderecoHttpOpcional("ENDERECO_RASTREAMENTO"),
+		ValidadeToken:        leitor.LerDuracaoOuPadrao("VALIDADE_TOKEN", validadeTokenPadrao),
 	}
 	if chaveCodificada := leitor.LerTextoObrigatorio("CHAVE_PRIVADA_TOKEN"); chaveCodificada != "" {
 		chavePrivada, erro := tokenacesso.DecodificarChavePrivada(chaveCodificada)

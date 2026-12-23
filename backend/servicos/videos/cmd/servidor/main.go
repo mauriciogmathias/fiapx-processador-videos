@@ -22,6 +22,7 @@ import (
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/mensageria"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/metricas"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/migracoes"
+	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/rastreamento"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/respostahttp"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/servidorhttp"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/tokenacesso"
@@ -38,6 +39,7 @@ import (
 )
 
 const (
+	nomeServico        = "videos"
 	nomeTravaMigracoes = "migracoes-videos"
 	nomeTravaRetencao  = "retencao-videos"
 	// Fixadas pelos contratos: link valido por 5 min (openapi/videos.yaml) e listagem no cache
@@ -53,7 +55,7 @@ const (
 )
 
 func main() {
-	registrador := slog.New(slog.NewJSONHandler(os.Stdout, nil)).With("servico", "videos")
+	registrador := slog.New(rastreamento.NovoManipuladorLogs(slog.NewJSONHandler(os.Stdout, nil))).With("servico", nomeServico)
 	if erro := executar(registrador); erro != nil {
 		registrador.Error("o servico parou com erro", "erro", erro)
 		os.Exit(1)
@@ -68,6 +70,11 @@ func executar(registrador *slog.Logger) (erroFinal error) {
 	if erro != nil {
 		return fmt.Errorf("configuracao invalida: %w", erro)
 	}
+	encerrarRastreamento, erro := rastreamento.Iniciar(contexto, configuracao.EnderecoRastreamento, nomeServico, registrador)
+	if erro != nil {
+		return erro
+	}
+	defer encerrarRastreamento()
 	banco, erro := migracoes.AbrirBancoMigrado(contexto, configuracao.Banco, nomeTravaMigracoes, migracoesvideos.Arquivos)
 	if erro != nil {
 		return erro
@@ -124,7 +131,7 @@ func montarTarefas(dependencias dependenciasServico, configuracao infraestrutura
 	tratadorEventos := mensageriaeventos.NovoTratadorEventos(
 		casosdeuso.NovoAtualizarStatusVideo(repositorioVideos, dependencias.armazenamento, configuracao.PrazoRetencao, time.Now), registrador)
 	publicarPendentes := casosdeuso.NovoPublicarEventosPendentes(
-		repositoriopostgres.NovoRepositorioOutboxPostgres(banco), mensageriaeventos.NovoPublicadorEventos(dependencias.publicador), configuracao.TamanhoLoteOutbox)
+		repositoriopostgres.NovoRepositorioOutboxPostgres(banco), mensageriaeventos.NovoPublicadorEventos(dependencias.publicador, registrador), configuracao.TamanhoLoteOutbox)
 	aplicarRetencao := casosdeuso.NovoAplicarRetencao(
 		repositoriopostgres.NovaTravaExclusivaPostgres(banco, nomeTravaRetencao), repositoriopostgres.NovasConsultasRetencaoPostgres(banco),
 		repositorioVideos, dependencias.armazenamento, casosdeuso.ConfiguracaoRetencao{
@@ -146,7 +153,7 @@ func montarTarefas(dependencias dependenciasServico, configuracao infraestrutura
 		},
 		execucao.RepetirPeriodicamente(configuracao.IntervaloPublicacaoOutbox, func(contexto context.Context) {
 			// Um evento nao publicado fica pendente na outbox e e tentado de novo no proximo ciclo.
-			if _, erro := publicarPendentes.Executar(contexto); erro != nil && contexto.Err() == nil {
+			if _, erro := publicarPendentes.Executar(contexto); erro != nil && contexto.Err() == nil && !errors.Is(erro, mensageriaeventos.ErroEventoNaoPublicado) {
 				registrador.Warn("falha ao publicar eventos da outbox", "erro", erro)
 			}
 		}),

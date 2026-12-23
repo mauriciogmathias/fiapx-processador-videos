@@ -121,6 +121,8 @@ services:
       dockerfile: servicos/autenticacao/Dockerfile
     image: fiapx/autenticacao:local
     environment:
+      # Se o Jaeger parar, so o rastreamento se perde: por isso nenhum servico espera por ele
+      ENDERECO_RASTREAMENTO: http://jaeger:4318
       ENDERECO_BANCO: postgres:5432
       NOME_BANCO: fiapx
       USUARIO_BANCO: usuario_autenticacao
@@ -150,6 +152,7 @@ services:
       dockerfile: servicos/videos/Dockerfile
     image: fiapx/videos:local
     environment:
+      ENDERECO_RASTREAMENTO: http://jaeger:4318
       ENDERECO_BANCO: postgres:5432
       NOME_BANCO: fiapx
       USUARIO_BANCO: usuario_videos
@@ -191,6 +194,7 @@ services:
       dockerfile: servicos/processador/Dockerfile
     image: fiapx/processador:local
     environment:
+      ENDERECO_RASTREAMENTO: http://jaeger:4318
       ENDERECO_RABBITMQ: rabbitmq:5672
       USUARIO_RABBITMQ: ${USUARIO_RABBITMQ:?defina no .env}
       SENHA_RABBITMQ: ${SENHA_RABBITMQ:?defina no .env}
@@ -219,6 +223,7 @@ services:
       dockerfile: servicos/notificacao/Dockerfile
     image: fiapx/notificacao:local
     environment:
+      ENDERECO_RASTREAMENTO: http://jaeger:4318
       ENDERECO_BANCO: postgres:5432
       NOME_BANCO: fiapx
       USUARIO_BANCO: usuario_notificacao
@@ -313,6 +318,21 @@ services:
       interval: 5s
       timeout: 5s
       retries: 24
+    restart: unless-stopped
+
+  # Mostra o caminho de cada video pelos servicos (RL21, ADR 0022). So em memoria: recriar o container
+  # apaga os rastros. Sem senha: a porta so atende esta maquina
+  jaeger:
+    image: cr.jaegertracing.io/jaegertracing/jaeger:2.23.0
+    # Guarda os 5000 rastros mais novos; o padrao, 100000, ocuparia memoria demais
+    command: ["--set=extensions.jaeger_storage.backends.some_storage.memory.max_traces=5000"]
+    ports:
+      - "127.0.0.1:16686:16686"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:13133/status"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
     restart: unless-stopped
 
 volumes:

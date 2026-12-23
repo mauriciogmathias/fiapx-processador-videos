@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strconv"
 
+	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/rastreamento"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/servicos/videos/internal/casosdeuso"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/servicos/videos/internal/dominio"
 )
@@ -55,6 +56,7 @@ func (api *ApiVideos) enviar(escritorResposta http.ResponseWriter, requisicao *h
 		api.escreverErroEnvio(escritorResposta, requisicao, erro)
 		return
 	}
+	rastreamento.AnotarTrechoAtual(requisicao.Context(), rastreamento.Atributos{rastreamento.AtributoVideo: video.Identificador.String()})
 	api.escritor.EscreverJson(escritorResposta, http.StatusAccepted, api.montarVideoResposta(video))
 }
 

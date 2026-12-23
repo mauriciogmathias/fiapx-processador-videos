@@ -12,6 +12,7 @@ import (
 
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/eventos"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/mensageria"
+	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/rastreamento"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/servicos/notificacao/internal/dominio"
 )
 
@@ -47,28 +48,30 @@ func NovoTratadorPedidosNotificacao(notificador enviadorNotificacoes, enderecoPu
 func (tratador *TratadorPedidosNotificacao) Tratar(contexto context.Context, entrega mensageria.Entrega) mensageria.Resposta {
 	tipo, notificacao, erro := tratador.lerNotificacao(entrega.Corpo)
 	if erro != nil {
-		tratador.registrador.Warn("mensagem invalida descartada", "tentativa", entrega.NumeroTentativa, "erro", erro)
+		tratador.registrador.WarnContext(contexto, "mensagem invalida descartada", "tentativa", entrega.NumeroTentativa, "erro", erro)
 		return mensageria.Descartar
 	}
-	registrador := tratador.registrador.With("tipo", tipo, "idNotificacao", notificacao.MontarEmail().Identificador, "tentativa", entrega.NumeroTentativa)
+	identificadorNotificacao := notificacao.MontarEmail().Identificador
+	rastreamento.AnotarTrechoAtual(contexto, rastreamento.Atributos{"idNotificacao": identificadorNotificacao.String()})
+	registrador := tratador.registrador.With("tipo", tipo, "idNotificacao", identificadorNotificacao, "tentativa", entrega.NumeroTentativa)
 	contextoLimitado, cancelar := context.WithTimeout(contexto, tempoMaximoTratamento)
 	defer cancelar()
 	enviada, erro := tratador.notificador.Executar(contextoLimitado, notificacao)
 	switch {
 	case errors.Is(erro, dominio.ErroNotificacaoInvalida):
 		tratador.metricas.registrar(tipo, resultadoInvalida)
-		registrador.Warn("pedido de notificacao invalido descartado", "erro", erro)
+		registrador.WarnContext(contexto, "pedido de notificacao invalido descartado", "erro", erro)
 		return mensageria.Descartar
 	case erro != nil:
 		tratador.metricas.registrar(tipo, resultadoFalhaTemporaria)
-		registrador.Warn("falha ao notificar; a mensagem sera repetida", "erro", erro)
+		registrador.WarnContext(contexto, "falha ao notificar; a mensagem sera repetida", "erro", erro)
 		return mensageria.RepetirComFalha
 	case enviada:
 		tratador.metricas.registrar(tipo, resultadoEnviada)
-		registrador.Info("notificacao enviada")
+		registrador.InfoContext(contexto, "notificacao enviada")
 	default:
 		tratador.metricas.registrar(tipo, resultadoRepetida)
-		registrador.Info("notificacao ja enviada; pedido repetido ignorado")
+		registrador.InfoContext(contexto, "notificacao ja enviada; pedido repetido ignorado")
 	}
 	return mensageria.Aceitar
 }

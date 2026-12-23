@@ -17,6 +17,7 @@ import (
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/mensageria"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/metricas"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/migracoes"
+	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/rastreamento"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/respostahttp"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/servidorhttp"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/tokenacesso"
@@ -31,6 +32,7 @@ import (
 )
 
 const (
+	nomeServico             = "autenticacao"
 	nomeTravaMigracoes      = "migracoes-autenticacao"
 	tempoMaximoLeitura      = 10 * time.Second
 	tempoMaximoEscrita      = 10 * time.Second
@@ -38,7 +40,7 @@ const (
 )
 
 func main() {
-	registrador := slog.New(slog.NewJSONHandler(os.Stdout, nil)).With("servico", "autenticacao")
+	registrador := slog.New(rastreamento.NovoManipuladorLogs(slog.NewJSONHandler(os.Stdout, nil))).With("servico", nomeServico)
 	if erro := executar(registrador); erro != nil {
 		registrador.Error("o servico parou com erro", "erro", erro)
 		os.Exit(1)
@@ -53,6 +55,11 @@ func executar(registrador *slog.Logger) (erroFinal error) {
 	if erro != nil {
 		return fmt.Errorf("configuracao invalida: %w", erro)
 	}
+	encerrarRastreamento, erro := rastreamento.Iniciar(contexto, configuracao.EnderecoRastreamento, nomeServico, registrador)
+	if erro != nil {
+		return erro
+	}
+	defer encerrarRastreamento()
 	banco, erro := migracoes.AbrirBancoMigrado(contexto, configuracao.Banco, nomeTravaMigracoes, migracoesautenticacao.Arquivos)
 	if erro != nil {
 		return erro

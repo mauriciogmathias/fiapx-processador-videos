@@ -13,6 +13,8 @@ import (
 
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/bancodedados/bancodetestes"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/migracoes"
+	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/rastreamento"
+	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/rastreamento/rastreamentoteste"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/servicos/videos/internal/casosdeuso"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/servicos/videos/internal/dominio"
 	migracoesvideos "github.com/mauriciogmathias/fiapx-processador-videos/backend/servicos/videos/migracoes"
@@ -292,6 +294,29 @@ func TestRepositorioOutboxPostgres(t *testing.T) {
 		}
 		if restantes := extrairIdentificadores(publicarTodos(t, repositorioOutbox)); !slices.Equal(restantes, identificadores[1:]) {
 			t.Fatalf("esperava os dois ultimos em ordem, recebeu %v", restantes)
+		}
+	})
+
+	t.Run("deve publicar cada evento no rastro em que ele foi gravado, e sem rastro os que nao tinham (RL21)", func(t *testing.T) {
+		rastreamentoteste.GravarTrechos(t)
+		contextoEnvio, trecho := rastreamento.IniciarTrecho(contexto, rastreamento.Requisicao, "envio", nil)
+		defer trecho.Encerrar(false, nil)
+		eventoRastreado, eventoSemRastro := novoEventoTeste("video.enviado"), novoEventoTeste("video.enviado")
+		if erro := repositorio.RegistrarRecebido(contextoEnvio, novoVideoTeste(novoDonoTeste("rui"), momentoBaseTeste), eventoRastreado); erro != nil {
+			t.Fatalf("registrar com rastro: %v", erro)
+		}
+		if erro := repositorio.RegistrarRecebido(contexto, novoVideoTeste(novoDonoTeste("rui"), momentoBaseTeste), eventoSemRastro); erro != nil {
+			t.Fatalf("registrar sem rastro: %v", erro)
+		}
+		rastros := map[uuid.UUID]string{}
+		if _, erro := repositorioOutbox.PublicarPendentes(contexto, limiteLoteTeste, func(contexto context.Context, evento casosdeuso.EventoSaida) error {
+			rastros[evento.IdentificadorEvento] = rastreamento.LerContextoRastro(contexto)
+			return nil
+		}); erro != nil {
+			t.Fatalf("publicar: %v", erro)
+		}
+		if esperado := rastreamento.LerContextoRastro(contextoEnvio); esperado == "" || rastros[eventoRastreado.IdentificadorEvento] != esperado || rastros[eventoSemRastro.IdentificadorEvento] != "" {
+			t.Fatalf("rastros inesperados: %v", rastros)
 		}
 	})
 
