@@ -3,9 +3,12 @@ package mensageria
 import (
 	"context"
 	"fmt"
+	"strconv"
 	"time"
 
 	"github.com/rabbitmq/rabbitmq-amqp-go-client/pkg/rabbitmqamqp"
+
+	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/rastreamento"
 )
 
 // Resposta diz ao broker o que fazer com a mensagem, conforme a tabela de
@@ -21,6 +24,8 @@ const (
 	// Descartar: falha permanente ou mensagem invalida; vai direto para as mensagens mortas.
 	Descartar
 )
+
+var nomesRespostas = map[Resposta]string{Aceitar: "aceita", RepetirComFalha: "repetida com falha", Descartar: "descartada"}
 
 const (
 	anotacaoContagemEntregas = "x-delivery-count"
@@ -69,12 +74,17 @@ func (conexao *Conexao) Consumir(contexto context.Context, nomeFila string, cred
 
 func (conexao *Conexao) processarEntrega(contexto context.Context, nomeFila string, contextoEntrega rabbitmqamqp.IDeliveryContext, tratar Tratador) {
 	mensagem := contextoEntrega.Message()
-	resposta := tratar(contexto, Entrega{Corpo: mensagem.GetData(), NumeroTentativa: lerNumeroTentativa(mensagem.Annotations)})
+	entrega := Entrega{Corpo: mensagem.GetData(), NumeroTentativa: lerNumeroTentativa(mensagem.Annotations)}
+	contexto, trecho := rastreamento.IniciarTrecho(
+		rastreamento.ContinuarRastro(contexto, lerContextoRastro(mensagem.ApplicationProperties)),
+		rastreamento.Consumo, "consumir "+nomeFila, rastreamento.Atributos{"tentativa": strconv.Itoa(entrega.NumeroTentativa)})
+	resposta := tratar(contexto, entrega)
+	trecho.Encerrar(resposta != Aceitar, rastreamento.Atributos{"resposta": nomesRespostas[resposta]})
 	contextoResposta, cancelar := context.WithTimeout(contexto, tempoMaximoResposta)
 	defer cancelar()
 	// Se a resposta nao chegar ao broker (conexao caida), ele reentrega a mensagem sozinho.
 	if erro := responder(contextoResposta, contextoEntrega, resposta); erro != nil {
-		conexao.registrador.Warn("falha ao responder a mensagem", "fila", nomeFila, "resposta", resposta, "erro", erro)
+		conexao.registrador.WarnContext(contexto, "falha ao responder a mensagem", "fila", nomeFila, "resposta", nomesRespostas[resposta], "erro", erro)
 	}
 }
 
@@ -87,6 +97,12 @@ func responder(contexto context.Context, contextoEntrega rabbitmqamqp.IDeliveryC
 	default:
 		return contextoEntrega.Discard(contexto, nil)
 	}
+}
+
+// lerContextoRastro devolve vazio para a mensagem publicada sem rastro.
+func lerContextoRastro(propriedades map[string]any) string {
+	contextoRastro, _ := propriedades[propriedadeContextoRastro].(string)
+	return contextoRastro
 }
 
 // lerNumeroTentativa usa a contagem de falhas do broker; a anotacao nao vem na primeira entrega.

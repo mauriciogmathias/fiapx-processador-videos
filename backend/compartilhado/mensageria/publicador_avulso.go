@@ -41,7 +41,7 @@ func (avulso *PublicadorAvulso) Publicar(contexto context.Context, mensagem Mens
 		defer cancelar()
 		// O resultado da publicacao ja e conhecido: uma falha ao fechar nao pode muda-lo.
 		if erro := conexao.Fechar(contextoFechamento); erro != nil {
-			avulso.registrador.Warn("falha ao fechar a conexao avulsa com o RabbitMQ", "erro", erro)
+			avulso.registrador.WarnContext(contexto, "falha ao fechar a conexao avulsa com o RabbitMQ", "erro", erro)
 		}
 	}()
 	publicador, erro := conexao.NovoPublicador(contexto, avulso.exchange)

@@ -9,11 +9,14 @@ import (
 	"log/slog"
 	"os"
 	"slices"
+	"strconv"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/rabbitmq/rabbitmq-amqp-go-client/pkg/rabbitmqamqp"
+
+	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/rastreamento/rastreamentoteste"
 )
 
 const (
@@ -232,6 +235,37 @@ func TestPublicarEConsumir(t *testing.T) {
 	t.Run("deve tratar como falha a mensagem que nao chega a nenhuma fila", func(t *testing.T) {
 		if erro := topologia.publicar(t, "chave.sem.fila", "perdida"); !errors.Is(erro, ErroMensagemNaoRoteada) {
 			t.Fatalf("esperava ErroMensagemNaoRoteada, recebeu %v", erro)
+		}
+	})
+}
+
+func TestRastroPelaFila(t *testing.T) {
+	topologia := prepararTopologiaTeste(t)
+	gravador := rastreamentoteste.GravarTrechos(t)
+
+	t.Run("deve continuar no consumo, em cada tentativa, o rastro de quem publicou", func(t *testing.T) {
+		if erro := topologia.publicar(t, chaveRoteamentoTeste, "rastreada"); erro != nil {
+			t.Fatalf("publicar: %v", erro)
+		}
+		topologia.consumirAte(t, func(contexto context.Context, entrega Entrega) Resposta {
+			if entrega.NumeroTentativa == 1 {
+				return RepetirComFalha
+			}
+			return Aceitar
+		}, func() bool { return len(gravador.Encerrados()) == 3 })
+		trechos := gravador.Encerrados()
+		publicacao, primeiroConsumo, segundoConsumo := trechos[0], trechos[1], trechos[2]
+		if publicacao.Nome != "publicar "+chaveRoteamentoTeste || publicacao.Especie != "producer" || publicacao.Falhou {
+			t.Fatalf("publicacao inesperada: %+v", publicacao)
+		}
+		for indice, consumo := range []rastreamentoteste.Trecho{primeiroConsumo, segundoConsumo} {
+			if consumo.IdentificadorPai != publicacao.Identificador || consumo.IdentificadorRastro != publicacao.IdentificadorRastro ||
+				consumo.Nome != "consumir "+topologia.fila || consumo.Atributos["tentativa"] != strconv.Itoa(indice+1) {
+				t.Fatalf("consumo %d fora do rastro: %+v", indice+1, consumo)
+			}
+		}
+		if !primeiroConsumo.Falhou || primeiroConsumo.Atributos["resposta"] != "repetida com falha" || segundoConsumo.Falhou || segundoConsumo.Atributos["resposta"] != "aceita" {
+			t.Fatalf("respostas inesperadas: %+v %+v", primeiroConsumo, segundoConsumo)
 		}
 	})
 }

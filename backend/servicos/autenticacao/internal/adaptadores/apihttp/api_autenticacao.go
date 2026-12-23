@@ -56,5 +56,5 @@ func (api *ApiAutenticacao) Rotas(registroMetricas *metricas.Registro, registrad
 	roteador.Handle("GET /saude", servidorhttp.NovoManipuladorSaude(api.verificadorBanco, api.escritor))
 	roteador.Handle("GET /metricas", registroMetricas.NovoManipulador(registrador))
 	roteador.HandleFunc("/", api.escritor.ResponderRotaInexistente)
-	return servidorhttp.RegistrarRequisicoes(registrador, servidorhttp.MedirRequisicoes(registroMetricas, roteador))
+	return servidorhttp.RastrearRequisicoes(servidorhttp.RegistrarRequisicoes(registrador, servidorhttp.MedirRequisicoes(registroMetricas, roteador)))
 }
