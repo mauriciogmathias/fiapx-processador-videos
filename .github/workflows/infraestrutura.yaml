@@ -10,7 +10,7 @@ on:
       - infra/**
       # O compose tambem compila as imagens dos servicos
       - backend/**
-      - frontend/**
+      - frontend/pagina/**
       - .github/workflows/infraestrutura.yaml
   push:
     branches: [develop, main]
@@ -20,7 +20,7 @@ on:
       - infra/**
       # O compose tambem compila as imagens dos servicos
       - backend/**
-      - frontend/**
+      - frontend/pagina/**
       - .github/workflows/infraestrutura.yaml
 
 permissions:

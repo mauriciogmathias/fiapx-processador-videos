@@ -254,7 +254,7 @@ services:
       NGINX_ENTRYPOINT_LOCAL_RESOLVERS: "1"
     volumes:
       - ./infra/proxy/default.conf.template:/etc/nginx/templates/default.conf.template:ro
-      - ./frontend:/usr/share/nginx/html:ro
+      - ./frontend/pagina:/usr/share/nginx/html:ro
     ports:
       - "127.0.0.1:8080:8080"
     healthcheck:
