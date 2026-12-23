@@ -1,6 +1,6 @@
 # Registros de decisão de arquitetura (ADRs)
 
-Cada ADR registra uma decisão importante: o contexto, o que foi decidido, as alternativas avaliadas e as consequências. A análise completa, com a ligação de cada decisão aos requisitos do PDF, está em [`../ANALISE_PROJETO.md`](../ANALISE_PROJETO.md) (seção 8).
+Cada ADR registra uma decisão importante: o contexto, o que foi decidido, as alternativas avaliadas e as consequências.
 
 Se uma decisão aceita mudar, um novo ADR a substitui, e o antigo passa a ter o status "substituída por ADR nnnn". Um ajuste que mantém a decisão pode ser feito no próprio ADR, com a data e o motivo da revisão no status.
 

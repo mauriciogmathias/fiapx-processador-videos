@@ -22,7 +22,7 @@ func NovoCompactadorZip(registrador *slog.Logger) *CompactadorZip {
 }
 
 // Compactar grava os frames sem recompressao (zip.Store): o PNG ja e comprimido, e o Deflate so
-// gastaria CPU (secao 8.2 da analise). Sobrescreve um zip antigo no mesmo caminho.
+// gastaria CPU. Sobrescreve um zip antigo no mesmo caminho.
 func (compactador *CompactadorZip) Compactar(caminhosFrames []string, caminhoZip string) (resumo casosdeuso.ResumoZip, erroFinal error) {
 	arquivo, erro := os.Create(caminhoZip)
 	if erro != nil {

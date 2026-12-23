@@ -4,10 +4,10 @@ Convenções do time para todo código, teste, commit e Pull Request deste repos
 
 ## Fonte da verdade e requisitos
 
-- A especificação do hackathon (PDF da FIAP) é a fonte da verdade. A análise de referência, com a rastreabilidade de cada requisito, está em [docs/ANALISE_PROJETO.md](docs/ANALISE_PROJETO.md). Em caso de divergência, vale o PDF.
+- A especificação do hackathon (PDF da FIAP) é a fonte da verdade.
 - Os requisitos do PDF têm os identificadores RF (funcionais), RT (técnicos) e RC (conceitos do desafio). Os requisitos levantados pelo grupo têm o identificador RL.
 - O PDF apresenta os seus requisitos como "alguns dos pré-requisitos esperados", e espera que o grupo faça o levantamento de requisitos. **Levantar** um requisito (identificar o que um requisito do PDF exige na prática) é esperado. **Inventar** um requisito (sem ligação com o PDF, ou apresentado como se fosse do PDF) não é.
-- Todo requisito levantado ou decisão técnica nova precisa: citar o requisito do PDF de origem; ser discutido com o grupo antes de entrar; e ser registrado em `docs/ANALISE_PROJETO.md` (seção 8.1 se diz **o que** o sistema faz; seção 8.2 se diz **como**).
+- Todo requisito levantado ou decisão técnica nova precisa: citar o requisito do PDF de origem; ser discutido com o grupo antes de entrar; e ser registrado na descrição do PR, e também num [ADR](docs/adr/README.md) quando for uma decisão de arquitetura.
 
 ## Go
 
@@ -19,7 +19,6 @@ Convenções do time para todo código, teste, commit e Pull Request deste repos
 
 - Só em último caso. Se der para implementar com a biblioteca padrão sem muita complexidade, implemente.
 - Dependência só quando fazer à mão for realmente complexo ou arriscado (criptografia, protocolos binários como o do PostgreSQL ou o AMQP, SDKs). Proponha ao grupo com a justificativa e a alternativa sem dependência antes de adicionar.
-- A situação de cada dependência está na seção 8.4 da análise.
 - Dependência aprovada fica isolada na camada de infraestrutura, atrás de uma interface. O domínio nunca depende dela.
 
 ## Arquitetura

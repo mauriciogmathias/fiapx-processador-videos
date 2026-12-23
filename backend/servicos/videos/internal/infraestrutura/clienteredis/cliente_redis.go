@@ -1,5 +1,5 @@
-// Package clienteredis e um cliente minimo do Redis, escrito a mao (decisao da secao 8.4 da
-// analise): so os comandos que o cache da listagem usa, no protocolo RESP2, que e texto simples.
+// Package clienteredis e um cliente minimo do Redis, escrito a mao para evitar uma dependencia:
+// so os comandos que o cache da listagem usa, no protocolo RESP2, que e texto simples.
 package clienteredis
 
 import (

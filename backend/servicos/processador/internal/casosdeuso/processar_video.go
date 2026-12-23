@@ -100,7 +100,7 @@ func (processarVideo *ProcessarVideo) obterResultado(contexto context.Context, p
 	}, nil
 }
 
-// recuperarZipExistente faz a idempotencia do processador (secao 8.2 da analise): se uma tentativa
+// recuperarZipExistente faz a idempotencia do processador (RF05): se uma tentativa
 // anterior gravou o zip e so a publicacao falhou, o resultado e republicado sem refazer o trabalho.
 // Isso cobre tambem o original ja apagado pelo servico de videos depois da conclusao.
 func (processarVideo *ProcessarVideo) recuperarZipExistente(contexto context.Context, chaveZip string, caminhoZip string) (ResumoZip, bool, error) {

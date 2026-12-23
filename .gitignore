@@ -23,5 +23,9 @@ coverage.*
 # Material da FIAP (especificação e projeto base), não versionado
 specs/
 
+# Material de trabalho, mantido só localmente
+/layout/
+/docs/ANALISE_PROJETO.md
+
 # Kubernetes local
 kubeconfig*

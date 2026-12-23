@@ -8,7 +8,6 @@ Documentação da arquitetura do FIAP X — Processador de Vídeos, um dos entre
 | [Diagramas de sequência](sequencias.md) | Cadastro e login, envio, processamento, falhas e notificação, acompanhamento e download, limpeza periódica |
 | [ADRs](../adr/README.md) | As decisões de arquitetura, com alternativas e consequências |
 | [Contratos](../contratos/README.md) | Rotas (OpenAPI), eventos do RabbitMQ e modelo de dados de cada serviço |
-| [Análise do projeto](../ANALISE_PROJETO.md) | Requisitos do PDF, requisitos levantados pelo grupo e plano de trabalho |
 
 ## Em uma página
 
