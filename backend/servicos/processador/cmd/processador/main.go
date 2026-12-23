@@ -18,6 +18,7 @@ import (
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/execucao"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/mensageria"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/metricas"
+	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/rastreamento"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/servidorhttp"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/servicos/processador/internal/adaptadores/areatrabalho"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/servicos/processador/internal/adaptadores/armazenamentoobjetos"
@@ -30,6 +31,7 @@ import (
 )
 
 const (
+	nomeServico    = "processador"
 	comandoFfprobe = "ffprobe"
 	comandoFfmpeg  = "ffmpeg"
 	// O ffprobe so le os cabecalhos do arquivo local.
@@ -38,7 +40,7 @@ const (
 )
 
 func main() {
-	registrador := slog.New(slog.NewJSONHandler(os.Stdout, nil)).With("servico", "processador")
+	registrador := slog.New(rastreamento.NovoManipuladorLogs(slog.NewJSONHandler(os.Stdout, nil))).With("servico", nomeServico)
 	if erro := executar(registrador); erro != nil {
 		registrador.Error("o servico parou com erro", "erro", erro)
 		os.Exit(1)
@@ -53,6 +55,11 @@ func executar(registrador *slog.Logger) (erroFinal error) {
 	if erro != nil {
 		return fmt.Errorf("configuracao invalida: %w", erro)
 	}
+	encerrarRastreamento, erro := rastreamento.Iniciar(contexto, configuracao.EnderecoRastreamento, nomeServico, registrador)
+	if erro != nil {
+		return erro
+	}
+	defer encerrarRastreamento()
 	if erro := conferirFerramentas(); erro != nil {
 		return erro
 	}

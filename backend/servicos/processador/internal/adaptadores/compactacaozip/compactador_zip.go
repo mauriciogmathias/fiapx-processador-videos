@@ -3,6 +3,7 @@ package compactacaozip
 
 import (
 	"archive/zip"
+	"context"
 	"errors"
 	"fmt"
 	"io"
@@ -10,6 +11,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/rastreamento"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/servicos/processador/internal/casosdeuso"
 )
 
@@ -23,7 +25,9 @@ func NovoCompactadorZip(registrador *slog.Logger) *CompactadorZip {
 
 // Compactar grava os frames sem recompressao (zip.Store): o PNG ja e comprimido, e o Deflate so
 // gastaria CPU. Sobrescreve um zip antigo no mesmo caminho.
-func (compactador *CompactadorZip) Compactar(caminhosFrames []string, caminhoZip string) (resumo casosdeuso.ResumoZip, erroFinal error) {
+func (compactador *CompactadorZip) Compactar(contexto context.Context, caminhosFrames []string, caminhoZip string) (resumo casosdeuso.ResumoZip, erroFinal error) {
+	_, trecho := rastreamento.IniciarTrecho(contexto, rastreamento.Interno, "gerar o zip", nil)
+	defer func() { trecho.Encerrar(erroFinal != nil, nil) }()
 	arquivo, erro := os.Create(caminhoZip)
 	if erro != nil {
 		return casosdeuso.ResumoZip{}, fmt.Errorf("criar o zip: %w", erro)
@@ -87,20 +91,20 @@ func adicionarFrame(escritor *zip.Writer, caminhoFrame string) (erroFinal error)
 
 // LerResumoValido conta os frames de um zip gravado por uma tentativa anterior. Um zip que nao
 // abre fica so no log: o video e processado de novo, e o zip novo o sobrescreve.
-func (compactador *CompactadorZip) LerResumoValido(caminhoZip string) (casosdeuso.ResumoZip, bool) {
+func (compactador *CompactadorZip) LerResumoValido(contexto context.Context, caminhoZip string) (casosdeuso.ResumoZip, bool) {
 	leitor, erro := zip.OpenReader(caminhoZip)
 	if erro != nil {
-		compactador.registrador.Warn("o zip existente nao abre; o video sera processado de novo", "erro", erro)
+		compactador.registrador.WarnContext(contexto, "o zip existente nao abre; o video sera processado de novo", "erro", erro)
 		return casosdeuso.ResumoZip{}, false
 	}
 	quantidadeFrames := len(leitor.File)
 	if erro := leitor.Close(); erro != nil {
-		compactador.registrador.Warn("falha ao fechar o zip existente; o video sera processado de novo", "erro", erro)
+		compactador.registrador.WarnContext(contexto, "falha ao fechar o zip existente; o video sera processado de novo", "erro", erro)
 		return casosdeuso.ResumoZip{}, false
 	}
 	informacoes, erro := os.Stat(caminhoZip)
 	if erro != nil {
-		compactador.registrador.Warn("falha ao medir o zip existente; o video sera processado de novo", "erro", erro)
+		compactador.registrador.WarnContext(contexto, "falha ao medir o zip existente; o video sera processado de novo", "erro", erro)
 		return casosdeuso.ResumoZip{}, false
 	}
 	return casosdeuso.ResumoZip{QuantidadeFrames: quantidadeFrames, TamanhoBytes: informacoes.Size()}, true

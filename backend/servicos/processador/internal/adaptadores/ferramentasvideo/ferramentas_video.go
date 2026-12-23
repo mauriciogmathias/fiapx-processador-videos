@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/rastreamento"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/servicos/processador/internal/dominio"
 )
 
@@ -69,7 +70,9 @@ type saidaFfprobe struct {
 
 // Analisar devolve dominio.ErroVideoIlegivel quando o ffprobe roda e recusa o arquivo; o tempo
 // maximo e o ffprobe que nao roda sao falhas temporarias.
-func (ferramentas *FerramentasVideo) Analisar(contexto context.Context, caminhoVideo string) (dominio.InformacoesVideo, error) {
+func (ferramentas *FerramentasVideo) Analisar(contexto context.Context, caminhoVideo string) (informacoes dominio.InformacoesVideo, erroFinal error) {
+	contexto, trecho := rastreamento.IniciarTrecho(contexto, rastreamento.Interno, "analisar o video com o ffprobe", nil)
+	defer func() { trecho.Encerrar(erroFinal != nil, nil) }()
 	saida, erro := ferramentas.executar(contexto, ferramentas.configuracao.ComandoFfprobe, ferramentas.configuracao.TempoMaximoAnalise,
 		"-v", "error", "-show_entries", "format=format_name,duration:stream=codec_type", "-of", "json", caminhoVideo)
 	if errors.Is(erro, erroComandoRecusou) {
@@ -101,7 +104,11 @@ func converterInformacoes(lida saidaFfprobe) dominio.InformacoesVideo {
 }
 
 // ExtrairFrames extrai 1 frame por segundo em PNG (RL07), lendo com o formato aprovado pelo ffprobe.
-func (ferramentas *FerramentasVideo) ExtrairFrames(contexto context.Context, caminhoVideo string, informacoes dominio.InformacoesVideo, pastaFrames string, limiteFrames int) ([]string, error) {
+func (ferramentas *FerramentasVideo) ExtrairFrames(contexto context.Context, caminhoVideo string, informacoes dominio.InformacoesVideo, pastaFrames string, limiteFrames int) (caminhosFrames []string, erroFinal error) {
+	contexto, trecho := rastreamento.IniciarTrecho(contexto, rastreamento.Interno, "extrair os frames com o ffmpeg", nil)
+	defer func() {
+		trecho.Encerrar(erroFinal != nil, rastreamento.Atributos{"quantidadeFrames": strconv.Itoa(len(caminhosFrames))})
+	}()
 	if erro := os.Mkdir(pastaFrames, permissaoPasta); erro != nil {
 		return nil, fmt.Errorf("criar a pasta dos frames: %w", erro)
 	}

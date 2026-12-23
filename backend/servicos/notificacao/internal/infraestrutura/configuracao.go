@@ -25,6 +25,8 @@ type Configuracao struct {
 	Mensageria mensageria.Configuracao
 	Smtp       enviadorsmtp.Configuracao
 	PortaHttp  string
+	// EnderecoRastreamento vazio desliga o rastreamento.
+	EnderecoRastreamento string
 	// EnderecoPublico e o da pagina, usado no link do aviso de video pronto (RL19).
 	EnderecoPublico string
 }
@@ -44,9 +46,10 @@ func LerConfiguracao() (Configuracao, error) {
 			Usuario:  leitor.LerTextoObrigatorio("USUARIO_RABBITMQ"),
 			Senha:    leitor.LerTextoObrigatorio("SENHA_RABBITMQ"),
 		},
-		Smtp:            lerConfiguracaoSmtp(&leitor),
-		PortaHttp:       leitor.LerTextoOuPadrao("PORTA_HTTP", portaHttpPadrao),
-		EnderecoPublico: leitor.LerEnderecoHttpObrigatorio("ENDERECO_PUBLICO"),
+		Smtp:                 lerConfiguracaoSmtp(&leitor),
+		PortaHttp:            leitor.LerTextoOuPadrao("PORTA_HTTP", portaHttpPadrao),
+		EnderecoRastreamento: leitor.LerEnderecoHttpOpcional("ENDERECO_RASTREAMENTO"),
+		EnderecoPublico:      leitor.LerEnderecoHttpObrigatorio("ENDERECO_PUBLICO"),
 	}
 	if erro := leitor.Erro(); erro != nil {
 		return Configuracao{}, erro

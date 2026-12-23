@@ -15,6 +15,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/rastreamento/rastreamentoteste"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/servicos/notificacao/internal/dominio"
 )
 
@@ -122,9 +123,13 @@ func TestEnviarComFalha(t *testing.T) {
 		t.Run(nome, func(t *testing.T) {
 			servidor := iniciarServidorSmtpFalso(t, &servidorSmtpFalso{respostas: respostas})
 			enviador, _ := montarEnviador(t, Configuracao{Endereco: servidor.endereco(), EnderecoSemTls: servidor.endereco()})
+			gravador := rastreamentoteste.GravarTrechos(t)
 			erro := enviador.Enviar(context.Background(), montarEmail())
 			if erro == nil {
 				t.Fatal("esperava erro")
+			}
+			if trechos := gravador.Encerrados(); len(trechos) != 1 || !trechos[0].Falhou {
+				t.Fatalf("a falha nao aparece no rastro (RL21): %+v", trechos)
 			}
 			if strings.Contains(erro.Error(), "maria@exemplo.com") {
 				t.Fatalf("o erro vai para o log e nao pode ter o e-mail (ADR 0016): %v", erro)

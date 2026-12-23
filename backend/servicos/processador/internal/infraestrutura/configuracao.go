@@ -27,6 +27,8 @@ type Configuracao struct {
 	TempoMaximoFfmpeg  time.Duration
 	PastaTrabalho      string
 	PortaHttp          string
+	// EnderecoRastreamento vazio desliga o rastreamento.
+	EnderecoRastreamento string
 }
 
 // LerConfiguracao falha com a lista de todas as variaveis com problema.
@@ -44,10 +46,11 @@ func LerConfiguracao() (Configuracao, error) {
 			ChaveSecreta: leitor.LerTextoObrigatorio("CHAVE_SECRETA_ARMAZENAMENTO"),
 			Bucket:       leitor.LerTextoOuPadrao("BUCKET_ARMAZENAMENTO", bucketPadrao),
 		},
-		DuracaoMaximaVideo: leitor.LerDuracaoOuPadrao("DURACAO_MAXIMA_VIDEO", duracaoMaximaVideoPadrao),
-		TempoMaximoFfmpeg:  leitor.LerDuracaoOuPadrao("TEMPO_MAXIMO_FFMPEG", tempoMaximoFfmpegPadrao),
-		PastaTrabalho:      leitor.LerTextoOuPadrao("PASTA_TRABALHO", os.TempDir()),
-		PortaHttp:          leitor.LerTextoOuPadrao("PORTA_HTTP", portaHttpPadrao),
+		DuracaoMaximaVideo:   leitor.LerDuracaoOuPadrao("DURACAO_MAXIMA_VIDEO", duracaoMaximaVideoPadrao),
+		TempoMaximoFfmpeg:    leitor.LerDuracaoOuPadrao("TEMPO_MAXIMO_FFMPEG", tempoMaximoFfmpegPadrao),
+		PastaTrabalho:        leitor.LerTextoOuPadrao("PASTA_TRABALHO", os.TempDir()),
+		PortaHttp:            leitor.LerTextoOuPadrao("PORTA_HTTP", portaHttpPadrao),
+		EnderecoRastreamento: leitor.LerEnderecoHttpOpcional("ENDERECO_RASTREAMENTO"),
 	}
 	if erro := leitor.Erro(); erro != nil {
 		return Configuracao{}, erro

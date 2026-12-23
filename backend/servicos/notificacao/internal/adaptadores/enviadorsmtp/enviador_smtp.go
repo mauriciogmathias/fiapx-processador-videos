@@ -15,6 +15,7 @@ import (
 	"net/textproto"
 	"time"
 
+	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/rastreamento"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/servicos/notificacao/internal/dominio"
 )
 
@@ -55,7 +56,9 @@ func NovoEnviadorSmtp(configuracao Configuracao, registrador *slog.Logger, obter
 }
 
 // Enviar so devolve nil depois de o servidor SMTP aceitar a mensagem.
-func (enviador *EnviadorSmtp) Enviar(contexto context.Context, email dominio.Email) error {
+func (enviador *EnviadorSmtp) Enviar(contexto context.Context, email dominio.Email) (erroFinal error) {
+	contexto, trecho := rastreamento.IniciarTrecho(contexto, rastreamento.Interno, "enviar o e-mail pelo SMTP", nil)
+	defer func() { trecho.Encerrar(erroFinal != nil, nil) }()
 	mensagem, erro := montarMensagem(enviador.configuracao.Remetente, email, enviador.obterAgora())
 	if erro != nil {
 		return erro
@@ -69,7 +72,7 @@ func (enviador *EnviadorSmtp) Enviar(contexto context.Context, email dominio.Ema
 	}
 	// O e-mail ja foi aceito: um erro na despedida nao pode provocar um segundo envio.
 	if erro := cliente.Quit(); erro != nil {
-		enviador.registrador.Warn("falha ao encerrar a conversa com o servidor SMTP; o e-mail ja foi aceito", "erro", errors.Join(erro, cliente.Close()))
+		enviador.registrador.WarnContext(contexto, "falha ao encerrar a conversa com o servidor SMTP; o e-mail ja foi aceito", "erro", errors.Join(erro, cliente.Close()))
 	}
 	return nil
 }
