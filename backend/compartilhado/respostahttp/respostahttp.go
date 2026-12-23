@@ -44,14 +44,14 @@ func (escritor *Escritor) EscreverErro(escritorResposta http.ResponseWriter, cod
 
 // EscreverErroInterno registra a causa no log e devolve ao cliente so uma mensagem generica.
 func (escritor *Escritor) EscreverErroInterno(escritorResposta http.ResponseWriter, requisicao *http.Request, causa error) {
-	escritor.registrador.Error("erro interno", "metodo", requisicao.Method, "caminho", requisicao.URL.Path, "erro", causa)
+	escritor.registrador.ErrorContext(requisicao.Context(), "erro interno", "metodo", requisicao.Method, "caminho", requisicao.URL.Path, "erro", causa)
 	escritor.EscreverErro(escritorResposta, http.StatusInternalServerError, CodigoErroInterno, mensagemErroInterno)
 }
 
 // EscreverErroIndisponivel responde 503 quando uma dependencia esta fora do ar e vale tentar de
 // novo; a causa vai so para o log.
 func (escritor *Escritor) EscreverErroIndisponivel(escritorResposta http.ResponseWriter, requisicao *http.Request, codigo string, mensagem string, causa error) {
-	escritor.registrador.Warn("dependencia indisponivel", "metodo", requisicao.Method, "caminho", requisicao.URL.Path, "erro", causa)
+	escritor.registrador.WarnContext(requisicao.Context(), "dependencia indisponivel", "metodo", requisicao.Method, "caminho", requisicao.URL.Path, "erro", causa)
 	escritor.EscreverErro(escritorResposta, http.StatusServiceUnavailable, codigo, mensagem)
 }
 
@@ -69,10 +69,10 @@ func (escritor *Escritor) TransmitirConteudo(escritorResposta http.ResponseWrite
 	escritorResposta.WriteHeader(http.StatusOK)
 	if requisicao.Method != http.MethodHead {
 		if _, erro := io.Copy(escritorResposta, conteudo); erro != nil {
-			escritor.registrador.Warn("falha ao transmitir o conteudo", "caminho", requisicao.URL.Path, "erro", erro)
+			escritor.registrador.WarnContext(requisicao.Context(), "falha ao transmitir o conteudo", "caminho", requisicao.URL.Path, "erro", erro)
 		}
 	}
 	if erro := conteudo.Close(); erro != nil {
-		escritor.registrador.Warn("falha ao fechar o conteudo transmitido", "caminho", requisicao.URL.Path, "erro", erro)
+		escritor.registrador.WarnContext(requisicao.Context(), "falha ao fechar o conteudo transmitido", "caminho", requisicao.URL.Path, "erro", erro)
 	}
 }

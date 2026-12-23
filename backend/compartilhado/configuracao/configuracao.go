@@ -61,7 +61,16 @@ func (leitor *LeitorVariaveis) LerInteiroPositivoOuPadrao(nomeVariavel string, v
 // LerEnderecoHttpObrigatorio aceita so um endereco http ou https completo e o devolve sem a barra
 // final, para quem monta um link so acrescentar o caminho.
 func (leitor *LeitorVariaveis) LerEnderecoHttpObrigatorio(nomeVariavel string) string {
-	endereco := leitor.LerTextoObrigatorio(nomeVariavel)
+	if leitor.LerTextoObrigatorio(nomeVariavel) == "" {
+		return ""
+	}
+	return leitor.LerEnderecoHttpOpcional(nomeVariavel)
+}
+
+// LerEnderecoHttpOpcional segue as regras de LerEnderecoHttpObrigatorio e devolve vazio para a variavel
+// ausente.
+func (leitor *LeitorVariaveis) LerEnderecoHttpOpcional(nomeVariavel string) string {
+	endereco := os.Getenv(nomeVariavel)
 	if endereco == "" {
 		return ""
 	}

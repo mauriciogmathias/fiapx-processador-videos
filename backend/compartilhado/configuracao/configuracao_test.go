@@ -94,3 +94,21 @@ func TestLeitorVariaveis(t *testing.T) {
 		}
 	})
 }
+
+func TestLerEnderecoHttpOpcional(t *testing.T) {
+	t.Run("deve devolver vazio, sem erro, para a variavel ausente", func(t *testing.T) {
+		t.Setenv("ENDERECO_TESTE", "")
+		var leitor LeitorVariaveis
+		if endereco := leitor.LerEnderecoHttpOpcional("ENDERECO_TESTE"); endereco != "" || leitor.Erro() != nil {
+			t.Fatalf("endereco=%q erro=%v", endereco, leitor.Erro())
+		}
+	})
+	t.Run("deve recusar um endereco invalido", func(t *testing.T) {
+		t.Setenv("ENDERECO_TESTE", "jaeger:4318")
+		var leitor LeitorVariaveis
+		leitor.LerEnderecoHttpOpcional("ENDERECO_TESTE")
+		if erro := leitor.Erro(); erro == nil || !strings.Contains(erro.Error(), "ENDERECO_TESTE") {
+			t.Fatalf("esperava erro do endereco, recebeu %v", erro)
+		}
+	})
+}
