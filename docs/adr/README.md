@@ -27,5 +27,6 @@ Se uma decisão aceita mudar, um novo ADR a substitui, e o antigo passa a ter o 
 | [0019](0019-identificador-ed25519-no-jwt.md) | Identificador `Ed25519` no cabeçalho do JWT | Aceita |
 | [0020](0020-recuperacao-de-senha-por-link.md) | Recuperação de senha por link no e-mail | Aceita |
 | [0021](0021-metricas-com-prometheus-e-grafana.md) | Métricas com Prometheus e Grafana | Aceita |
+| [0022](0022-rastreamento-com-opentelemetry-e-jaeger.md) | Rastreamento entre os serviços com OpenTelemetry e Jaeger | Aceita |
 
 A escala automática (KEDA ou HPA, DP08) ganha um ADR quando for decidida, no início da etapa do Kubernetes.

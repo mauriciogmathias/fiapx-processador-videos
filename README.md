@@ -13,7 +13,7 @@ Este projeto é a evolução de um protótipo monolítico, reconstruído com mic
 - **Dados:** PostgreSQL (persistência), Redis (cache) e SeaweedFS (armazenamento de objetos compatível com S3, para os vídeos e os arquivos `.zip`).
 - **Interface:** página web em HTML, CSS e JavaScript.
 - **Infraestrutura:** Docker Compose para desenvolvimento e Kubernetes (kind) para demonstração da escala automática.
-- **Monitoramento:** Prometheus e Grafana.
+- **Monitoramento:** Prometheus e Grafana para as métricas, OpenTelemetry e Jaeger para o caminho de cada vídeo.
 - **CI/CD:** GitHub Actions.
 
 As decisões de projeto, com as alternativas avaliadas, estão nos [ADRs](docs/adr/README.md).
@@ -58,6 +58,7 @@ Abra http://localhost:8080, crie uma conta e envie um vídeo. Os e-mails aparece
 | Serviço de notificação | sem porta publicada: só consome a fila | Envia os e-mails: vídeo pronto, erro no vídeo e link de senha nova ([eventos](docs/contratos/eventos.md)). O e-mail aparece no Mailpit |
 | Grafana | http://127.0.0.1:3000 | Painel com vídeos, filas, tempos e e-mails. Usuário `admin`, senha em `SENHA_GRAFANA` no `.env` |
 | Prometheus | http://127.0.0.1:9090 | Coleta e guarda as [métricas](docs/contratos/metricas.md) dos serviços e das filas |
+| Jaeger | http://127.0.0.1:16686 | Linha do tempo de cada vídeo pelos serviços. Escolha o serviço `videos` e busque por `idVideo=<identificador>` em *Attributes*, ou cole em *Lookup by Trace ID* o `idRastro` de uma linha de log ([ADR 0022](docs/adr/0022-rastreamento-com-opentelemetry-e-jaeger.md)) |
 
 Para parar: `docker compose down`. Para apagar também os dados: `docker compose down --volumes`.
 
@@ -115,6 +116,7 @@ export ENDERECO_REDIS_TESTES=127.0.0.1:6379
 export URL_SERVICO_AUTENTICACAO=http://127.0.0.1:8080
 export URL_SERVICO_VIDEOS=http://127.0.0.1:8080
 export URL_MAILPIT_TESTES=http://127.0.0.1:8025
+export URL_JAEGER_TESTES=http://127.0.0.1:16686
 go test -cover ./...
 ```
 

@@ -72,6 +72,7 @@ erDiagram
         jsonb conteudo "envelope completo"
         timestamptz criado_em
         timestamptz publicado_em "vazio enquanto pendente"
+        text contexto_rastro "traceparent do W3C, opcional"
     }
 ```
 
@@ -84,6 +85,7 @@ erDiagram
 | Índice `(id_usuario, recebido_em DESC)` | Listagem do usuário |
 | Índice parcial em `finalizado_em`, onde `arquivos_expirados_em` é nulo | Busca da limpeza periódica |
 | Índice parcial em `criado_em`, onde `publicado_em` é nulo | Busca do publicador da outbox |
+| `contexto_rastro` | Posição no rastro de quando o evento foi gravado, para a publicação continuar nele ([ADR 0022](../adr/0022-rastreamento-com-opentelemetry-e-jaeger.md)) |
 | Linhas da outbox já publicadas | Apagadas pela limpeza periódica depois do prazo de retenção, para a tabela não crescer sem limite |
 
 O registro do vídeo e o evento da outbox são gravados na mesma transação. O publicador busca os pendentes com `FOR UPDATE SKIP LOCKED`, para várias réplicas publicarem sem disputar as mesmas linhas.

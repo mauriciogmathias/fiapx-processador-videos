@@ -75,6 +75,7 @@ Isso atualiza as policies e cria o que falta. Uma fila que já existe mantém os
 
 - Toda mensagem é publicada no exchange `fiapx.eventos` com a chave de roteamento igual ao `tipo` do envelope, usando o endereço AMQP 1.0 `/exchanges/fiapx.eventos/<tipo>`.
 - A mensagem é durável, tem `message-id` igual ao `idEvento` e `content-type` igual a `application/json`.
+- A propriedade de aplicação `traceparent`, no formato do W3C Trace Context, continua o rastro do vídeo no serviço que consome ([ADR 0022](../adr/0022-rastreamento-com-opentelemetry-e-jaeger.md)). É opcional: sem ela, a mensagem é tratada do mesmo jeito, num rastro novo.
 - Só o resultado `accepted` do broker conta como publicada. `released` (não chegou a nenhuma fila) e `rejected` são falhas: o serviço de vídeos mantém o evento pendente na outbox, e o processador devolve a mensagem de entrada marcando falha.
 
 ## Envelope
