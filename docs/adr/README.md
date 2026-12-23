@@ -7,7 +7,7 @@ Se uma decisão aceita mudar, um novo ADR a substitui, e o antigo passa a ter o 
 | ADR | Decisão | Status |
 |---|---|---|
 | [0001](0001-microsservicos-em-go.md) | Microsserviços em Go, priorizando a biblioteca padrão | Aceita |
-| [0002](0002-interface-web-sem-frameworks.md) | Interface web em HTML, CSS e JavaScript puros | Aceita |
+| [0002](0002-interface-web-sem-frameworks.md) | Interface web em HTML, CSS e JavaScript puros | Aceita, revisada em 23/12/2026 |
 | [0003](0003-mensageria-sem-perda-de-pedidos.md) | RabbitMQ com filas quorum, outbox e confirmação de publicação | Aceita, com novas tentativas substituídas pela 0018 |
 | [0004](0004-maquina-de-estados-e-idempotencia.md) | Máquina de estados só para a frente e idempotência por serviço | Aceita |
 | [0005](0005-armazenamento-de-objetos-minio.md) | MinIO para vídeos e zips | Substituída pela 0017 |

@@ -47,6 +47,7 @@ Convenções do time para todo código, teste, commit e Pull Request deste repos
 ## Interface web
 
 - HTML, CSS e JavaScript puros (módulos ES), sem frameworks nem bibliotecas.
+- Em `frontend/pagina/scripts/`, `regras/` guarda as regras e o estado, sem tocar na tela nem chamar a API; `tela/` desenha e lê a página; `servico.js` é o único que chama a API; `principal.js` liga as partes. Só `frontend/pagina/` é publicada pelo nginx.
 - Design system próprio em CSS (variáveis de cores, tipografia e espaçamentos, e componentes reutilizáveis), usado em todas as telas.
 - Nunca injete texto vindo do servidor ou do usuário com `innerHTML`; use `textContent` e criação de elementos.
 
@@ -102,6 +103,7 @@ As regras abaixo são a forma de escrever o código, não funcionalidades à par
   - todos os testes: `go test ./...`
   - com cobertura: `go test -cover ./...`
   - um subteste: `go test ./internal/casosdeuso -run 'TestEnviarVideo/deve_rejeitar_video_maior_que_o_limite_de_tamanho'` (no `-run`, os espaços do nome viram `_`)
+- Página: as regras (`frontend/pagina/scripts/regras/`) e a comunicação com a API (`servico.js`) têm testes em `frontend/testes/`, com o `node:test`, sem pacotes. O README mostra o comando.
 - Testes de integração usam o pacote `backend/compartilhado/bancodedados/bancodetestes`, que cria um schema temporário por teste; sem a variável `URL_BANCO_TESTES`, eles são pulados. Testes ponta a ponta ficam em `backend/servicos/<servico>/testes/` e chamam o serviço rodando no compose. O README mostra como rodar os dois.
 
 ## Branches

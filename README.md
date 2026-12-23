@@ -23,7 +23,7 @@ As decisões de projeto, com as alternativas avaliadas, estão nos [ADRs](docs/a
 | Pasta | Conteúdo |
 |---|---|
 | [`backend/`](backend) | Tudo o que é Go: os quatro serviços em `servicos/`, o módulo `compartilhado/` e a configuração do lint |
-| [`frontend/`](frontend) | A página web, em HTML, CSS e JavaScript puros |
+| [`frontend/`](frontend) | A página web, em HTML, CSS e JavaScript puros (`pagina/`), e os testes dela (`testes/`) |
 | [`infra/`](infra) | O que serve às duas partes: criação do banco, filas do RabbitMQ, script do `.env` e verificações |
 | [`docs/`](docs) | Arquitetura, decisões e contratos |
 
@@ -46,7 +46,7 @@ Abra http://localhost:8080, crie uma conta e envie um vídeo. Os e-mails aparece
 
 | Componente | Endereço nesta máquina | Uso |
 |---|---|---|
-| nginx | http://localhost:8080 | Única entrada da aplicação: entrega a página de `frontend/` e encaminha a API |
+| nginx | http://localhost:8080 | Única entrada da aplicação: entrega a página de `frontend/pagina/` e encaminha a API |
 | PostgreSQL 18 | `127.0.0.1:5432`, banco `fiapx` | Um schema e um usuário por serviço |
 | RabbitMQ 4.4 | `127.0.0.1:5672` (AMQP) e http://127.0.0.1:15672 (painel) | Usuário e senha no `.env` |
 | Redis 8 | `127.0.0.1:6379` | Cache da listagem, com senha |
@@ -117,6 +117,12 @@ go test -cover ./...
 ```
 
 Os testes ponta a ponta passam pelo nginx e contam no limite de tentativas de login. Antes de repetir os de autenticação, espere uns 2 minutos, senão eles recebem `429`.
+
+Os testes da página usam o executor de testes do próprio Node, sem instalar pacotes. A partir da raiz do repositório:
+
+```sh
+docker run --rm --volume "$PWD/frontend:/frontend:ro" --workdir /frontend node:26.15.1-alpine3.25 node --test
+```
 
 ### Endereço da página nos e-mails
 
