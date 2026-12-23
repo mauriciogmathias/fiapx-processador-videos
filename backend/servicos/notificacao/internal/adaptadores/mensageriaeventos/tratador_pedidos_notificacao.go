@@ -24,7 +24,7 @@ const (
 	// a fila. Precisa ser maior que o tempo maximo do SMTP: se acabasse logo depois do envio, o
 	// registro falharia e o e-mail sairia de novo.
 	tempoMaximoTratamento = 30 * time.Second
-	// caminhoPaginaVideos e a tela Meus videos (frontend/scripts/principal.js).
+	// caminhoPaginaVideos e a tela Meus videos (frontend/pagina/scripts/principal.js).
 	caminhoPaginaVideos = "/#/videos"
 )
 

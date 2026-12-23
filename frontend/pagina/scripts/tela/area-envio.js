@@ -1,4 +1,4 @@
-import { textoSoltar } from './textos.js';
+import { textoSoltar } from '../regras/textos.js';
 
 const seletor = document.querySelector('[data-seletor-arquivos]');
 const areaSoltar = document.querySelector('[data-area-soltar]');

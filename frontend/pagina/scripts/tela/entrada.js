@@ -1,16 +1,9 @@
+import { conferirEmail, conferirNomeUsuario, conferirPreenchido, conferirSenha } from '../regras/conferencias.js';
+import { textosConferencia, textosPagina } from '../regras/textos.js';
 import { limparAviso, mostrarAviso } from './avisos.js';
 import { estaOcupado, liberar, ocupar } from './botoes.js';
-import {
-  conferirEmail,
-  conferirNomeUsuario,
-  conferirPreenchido,
-  conferirSenha,
-  esconderSenha,
-  limparErro,
-  mostrarErros,
-} from './campos.js';
+import { esconderSenha, limparErro, mostrarErros } from './campos.js';
 import { mostrarTela } from './telas.js';
-import { textosConferencia, textosPagina } from './textos.js';
 
 const formularioDe = (tela) => document.querySelector(`[data-tela="${tela}"] form`);
 const campo = (id) => document.getElementById(id);

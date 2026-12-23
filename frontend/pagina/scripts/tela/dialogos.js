@@ -1,6 +1,7 @@
+import { conferirPreenchido } from '../regras/conferencias.js';
+import { textoContinuarEnvios, textoSairComEnvios, textosConferencia, textosPagina } from '../regras/textos.js';
 import { liberar, ocupar, estaOcupado } from './botoes.js';
-import { conferirPreenchido, esconderSenha, limparErro, mostrarErros } from './campos.js';
-import { textoContinuarEnvios, textoSairComEnvios, textosConferencia, textosPagina } from './textos.js';
+import { esconderSenha, limparErro, mostrarErros } from './campos.js';
 
 const dialogoSair = document.getElementById('dialogo-sair');
 const dialogoSessao = document.getElementById('dialogo-sessao');

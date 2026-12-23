@@ -1,5 +1,3 @@
-import { textosConferencia } from './textos.js';
-
 export function mostrarErro(campo, texto) {
   const erro = document.getElementById(`${campo.id}-erro`);
   campo.setAttribute('aria-invalid', 'true');
@@ -21,23 +19,6 @@ export function mostrarErros(erros) {
   comErro.forEach(([campo, texto]) => mostrarErro(campo, texto));
   comErro[0]?.[0].focus();
   return comErro.length > 0;
-}
-
-export function conferirPreenchido(valor, textoVazio) {
-  return valor ? '' : textoVazio;
-}
-
-export function conferirNomeUsuario(valor) {
-  return /^[a-z0-9._-]{3,30}$/.test(valor) ? '' : textosConferencia.nomeInvalido;
-}
-
-export function conferirEmail(valor) {
-  return /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(valor) ? '' : textosConferencia.emailInvalido;
-}
-
-export function conferirSenha(valor) {
-  const quantidade = [...valor].length;
-  return quantidade >= 8 && quantidade <= 128 ? '' : textosConferencia.senhaInvalida;
 }
 
 export function esconderSenha(campo) {

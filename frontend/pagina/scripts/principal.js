@@ -1,36 +1,35 @@
+import { criarFilaEnvios } from './regras/fila-envios.js';
+import { criarItens } from './regras/itens.js';
+import { textosPagina } from './regras/textos.js';
 import * as servico from './servico.js';
-import { abrirSeletor, iniciarAreaEnvio } from './area-envio.js';
-import { estaOcupado, liberar, ocupar } from './botoes.js';
-import { iniciarCampos } from './campos.js';
-import { confirmarSaida, iniciarDialogos, pedirSenhaDeNovo } from './dialogos.js';
-import { avisarEmEntrar, iniciarEntrada, limparEntradas } from './entrada.js';
+import { abrirSeletor, iniciarAreaEnvio } from './tela/area-envio.js';
+import { estaOcupado, liberar, ocupar } from './tela/botoes.js';
+import { iniciarCampos } from './tela/campos.js';
+import { confirmarSaida, iniciarDialogos, pedirSenhaDeNovo } from './tela/dialogos.js';
+import { avisarEmEntrar, iniciarEntrada, limparEntradas } from './tela/entrada.js';
 import {
-  acrescentarArquivos,
-  avisarConexao,
-  continuarEnvios,
-  enviarProximos,
-  iniciarEnvios,
-  interromper,
-  interromperTodos,
-  pausarEnvios,
-  tentarDeNovo,
-} from './envios.js';
-import {
-  aoAgirNaLista,
   avisarFalha,
   desenharItem,
-  enviosPendentes,
+  desenharNoTopo,
   esvaziarLista,
-  listaCarregada,
+  iniciarLista,
   receberVideos,
   removerItem,
-  temVideoEmAndamento,
-} from './lista-videos.js';
-import { mostrarTela, telaAtual } from './telas.js';
-import { textosPagina } from './textos.js';
+} from './tela/lista-videos.js';
+import { mostrarTela, telaAtual } from './tela/telas.js';
 
 const INTERVALO_DA_LISTA = 5000;
 const telasDeEntrada = ['entrar', 'criar-conta', 'esqueci-senha'];
+
+const itens = criarItens();
+const fila = criarFilaEnvios({
+  itens,
+  servico,
+  aoAcrescentar: desenharNoTopo,
+  aoMudar: desenharItem,
+  aoReceber: atualizarLista,
+  aoTerminarSessao: terminarSessao,
+});
 
 let sessao = null;
 let tratandoSessao = false;
@@ -40,7 +39,7 @@ let buscando = false;
 const codigoDoLink = () => location.hash.match(/^#\/nova-senha\/(.+)$/)?.[1];
 
 function seguirEndereco() {
-  if (codigoDoLink() && enviosPendentes().length === 0) {
+  if (codigoDoLink() && itens.enviosPendentes().length === 0) {
     limparEntradas();
     mostrarTela('senha-nova');
     return;
@@ -67,7 +66,7 @@ async function atualizarLista() {
   try {
     const videos = await servico.listarVideos();
     if (sessao === sessaoDaBusca) receberVideos(videos);
-    avisarConexao();
+    fila.avisarConexao();
   } catch (erro) {
     if (erro.codigo === 'sessao') {
       void terminarSessao();
@@ -78,7 +77,7 @@ async function atualizarLista() {
   } finally {
     buscando = false;
   }
-  if (sessao && (repetir || !listaCarregada() || temVideoEmAndamento() || enviosPendentes().length)) {
+  if (sessao && (repetir || !itens.estaoCarregados() || itens.temVideoEmAndamento() || itens.enviosPendentes().length)) {
     clearTimeout(proximaAtualizacao);
     proximaAtualizacao = setTimeout(atualizarLista, INTERVALO_DA_LISTA);
   }
@@ -89,13 +88,13 @@ function comecarSessao(novaSessao) {
   document.querySelector('[data-nome-usuario]').lastChild.textContent = sessao.nomeUsuario;
   limparEntradas();
   esvaziarLista();
-  continuarEnvios();
+  fila.continuar();
   mudarEndereco('#/videos');
   void atualizarLista();
 }
 
 function encerrarSessao() {
-  interromperTodos();
+  fila.interromperTodos();
   clearTimeout(proximaAtualizacao);
   sessao = null;
   servico.sair();
@@ -107,13 +106,13 @@ function encerrarSessao() {
 async function terminarSessao() {
   if (tratandoSessao || !sessao) return;
   tratandoSessao = true;
-  pausarEnvios();
-  const quantidade = enviosPendentes().length;
+  fila.pausar();
+  const quantidade = itens.enviosPendentes().length;
   if (quantidade) {
     const entrou = await pedirSenhaDeNovo({ nomeUsuario: sessao.nomeUsuario, quantidade, entrar: servico.entrar });
     tratandoSessao = false;
     if (entrou) {
-      continuarEnvios();
+      fila.continuar();
       void atualizarLista();
     } else {
       encerrarSessao();
@@ -126,7 +125,7 @@ async function terminarSessao() {
 }
 
 async function sair() {
-  const quantidade = enviosPendentes().length;
+  const quantidade = itens.enviosPendentes().length;
   if (quantidade && !(await confirmarSaida(quantidade))) return;
   encerrarSessao();
 }
@@ -154,13 +153,13 @@ async function baixar(item, botao) {
 
 const acoesDaLista = {
   cancelar: (item) => {
-    interromper(item);
+    fila.interromper(item);
     removerItem(item.chave);
-    enviarProximos();
+    fila.enviarProximos();
   },
   remover: (item) => removerItem(item.chave),
   'tentar-de-novo': (item) => {
-    tentarDeNovo(item);
+    fila.tentarDeNovo(item);
     /* Sem conexao, e a lista que percebe a volta e libera a fila. */
     void atualizarLista();
   },
@@ -171,22 +170,21 @@ const acoesDaLista = {
 iniciarCampos();
 iniciarDialogos();
 iniciarEntrada({ servico, aoEntrar: comecarSessao, aoTrocarSenha: encerrarSessao, codigoDoLink });
-iniciarEnvios({ servico, aoTerminarSessao: terminarSessao, aoReceber: atualizarLista });
+iniciarLista({ itens, aoAgir: (acao, item, botao) => acoesDaLista[acao](item, botao) });
 iniciarAreaEnvio({
   podeReceber: () => telaAtual() === 'videos' && !document.querySelector('dialog[open]'),
   aoEscolher: (arquivos) => {
-    acrescentarArquivos(arquivos);
+    fila.acrescentar(arquivos);
     void atualizarLista();
   },
 });
-aoAgirNaLista((acao, item, botao) => acoesDaLista[acao](item, botao));
 document.querySelector('[data-acao="sair"]').addEventListener('click', sair);
 document.querySelectorAll('.formulario-caminhos a').forEach((caminho) => {
   caminho.addEventListener('click', limparEntradas);
 });
 window.addEventListener('hashchange', seguirEndereco);
 window.addEventListener('beforeunload', (evento) => {
-  if (enviosPendentes().length) evento.preventDefault();
+  if (itens.enviosPendentes().length) evento.preventDefault();
 });
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) void atualizarLista();
