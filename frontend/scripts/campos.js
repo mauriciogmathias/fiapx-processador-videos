@@ -32,7 +32,7 @@ export function conferirNomeUsuario(valor) {
 }
 
 export function conferirEmail(valor) {
-  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(valor) ? '' : textosConferencia.emailInvalido;
+  return /^[^\s@]+@[^\s@.]+(?:\.[^\s@.]+)+$/.test(valor) ? '' : textosConferencia.emailInvalido;
 }
 
 export function conferirSenha(valor) {

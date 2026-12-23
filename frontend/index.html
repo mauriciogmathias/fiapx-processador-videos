@@ -181,7 +181,8 @@
         <p class="area-envio-limites" id="limites-envio">Até 500 MB e 10 minutos cada, em .mp4, .avi, .mov, .mkv, .wmv, .flv ou .webm.</p>
       </div>
       <button type="button" class="botao botao-principal" aria-describedby="limites-envio" data-acao="escolher-videos">Escolher vídeos</button>
-      <input type="file" accept=".mp4,.avi,.mov,.mkv,.wmv,.flv,.webm" multiple hidden data-seletor-arquivos>
+      <label for="seletor-arquivos" hidden>Vídeos para enviar</label>
+      <input type="file" id="seletor-arquivos" accept=".mp4,.avi,.mov,.mkv,.wmv,.flv,.webm" multiple hidden data-seletor-arquivos>
     </section>
     <section aria-labelledby="titulo-lista">
       <div class="cabecalho-lista">

@@ -70,7 +70,7 @@ async function atualizarLista() {
     avisarConexao();
   } catch (erro) {
     if (erro.codigo === 'sessao') {
-      terminarSessao();
+      void terminarSessao();
     } else {
       avisarFalha(erro.message);
       repetir = true;
@@ -91,7 +91,7 @@ function comecarSessao(novaSessao) {
   esvaziarLista();
   continuarEnvios();
   mudarEndereco('#/videos');
-  atualizarLista();
+  void atualizarLista();
 }
 
 function encerrarSessao() {
@@ -114,7 +114,7 @@ async function terminarSessao() {
     tratandoSessao = false;
     if (entrou) {
       continuarEnvios();
-      atualizarLista();
+      void atualizarLista();
     } else {
       encerrarSessao();
     }
@@ -138,7 +138,7 @@ async function baixar(item, botao) {
     await servico.baixarZip({ id: item.video.id });
   } catch (erro) {
     if (erro.codigo === 'sessao') {
-      terminarSessao();
+      void terminarSessao();
     } else if (erro.codigo === 'zip-vencido') {
       item.video = { ...item.video, arquivoExpirado: true, textoPrazo: erro.message };
       desenharItem(item);
@@ -162,7 +162,7 @@ const acoesDaLista = {
   'tentar-de-novo': (item) => {
     tentarDeNovo(item);
     /* Sem conexao, e a lista que percebe a volta e libera a fila. */
-    atualizarLista();
+    void atualizarLista();
   },
   'enviar-outro-video': abrirSeletor,
   baixar,
@@ -176,7 +176,7 @@ iniciarAreaEnvio({
   podeReceber: () => telaAtual() === 'videos' && !document.querySelector('dialog[open]'),
   aoEscolher: (arquivos) => {
     acrescentarArquivos(arquivos);
-    atualizarLista();
+    void atualizarLista();
   },
 });
 aoAgirNaLista((acao, item, botao) => acoesDaLista[acao](item, botao));
@@ -189,7 +189,7 @@ window.addEventListener('beforeunload', (evento) => {
   if (enviosPendentes().length) evento.preventDefault();
 });
 document.addEventListener('visibilitychange', () => {
-  if (!document.hidden) atualizarLista();
+  if (!document.hidden) void atualizarLista();
 });
 
 const sessaoGuardada = servico.retomarSessao();

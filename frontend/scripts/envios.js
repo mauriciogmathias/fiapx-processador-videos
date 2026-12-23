@@ -77,7 +77,7 @@ function enviarProximos() {
   let livres = ENVIOS_AO_MESMO_TEMPO - enviosPendentes().filter(({ envio }) => envio.estado === 'enviando').length;
   for (const item of enviosProntos().reverse()) {
     if (livres-- <= 0) break;
-    enviar(item);
+    void enviar(item);
   }
 }
 
