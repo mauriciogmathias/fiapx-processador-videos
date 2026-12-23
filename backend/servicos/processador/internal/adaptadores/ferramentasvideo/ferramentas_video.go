@@ -25,6 +25,10 @@ const (
 	modeloNomeFrame = "frame_%04d.png"
 	extensaoFrame   = ".png"
 	permissaoPasta  = 0o700
+	// 1 frame por segundo (RL07). O DVD e algumas cameras gravam com pixel que nao e quadrado: sem
+	// ajustar a largura, a imagem sairia achatada em quem ignora a proporcao anotada no PNG. O
+	// limite de 4 vezes e para o cabecalho invalido, que pediria uma imagem grande demais.
+	filtroFrames = "fps=1,scale=w=round(iw*clip(sar\\,1/4\\,4)):h=ih,setsar=1"
 	// Basta para o log explicar a falha sem guardar milhares de linhas de um video corrompido.
 	tamanhoMaximoSaidaErro = 4096
 	// Depois de matar o processo pelo tempo maximo, espera no maximo isto pelo fim das saidas.
@@ -103,7 +107,7 @@ func (ferramentas *FerramentasVideo) ExtrairFrames(contexto context.Context, cam
 	}
 	_, erro := ferramentas.executar(contexto, ferramentas.configuracao.ComandoFfmpeg, ferramentas.configuracao.TempoMaximoExtracao,
 		"-nostdin", "-v", "error", "-f", informacoes.NomeDemultiplexador(), "-i", caminhoVideo,
-		"-vf", "fps=1", "-frames:v", strconv.Itoa(limiteFrames), filepath.Join(pastaFrames, modeloNomeFrame))
+		"-vf", filtroFrames, "-frames:v", strconv.Itoa(limiteFrames), filepath.Join(pastaFrames, modeloNomeFrame))
 	if erro != nil {
 		// Repetida: se a falha persistir, o limite de entregas leva o video a ERRO.
 		return nil, erro

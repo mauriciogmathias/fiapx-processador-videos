@@ -1,8 +1,10 @@
 package ferramentasvideo
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"image/png"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -55,6 +57,19 @@ func gerarArquivo(t *testing.T, nomeArquivo string, argumentos ...string) string
 func gerarVideo(t *testing.T, nomeArquivo string, duracao string) string {
 	t.Helper()
 	return gerarArquivo(t, nomeArquivo, "-f", "lavfi", "-i", strings.Replace(fonteVideoTeste, "%s", duracao, 1), "-pix_fmt", "yuv420p")
+}
+
+func lerTamanhoImagem(t *testing.T, caminho string) (int, int) {
+	t.Helper()
+	conteudo, erro := os.ReadFile(caminho)
+	if erro != nil {
+		t.Fatal(erro)
+	}
+	imagem, erro := png.DecodeConfig(bytes.NewReader(conteudo))
+	if erro != nil {
+		t.Fatalf("ler %s: %v", caminho, erro)
+	}
+	return imagem.Width, imagem.Height
 }
 
 // criarComandoFalso grava um script no lugar do ffprobe ou do ffmpeg, para simular o que eles nao
@@ -179,6 +194,32 @@ func TestExtrairFrames(t *testing.T) {
 			esperados := []string{filepath.Join(pastaFrames, "frame_0001.png"), filepath.Join(pastaFrames, "frame_0002.png"), filepath.Join(pastaFrames, "frame_0003.png")}
 			if erro != nil || strings.Join(caminhosFrames, ",") != strings.Join(esperados, ",") {
 				t.Errorf("%s: frames=%v erro=%v", extensao, caminhosFrames, erro)
+			}
+		}
+	})
+
+	t.Run("deve gerar a imagem na proporcao em que o video e exibido (RL07)", func(t *testing.T) {
+		casos := []struct {
+			nome, tamanhoGravado, proporcaoPixel string
+			largura, altura                      int
+		}{
+			{"pixel quadrado", "128x72", "1", 128, 72},
+			{"DVD 16:9, com pixel mais largo", "720x576", "64/45", 1024, 576},
+			{"DVD 4:3, com pixel mais estreito", "720x480", "8/9", 640, 480},
+			{"proporcao nao informada", "128x72", "0", 128, 72},
+			{"proporcao invalida, larga demais", "128x72", "50", 512, 72},
+			{"proporcao invalida, estreita demais", "128x72", "1/50", 32, 72},
+		}
+		for _, caso := range casos {
+			caminhoVideo := gerarArquivo(t, "video.mp4", "-f", "lavfi", "-i", "testsrc=duration=1:size="+caso.tamanhoGravado+":rate=10",
+				"-vf", "setsar="+caso.proporcaoPixel, "-pix_fmt", "yuv420p")
+			caminhosFrames, _, erro := extrair(t, caminhoVideo, 601)
+			if erro != nil || len(caminhosFrames) != 1 {
+				t.Errorf("%s: frames=%v erro=%v", caso.nome, caminhosFrames, erro)
+				continue
+			}
+			if largura, altura := lerTamanhoImagem(t, caminhosFrames[0]); largura != caso.largura || altura != caso.altura {
+				t.Errorf("%s: esperava %dx%d, recebeu %dx%d", caso.nome, caso.largura, caso.altura, largura, altura)
 			}
 		}
 	})
