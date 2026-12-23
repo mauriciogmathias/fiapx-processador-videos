@@ -12,6 +12,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"time"
@@ -30,6 +31,9 @@ const (
 	// ajustar a largura, a imagem sairia achatada em quem ignora a proporcao anotada no PNG. O
 	// limite de 4 vezes e para o cabecalho invalido, que pediria uma imagem grande demais.
 	filtroFrames = "fps=1,scale=w=round(iw*clip(sar\\,1/4\\,4)):h=ih,setsar=1"
+	// O PNG nao perde qualidade em nenhum nivel. O 1 gasta bem menos CPU que o padrao, e o arquivo fica
+	// ate uns 20% maior num video pesado (ADR 0018).
+	nivelCompressaoPng = "1"
 	// Basta para o log explicar a falha sem guardar milhares de linhas de um video corrompido.
 	tamanhoMaximoSaidaErro = 4096
 	// Depois de matar o processo pelo tempo maximo, espera no maximo isto pelo fim das saidas.
@@ -112,9 +116,13 @@ func (ferramentas *FerramentasVideo) ExtrairFrames(contexto context.Context, cam
 	if erro := os.Mkdir(pastaFrames, permissaoPasta); erro != nil {
 		return nil, fmt.Errorf("criar a pasta dos frames: %w", erro)
 	}
+	// Sem isto o ffmpeg abre uma thread por CPU da maquina, mesmo que o container so possa usar uma, e
+	// elas disputam a mesma CPU. O GOMAXPROCS respeita o limite do container, com no minimo 2.
+	quantidadeThreads := strconv.Itoa(runtime.GOMAXPROCS(0))
 	_, erro := ferramentas.executar(contexto, ferramentas.configuracao.ComandoFfmpeg, ferramentas.configuracao.TempoMaximoExtracao,
-		"-nostdin", "-v", "error", "-f", informacoes.NomeDemultiplexador(), "-i", caminhoVideo,
-		"-vf", filtroFrames, "-frames:v", strconv.Itoa(limiteFrames), filepath.Join(pastaFrames, modeloNomeFrame))
+		"-nostdin", "-v", "error", "-threads", quantidadeThreads, "-f", informacoes.NomeDemultiplexador(), "-i", caminhoVideo,
+		"-vf", filtroFrames, "-frames:v", strconv.Itoa(limiteFrames),
+		"-threads", quantidadeThreads, "-compression_level", nivelCompressaoPng, filepath.Join(pastaFrames, modeloNomeFrame))
 	if erro != nil {
 		// Repetida: se a falha persistir, o limite de entregas leva o video a ERRO.
 		return nil, erro
