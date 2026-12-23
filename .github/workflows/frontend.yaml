@@ -1,0 +1,41 @@
+name: Frontend
+
+# Testes das regras da pagina e da comunicacao com a API, com o executor de testes do proprio
+# Node, sem instalar pacotes. A pagina em si nao usa Node.
+on:
+  pull_request:
+    paths: &caminhos_frontend
+      - frontend/**
+      - .github/workflows/frontend.yaml
+  push:
+    branches: [develop, main]
+    paths: *caminhos_frontend
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    # Com bash explicito o GitHub liga o pipefail: uma falha antes do tee derruba o passo
+    shell: bash
+
+jobs:
+  testar:
+    name: Testa a pagina
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Baixa o codigo
+        uses: actions/checkout@v7.0.1
+
+      - name: Roda os testes e mostra a cobertura
+        run: |
+          {
+            echo '### Testes da pagina'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          docker run --rm --volume "$PWD/frontend:/frontend:ro" --workdir /frontend \
+            node:26.15.1-alpine3.25 \
+            node --test --experimental-test-coverage --test-coverage-include='pagina/**' \
+            | tee -a "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
