@@ -1,6 +1,6 @@
 # ADR 0008 — nginx como proxy reverso
 
-- **Status:** aceita em 14/12/2026; revisada em 22/12/2026, com os números do limite de tentativas, a nova consulta ao DNS e os logs sem o token
+- **Status:** aceita em 14/12/2026; revisada em 22/12/2026, com os números do limite de tentativas, a nova consulta ao DNS e os logs sem o token; e em 23/12/2026, com a página dentro da imagem
 - **Atende:** RF05, RT02, RL08, RL18 (DP05)
 - **Complementada por:** [ADR 0016](0016-controles-de-seguranca.md), que torna obrigatório o limite de tentativas de login e define os cabeçalhos de segurança
 
@@ -19,7 +19,7 @@ O sistema precisa de um ponto de entrada único que sirva a página, encaminhe c
 - limitar por IP as tentativas de login e de senha nova (`limit_req`, obrigatório pelo [ADR 0016](0016-controles-de-seguranca.md)): 10 por minuto, com folga de 20 seguidas;
 - consultar o DNS de novo a cada 2 s (`resolve`), porque um serviço recriado muda de endereço; o mesmo prazo vale depois de uma falha do DNS (`resolver_timeout`).
 
-No Kubernetes, roda como um Deployment comum.
+A página e a configuração vão dentro da imagem (`infra/proxy/Dockerfile`), que roda sem root. O compose usa essa mesma imagem, para testar o que é publicado. No Kubernetes, será um Deployment comum, com os endereços dos serviços ajustados ao DNS de lá.
 
 ## Alternativas consideradas
 
@@ -30,6 +30,7 @@ No Kubernetes, roda como um Deployment comum.
 ## Consequências
 
 - Nenhum código para o gateway, só configuração.
+- Uma mudança na página só aparece depois de construir a imagem de novo, o que leva poucos segundos.
 - Sem o buffering desligado, o nginx gravaria os 500 MB em disco antes de repassar.
 - Com o serviço de volta, o nginx o reencontra em até 2 s. Com 10 s, a página ficava mais de 4 s com erro depois de o serviço estar pronto. No Linux, sem o `resolver_timeout`, o erro durava até 30 s.
 - O log de acesso não guarda a consulta da URL, onde vai o token de download. O de erro guardaria, então nessas rotas ele fica desligado na prática (nível `emerg`).

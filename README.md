@@ -46,7 +46,7 @@ Abra http://localhost:8080, crie uma conta e envie um vídeo. Os e-mails aparece
 
 | Componente | Endereço nesta máquina | Uso |
 |---|---|---|
-| nginx | http://localhost:8080 | Única entrada da aplicação: entrega a página de `frontend/pagina/` e encaminha a API |
+| nginx | http://localhost:8080 | Única entrada da aplicação: entrega a página, que vai dentro da imagem, e encaminha a API |
 | PostgreSQL 18 | `127.0.0.1:5432`, banco `fiapx` | Um schema e um usuário por serviço |
 | RabbitMQ 4.4 | `127.0.0.1:5672` (AMQP) e http://127.0.0.1:15672 (painel) | Usuário e senha no `.env` |
 | Redis 8 | `127.0.0.1:6379` | Cache da listagem, com senha |
@@ -59,6 +59,8 @@ Abra http://localhost:8080, crie uma conta e envie um vídeo. Os e-mails aparece
 | Grafana | http://127.0.0.1:3000 | Painel com vídeos, filas, tempos e e-mails. Usuário `admin`, senha em `SENHA_GRAFANA` no `.env` |
 | Prometheus | http://127.0.0.1:9090 | Coleta e guarda as [métricas](docs/contratos/metricas.md) dos serviços e das filas |
 | Jaeger | http://127.0.0.1:16686 | Linha do tempo de cada vídeo pelos serviços. Escolha o serviço `videos` e busque por `idVideo=<identificador>` em *Attributes*, ou cole em *Lookup by Trace ID* o `idRastro` de uma linha de log ([ADR 0022](docs/adr/0022-rastreamento-com-opentelemetry-e-jaeger.md)) |
+
+Depois de mudar a página ou o nginx, construa a imagem de novo: `docker compose up --detach --wait --build nginx`.
 
 Para parar: `docker compose down`. Para apagar também os dados: `docker compose down --volumes`.
 
@@ -127,6 +129,20 @@ Os testes da página usam o executor de testes do próprio Node, sem instalar pa
 ```sh
 docker run --rm --volume "$PWD/frontend:/frontend:ro" --workdir /frontend node:26.15.1-alpine3.25 node --test
 ```
+
+Para medir o ffmpeg com um vídeo pesado de 10 minutos e 1 CPU, o que leva uns 3 minutos: `infra/testes/medir_ffmpeg.sh`.
+
+### Imagens publicadas
+
+Cada merge na `main` roda todas as verificações e publica as imagens no GitHub Container Registry, para Linux x64 e arm64:
+
+- `ghcr.io/mauriciogmathias/fiapx-autenticacao`
+- `ghcr.io/mauriciogmathias/fiapx-videos`
+- `ghcr.io/mauriciogmathias/fiapx-processador`
+- `ghcr.io/mauriciogmathias/fiapx-notificacao`
+- `ghcr.io/mauriciogmathias/fiapx-pagina` (nginx com a página)
+
+A tag `latest` é a última versão da `main`, e a `sha-<commit>` aponta sempre para o mesmo commit.
 
 ### Endereço da página nos e-mails
 
