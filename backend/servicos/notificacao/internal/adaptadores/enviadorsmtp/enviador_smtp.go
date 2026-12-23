@@ -91,7 +91,7 @@ func (enviador *EnviadorSmtp) conectar(contexto context.Context) (*smtp.Client, 
 		return nil, fmt.Errorf("definir o prazo da conexao SMTP: %w", errors.Join(erro, conexao.Close()))
 	}
 	// Em caso de erro, o NewClient ja fecha a conexao.
-	cliente, erro := smtp.NewClient(conexao, enviador.host)
+	cliente, erro := smtp.NewClient(conexao, enviador.host) // NOSONAR: o STARTTLS comeca numa conexao aberta, e o protegerComTls o exige antes do e-mail
 	if erro != nil {
 		return nil, fmt.Errorf("iniciar a conversa com o servidor SMTP: %w", erro)
 	}

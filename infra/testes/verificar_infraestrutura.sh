@@ -58,7 +58,7 @@ senha_do_servico() {
 
 usuario_usa_o_proprio_schema() {
     local nome_servico="$1"
-    [ "$(executar_sql_como "usuario_$nome_servico" "$(senha_do_servico "$nome_servico")" "SHOW search_path")" = "$nome_servico" ]
+    [[ "$(executar_sql_como "usuario_$nome_servico" "$(senha_do_servico "$nome_servico")" "SHOW search_path")" = "$nome_servico" ]]
 }
 
 usuario_cria_tabela_no_proprio_schema() {
@@ -155,7 +155,7 @@ requisitar_s3() {
 s3_responde_com_codigo() {
     local codigo_esperado="$1"
     shift
-    [ "$(requisitar_s3 "$@")" = "$codigo_esperado" ]
+    [[ "$(requisitar_s3 "$@")" = "$codigo_esperado" ]]
 }
 
 credencial_aplicacao() {
@@ -167,8 +167,8 @@ gravar_objeto_de_verificacao() {
 }
 
 objeto_de_verificacao_continua_gravado() {
-    [ "$(curl -fsS --aws-sigv4 "aws:amz:us-east-1:s3" --user "$(credencial_aplicacao)" \
-        "$endereco_s3/$nome_bucket/$chave_objeto_verificacao")" = "$conteudo_verificacao" ]
+    [[ "$(curl -fsS --aws-sigv4 "aws:amz:us-east-1:s3" --user "$(credencial_aplicacao)" \
+        "$endereco_s3/$nome_bucket/$chave_objeto_verificacao")" = "$conteudo_verificacao" ]]
 }
 
 apagar_objeto_de_verificacao() {
@@ -187,7 +187,7 @@ verificar_armazenamento() {
 # ---------- Redis ----------
 
 redis_responde_com_senha() {
-    [ "$(docker compose exec -T redis redis-cli ping)" = "PONG" ]
+    [[ "$(docker compose exec -T redis redis-cli ping)" = "PONG" ]]
 }
 
 redis_responde_sem_senha() {
@@ -224,7 +224,7 @@ verificar_mailpit() {
 # ---------- Persistencia (RF05) ----------
 
 responde_com_status() {
-    [ "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:8080$1")" = "$2" ]
+    [[ "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:8080$1")" = "$2" ]]
 }
 
 pagina_tem_politica_de_seguranca() {
@@ -249,7 +249,7 @@ criar_tabela_de_persistencia() {
 }
 
 linha_continua_no_banco() {
-    [ "$(executar_sql_como usuario_videos "$SENHA_BANCO_VIDEOS" "SELECT conteudo FROM verificacao_persistencia")" = "$conteudo_verificacao" ]
+    [[ "$(executar_sql_como usuario_videos "$SENHA_BANCO_VIDEOS" "SELECT conteudo FROM verificacao_persistencia")" = "$conteudo_verificacao" ]]
 }
 
 apagar_tabela_de_persistencia() {
@@ -283,7 +283,7 @@ verificar_mailpit
 verificar_nginx
 verificar_persistencia
 
-if [ "$quantidade_falhas" -gt 0 ]; then
+if [[ "$quantidade_falhas" -gt 0 ]]; then
     echo "$quantidade_falhas verificacao(oes) falharam."
     exit 1
 fi
