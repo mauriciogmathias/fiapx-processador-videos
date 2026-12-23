@@ -27,7 +27,7 @@ const (
 	tamanhoLoteOutboxPadrao         = 100
 	creditosConsumoPadrao           = 10
 	intervaloRetencaoPadrao         = time.Hour
-	// Maior que o tempo maximo de um envio (10 min): o objeto gravado ainda sem registro no banco
+	// Maior que o tempo maximo de um envio (30 min): o objeto gravado ainda sem registro no banco
 	// nao e confundido com um orfao.
 	margemObjetosOrfaosPadrao = time.Hour
 	tamanhoLoteRetencaoPadrao = 100

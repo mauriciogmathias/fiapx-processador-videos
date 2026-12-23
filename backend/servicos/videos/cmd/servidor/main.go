@@ -43,10 +43,11 @@ const (
 	// por 60 s (modelo-de-dados.md).
 	validadeLinkDownload  = 5 * time.Minute
 	validadeCacheListagem = 60 * time.Second
-	// O tempo de leitura cobre o envio inteiro de um video de 500 MB, mesmo numa rede lenta; o de
-	// escrita conta a partir do cabecalho, por isso precisa cobrir o envio tambem.
-	tempoMaximoLeitura      = 10 * time.Minute
-	tempoMaximoEscrita      = 10 * time.Minute
+	// O tempo de leitura cobre o envio inteiro de um video de 500 MB numa rede de cerca de
+	// 2,3 Mbit/s; o de escrita conta a partir do cabecalho, por isso precisa cobrir o envio
+	// tambem, alem do download do zip. Ficam abaixo da margem dos objetos orfaos (1 h).
+	tempoMaximoLeitura      = 30 * time.Minute
+	tempoMaximoEscrita      = 30 * time.Minute
 	tempoMaximoEncerramento = 15 * time.Second
 )
 

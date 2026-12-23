@@ -42,11 +42,12 @@ O token de download é diferente: é opaco para a página, emitido e validado s�
 
 ## Valores padrão
 
-Todos configuráveis por variável de ambiente.
+Configuráveis por variável de ambiente, salvo quando a tabela diz outra coisa.
 
 | Parâmetro | Valor padrão | Origem |
 |---|---|---|
 | Tamanho máximo do vídeo | 500 MB | RL08 |
+| Tempo máximo de um envio ou de um download | 30 minutos; fixo no código. Um envio de 500 MB precisa de uns 2,3 Mbit/s; o zip pode ser maior que o vídeo e pedir mais | RL08, RF05 |
 | Duração máxima do vídeo | 10 minutos (600 frames) | RL14 |
 | Validade do token de acesso | 60 minutos | DP03 |
 | Validade do link de download | 5 minutos | DP02 |
