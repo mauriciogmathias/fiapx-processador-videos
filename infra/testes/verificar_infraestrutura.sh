@@ -249,26 +249,28 @@ verificar_nginx() {
 # ---------- Monitoramento (Prometheus e Grafana) ----------
 
 consulta_prometheus_devolve() {
-    curl -fsS --get "$endereco_prometheus/query" --data-urlencode "query=$1" |
+    local consulta="$1" valor_esperado="$2"
+    curl -fsS --get "$endereco_prometheus/query" --data-urlencode "query=$consulta" |
         python3 -c '
 import json, sys
 resultado = json.load(sys.stdin)["data"]["result"]
 sys.exit(0 if resultado and resultado[0]["value"][1] == sys.argv[1] else 1)
-' "$2"
+' "$valor_esperado"
 }
 
 # Logo depois de subir, o Prometheus ainda nao fez a primeira coleta
 prometheus_coleta_o_alvo() {
-    local tentativa
-    for tentativa in {1..30}; do
-        consulta_prometheus_devolve "min(up{job=\"$1\"})" 1 && return 0
+    local nome_alvo="$1"
+    for _ in {1..30}; do
+        consulta_prometheus_devolve "min(up{job=\"$nome_alvo\"})" 1 && return 0
         sleep 2
     done
     return 1
 }
 
 grafana_responde_com_codigo() {
-    [[ "$(curl -s -o /dev/null -w '%{http_code}' -u "admin:$2" "$endereco_grafana$3")" = "$1" ]]
+    local codigo_esperado="$1" senha="$2" caminho="$3"
+    [[ "$(curl -s -o /dev/null -w '%{http_code}' -u "admin:$senha" "$endereco_grafana$caminho")" = "$codigo_esperado" ]]
 }
 
 grafana_consulta_o_prometheus() {
