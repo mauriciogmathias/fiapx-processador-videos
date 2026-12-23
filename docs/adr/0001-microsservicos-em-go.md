@@ -9,7 +9,7 @@ O PDF pede microsserviços, escala e qualidade, mas não define a linguagem. O p
 
 ## Decisão
 
-Quatro serviços em Go (autenticação, vídeos, processador e notificação), num monorepo com `go.work` e um módulo por serviço. Cada serviço segue Clean Architecture (`dominio`, `casosdeuso`, `adaptadores`, `infraestrutura`). A biblioteca padrão vem primeiro: `net/http` no lugar do Gin, `log/slog`, `archive/zip`, `os/exec`, `crypto/*`, `uuid` e `testing`. Dependências externas só em último caso, aprovadas pelo grupo e isoladas atrás de interfaces.
+Quatro serviços em Go (autenticação, vídeos, processador e notificação), num monorepo com `go.work` e um módulo por serviço, tudo na pasta `backend/`; a página web fica em `frontend/`. Cada serviço segue Clean Architecture (`dominio`, `casosdeuso`, `adaptadores`, `infraestrutura`). A biblioteca padrão vem primeiro: `net/http` no lugar do Gin, `log/slog`, `archive/zip`, `os/exec`, `crypto/*`, `uuid` e `testing`. Dependências externas só em último caso, aprovadas pelo grupo e isoladas atrás de interfaces.
 
 ## Alternativas consideradas
 

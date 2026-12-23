@@ -1,6 +1,6 @@
 # Registros de decisão de arquitetura (ADRs)
 
-Cada ADR registra uma decisão importante: o contexto, o que foi decidido, as alternativas avaliadas e as consequências. A análise completa, com a ligação de cada decisão aos requisitos do PDF, está em [`../ANALISE_PROJETO.md`](../ANALISE_PROJETO.md) (seção 8).
+Cada ADR registra uma decisão importante: o contexto, o que foi decidido, as alternativas avaliadas e as consequências.
 
 Se uma decisão aceita mudar, um novo ADR a substitui, e o antigo passa a ter o status "substituída por ADR nnnn". Um ajuste que mantém a decisão pode ser feito no próprio ADR, com a data e o motivo da revisão no status.
 
@@ -13,7 +13,7 @@ Se uma decisão aceita mudar, um novo ADR a substitui, e o antigo passa a ter o 
 | [0005](0005-armazenamento-de-objetos-minio.md) | MinIO para vídeos e zips | Substituída pela 0017 |
 | [0006](0006-hash-de-senha-pbkdf2.md) | Senha com PBKDF2-HMAC-SHA256 | Aceita |
 | [0007](0007-token-jwt-ed25519.md) | Token JWT assinado com Ed25519 | Aceita |
-| [0008](0008-nginx-como-proxy-reverso.md) | nginx como proxy reverso | Aceita |
+| [0008](0008-nginx-como-proxy-reverso.md) | nginx como proxy reverso | Aceita, revisada em 22/12/2026 |
 | [0009](0009-download-por-link-temporario.md) | Download por link temporário | Aceita |
 | [0010](0010-notificacao-pedida-pelo-servico-de-videos.md) | Notificação pedida pelo serviço de vídeos | Aceita, revisada em 22/12/2026 |
 | [0011](0011-atualizacao-da-lista-por-polling.md) | Atualização da lista por polling | Aceita |
@@ -21,7 +21,7 @@ Se uma decisão aceita mudar, um novo ADR a substitui, e o antigo passa a ter o 
 | [0013](0013-retencao-por-rotina-periodica.md) | Retenção por rotina periódica | Aceita |
 | [0014](0014-lint-com-golangci-lint.md) | Lint com golangci-lint | Aceita |
 | [0015](0015-docker-compose-e-kubernetes-local.md) | Docker Compose e Kubernetes local com kind | Aceita |
-| [0016](0016-controles-de-seguranca.md) | Controles de segurança da aplicação | Aceita |
+| [0016](0016-controles-de-seguranca.md) | Controles de segurança da aplicação | Aceita, revisada em 23/12/2026 |
 | [0017](0017-armazenamento-de-objetos-seaweedfs.md) | Armazenamento de objetos com SeaweedFS | Aceita |
 | [0018](0018-amqp-1-0-e-espera-embutida-nas-novas-tentativas.md) | Cliente AMQP 1.0 e espera embutida nas novas tentativas | Aceita |
 | [0019](0019-identificador-ed25519-no-jwt.md) | Identificador `Ed25519` no cabeçalho do JWT | Aceita |

@@ -3,11 +3,11 @@ info:
   title: FIAP X - Serviço de Autenticação
   version: 1.0.0
   description: |
-    Cadastro de usuários, login e senha nova. O login devolve um token JWT assinado com
-    Ed25519, usado nas rotas do serviço de vídeos (RF06, RL01, RL02).
-    As rotas passam pelo nginx, que limita as tentativas de login por IP (RL18).
+    Cadastro de usuários, login e senha nova. O cadastro e o login devolvem um token JWT
+    assinado com Ed25519, usado nas rotas do serviço de vídeos (RF06, RL01, RL02).
+    As rotas passam pelo nginx, que limita por IP as tentativas de login e de senha nova (RL18).
 servers:
-  - url: http://localhost
+  - url: http://localhost:8080
     description: nginx no ambiente local
 paths:
   /api/autenticacao/cadastro:
@@ -22,7 +22,7 @@ paths:
               $ref: '#/components/schemas/PedidoCadastro'
       responses:
         '201':
-          description: Usuário cadastrado
+          description: Usuário cadastrado e já autenticado
           content:
             application/json:
               schema:
@@ -73,9 +73,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Erro'
         '429':
-          description: |
-            Tentativas demais a partir do mesmo IP. Resposta do nginx
-            (`limit_req_status 429`); a página pede para aguardar.
+          $ref: '#/components/responses/TentativasDemais'
   /api/autenticacao/recuperacao-senha:
     post:
       operationId: pedirRecuperacaoSenha
@@ -97,6 +95,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Erro'
+        '429':
+          $ref: '#/components/responses/TentativasDemais'
         '503':
           description: |
             O e-mail não pode ser enviado agora. Código: `ENVIO_INDISPONIVEL`. Vale
@@ -127,7 +127,19 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Erro'
+        '429':
+          $ref: '#/components/responses/TentativasDemais'
 components:
+  responses:
+    TentativasDemais:
+      description: |
+        Mais de 10 tentativas por minuto a partir do mesmo IP, com folga de 20
+        seguidas, somando login e as duas rotas de senha nova (RL18). Resposta do
+        nginx. Código: `MUITAS_TENTATIVAS`.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Erro'
   schemas:
     PedidoCadastro:
       type: object
@@ -154,19 +166,22 @@ components:
           description: Sem regras de composição (NIST SP 800-63B).
           example: uma frase longa e facil de lembrar
     UsuarioCadastrado:
-      type: object
-      required: [id, nomeUsuario, email]
-      properties:
-        id:
-          type: string
-          format: uuid
-          example: 0193f0d2-5c1e-7a3b-9d4f-2b6c8e1a7f30
-        nomeUsuario:
-          type: string
-          example: maria.silva
-        email:
-          type: string
-          example: maria@exemplo.com
+      description: O usuário e o mesmo token do login, para a página já entrar.
+      allOf:
+        - $ref: '#/components/schemas/TokenAcesso'
+        - type: object
+          required: [id, nomeUsuario, email]
+          properties:
+            id:
+              type: string
+              format: uuid
+              example: 0193f0d2-5c1e-7a3b-9d4f-2b6c8e1a7f30
+            nomeUsuario:
+              type: string
+              example: maria.silva
+            email:
+              type: string
+              example: maria@exemplo.com
     PedidoLogin:
       type: object
       additionalProperties: false

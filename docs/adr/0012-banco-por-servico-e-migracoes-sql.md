@@ -10,7 +10,7 @@ Microsserviços não devem compartilhar tabelas. O PDF pede o script de criaçã
 ## Decisão
 
 - Um PostgreSQL com **um schema por serviço** e **um usuário de banco por serviço**, com permissão só no próprio schema.
-- **Migrações em SQL puro**, em `servicos/<servico>/migracoes/`, numeradas e só para a frente, aplicadas pelo próprio serviço na inicialização por uma rotina em Go com tabela de controle.
+- **Migrações em SQL puro**, em `backend/servicos/<servico>/migracoes/`, numeradas e só para a frente, aplicadas pelo próprio serviço na inicialização por uma rotina em Go com tabela de controle.
 - A rotina usa um **advisory lock** do PostgreSQL, para que várias réplicas iniciando juntas não apliquem a mesma migração.
 
 ## Alternativas consideradas

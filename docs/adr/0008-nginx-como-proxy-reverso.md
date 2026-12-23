@@ -1,6 +1,6 @@
 # ADR 0008 — nginx como proxy reverso
 
-- **Status:** aceita em 14/12/2026
+- **Status:** aceita em 14/12/2026; revisada em 22/12/2026, com os números do limite de tentativas, a nova consulta ao DNS e os logs sem o token
 - **Atende:** RF05, RT02, RL08, RL18 (DP05)
 - **Complementada por:** [ADR 0016](0016-controles-de-seguranca.md), que torna obrigatório o limite de tentativas de login e define os cabeçalhos de segurança
 
@@ -15,7 +15,9 @@ O sistema precisa de um ponto de entrada único que sirva a página, encaminhe c
 - servir a página web e o cabeçalho `Content-Security-Policy`;
 - aceitar uploads um pouco acima de 500 MB (`client_max_body_size`; o padrão é 1 MB);
 - **desligar o buffering na rota de upload** (`proxy_request_buffering off`), para o arquivo seguir em streaming até o serviço;
-- limitar as tentativas de login por IP (`limit_req`, desejável).
+- desligar também o buffering do download (`proxy_buffering off`), para o zip não passar pelo disco do nginx;
+- limitar por IP as tentativas de login e de senha nova (`limit_req`, obrigatório pelo [ADR 0016](0016-controles-de-seguranca.md)): 10 por minuto, com folga de 20 seguidas;
+- consultar o DNS de novo a cada 2 s (`resolve`), porque um serviço recriado muda de endereço; o mesmo prazo vale depois de uma falha do DNS (`resolver_timeout`).
 
 No Kubernetes, roda como um Deployment comum.
 
@@ -29,5 +31,7 @@ No Kubernetes, roda como um Deployment comum.
 
 - Nenhum código para o gateway, só configuração.
 - Sem o buffering desligado, o nginx gravaria os 500 MB em disco antes de repassar.
+- Com o serviço de volta, o nginx o reencontra em até 2 s. Com 10 s, a página ficava mais de 4 s com erro depois de o serviço estar pronto. No Linux, sem o `resolver_timeout`, o erro durava até 30 s.
+- O log de acesso não guarda a consulta da URL, onde vai o token de download. O de erro guardaria, então nessas rotas ele fica desligado na prática (nível `emerg`).
 - Cada serviço valida o próprio token ([ADR 0007](0007-token-jwt-ed25519.md)).
 - As métricas do nginx no Prometheus precisariam de um exportador à parte, fora do escopo obrigatório.

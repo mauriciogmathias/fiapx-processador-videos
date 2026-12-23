@@ -58,7 +58,7 @@ senha_do_servico() {
 
 usuario_usa_o_proprio_schema() {
     local nome_servico="$1"
-    [ "$(executar_sql_como "usuario_$nome_servico" "$(senha_do_servico "$nome_servico")" "SHOW search_path")" = "$nome_servico" ]
+    [[ "$(executar_sql_como "usuario_$nome_servico" "$(senha_do_servico "$nome_servico")" "SHOW search_path")" = "$nome_servico" ]]
 }
 
 usuario_cria_tabela_no_proprio_schema() {
@@ -155,7 +155,7 @@ requisitar_s3() {
 s3_responde_com_codigo() {
     local codigo_esperado="$1"
     shift
-    [ "$(requisitar_s3 "$@")" = "$codigo_esperado" ]
+    [[ "$(requisitar_s3 "$@")" = "$codigo_esperado" ]]
 }
 
 credencial_aplicacao() {
@@ -167,8 +167,8 @@ gravar_objeto_de_verificacao() {
 }
 
 objeto_de_verificacao_continua_gravado() {
-    [ "$(curl -fsS --aws-sigv4 "aws:amz:us-east-1:s3" --user "$(credencial_aplicacao)" \
-        "$endereco_s3/$nome_bucket/$chave_objeto_verificacao")" = "$conteudo_verificacao" ]
+    [[ "$(curl -fsS --aws-sigv4 "aws:amz:us-east-1:s3" --user "$(credencial_aplicacao)" \
+        "$endereco_s3/$nome_bucket/$chave_objeto_verificacao")" = "$conteudo_verificacao" ]]
 }
 
 apagar_objeto_de_verificacao() {
@@ -187,7 +187,7 @@ verificar_armazenamento() {
 # ---------- Redis ----------
 
 redis_responde_com_senha() {
-    [ "$(docker compose exec -T redis redis-cli ping)" = "PONG" ]
+    [[ "$(docker compose exec -T redis redis-cli ping)" = "PONG" ]]
 }
 
 redis_responde_sem_senha() {
@@ -223,13 +223,33 @@ verificar_mailpit() {
 
 # ---------- Persistencia (RF05) ----------
 
+responde_com_status() {
+    [[ "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:8080$1")" = "$2" ]]
+}
+
+pagina_tem_politica_de_seguranca() {
+    curl -sf -D - -o /dev/null http://127.0.0.1:8080/ | grep -qi "^content-security-policy: default-src 'none'"
+}
+
+# O codigo do erro prova que quem respondeu foi o servico, e nao o proprio nginx
+servico_de_autenticacao_responde() {
+    curl -s http://127.0.0.1:8080/api/autenticacao/rota-inexistente | grep -q NAO_ENCONTRADO
+}
+
+verificar_nginx() {
+    registrar_verificacao "nginx: entrega a pagina com a politica de seguranca" pagina_tem_politica_de_seguranca
+    registrar_verificacao "nginx: encaminha a API de videos, que exige token" responde_com_status /api/videos 401
+    registrar_verificacao "nginx: encaminha a API de autenticacao" servico_de_autenticacao_responde
+    registrar_verificacao "nginx: nao expoe a saude dos servicos" responde_com_status /saude 404
+}
+
 criar_tabela_de_persistencia() {
     executar_sql_como usuario_videos "$SENHA_BANCO_VIDEOS" \
         "CREATE TABLE verificacao_persistencia (conteudo text); INSERT INTO verificacao_persistencia VALUES ('$conteudo_verificacao');"
 }
 
 linha_continua_no_banco() {
-    [ "$(executar_sql_como usuario_videos "$SENHA_BANCO_VIDEOS" "SELECT conteudo FROM verificacao_persistencia")" = "$conteudo_verificacao" ]
+    [[ "$(executar_sql_como usuario_videos "$SENHA_BANCO_VIDEOS" "SELECT conteudo FROM verificacao_persistencia")" = "$conteudo_verificacao" ]]
 }
 
 apagar_tabela_de_persistencia() {
@@ -260,9 +280,10 @@ verificar_rabbitmq
 verificar_armazenamento
 verificar_redis
 verificar_mailpit
+verificar_nginx
 verificar_persistencia
 
-if [ "$quantidade_falhas" -gt 0 ]; then
+if [[ "$quantidade_falhas" -gt 0 ]]; then
     echo "$quantidade_falhas verificacao(oes) falharam."
     exit 1
 fi

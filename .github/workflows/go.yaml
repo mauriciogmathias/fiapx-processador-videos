@@ -6,16 +6,12 @@ name: Go
 on:
   pull_request:
     paths: &caminhos_go
-      - go.work
-      - go.work.sum
-      - .golangci.yml
-      - compartilhado/**
-      - servicos/**
-      - .dockerignore
+      - backend/**
       - compose.yaml
       - .env.example
       - infra/criar_arquivo_env.sh
       - infra/banco_de_dados/**
+      - infra/proxy/**
       - .github/workflows/go.yaml
   push:
     branches: [develop, main]
@@ -52,7 +48,7 @@ jobs:
             dependencias: ""
     defaults:
       run:
-        working-directory: ${{ matrix.modulo }}
+        working-directory: backend/${{ matrix.modulo }}
     steps:
       - name: Baixa o codigo
         uses: actions/checkout@v7.0.1
@@ -60,8 +56,8 @@ jobs:
       - name: Instala o Go do go.mod
         uses: actions/setup-go@v7.1.0
         with:
-          go-version-file: ${{ matrix.modulo }}/go.mod
-          cache-dependency-path: ${{ matrix.modulo }}/go.sum
+          go-version-file: backend/${{ matrix.modulo }}/go.mod
+          cache-dependency-path: backend/${{ matrix.modulo }}/go.sum
 
       - name: Confere a formatacao com o gofmt
         run: |
@@ -80,7 +76,7 @@ jobs:
         uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
         with:
           version: v2.16.0
-          working-directory: ${{ matrix.modulo }}
+          working-directory: backend/${{ matrix.modulo }}
 
       - name: Cria o .env com segredos e chaves do token
         working-directory: .
@@ -97,7 +93,7 @@ jobs:
       - name: Roda os testes do processador com o ffmpeg do Alpine
         if: matrix.modulo == 'servicos/processador'
         run: |
-          docker run --rm --volume "$GITHUB_WORKSPACE:/repositorio" --workdir "/repositorio/${{ matrix.modulo }}" \
+          docker run --rm --volume "$GITHUB_WORKSPACE:/repositorio" --workdir "/repositorio/backend/${{ matrix.modulo }}" \
             --env GOFLAGS=-buildvcs=false golang:1.27.5-alpine3.25 \
             sh -c 'apk add --no-cache --quiet "ffmpeg~9.1" && go test -count=1 -v -cover -coverprofile=cobertura.out ./...' \
             | tee resultado_testes.txt
@@ -153,30 +149,30 @@ jobs:
       - name: Instala o Go do go.mod
         uses: actions/setup-go@v7.1.0
         with:
-          go-version-file: servicos/videos/go.mod
+          go-version-file: backend/servicos/videos/go.mod
           cache-dependency-path: |
-            servicos/autenticacao/go.sum
-            servicos/videos/go.sum
+            backend/servicos/autenticacao/go.sum
+            backend/servicos/videos/go.sum
 
       - name: Cria o .env com segredos e chaves do token
         run: infra/criar_arquivo_env.sh
 
       - name: Sobe os servicos e as dependencias
-        run: docker compose up --detach --wait --build autenticacao videos processador notificacao
+        run: docker compose up --detach --wait --build autenticacao videos processador notificacao nginx
 
       - name: Roda os testes ponta a ponta
         run: |
           set -a
           . ./.env
           set +a
-          export URL_SERVICO_AUTENTICACAO=http://127.0.0.1:8081
-          export URL_SERVICO_VIDEOS=http://127.0.0.1:8082
+          export URL_SERVICO_AUTENTICACAO=http://127.0.0.1:8080
+          export URL_SERVICO_VIDEOS=http://127.0.0.1:8080
           export URL_BANCO_TESTES="postgres://administrador:${SENHA_ADMINISTRADOR_BANCO}@127.0.0.1:5432/fiapx?sslmode=disable"
           export URL_RABBITMQ_TESTES="amqp://${USUARIO_RABBITMQ}:${SENHA_RABBITMQ}@127.0.0.1:5672"
           export ENDERECO_ARMAZENAMENTO_TESTES=127.0.0.1:8333
           export URL_MAILPIT_TESTES=http://127.0.0.1:8025
           for servico in autenticacao videos; do
-            (cd "servicos/$servico" && go test -count=1 -v ./testes/...) | tee -a resultado_ponta_a_ponta.txt
+            (cd "backend/servicos/$servico" && go test -count=1 -v ./testes/...) | tee -a resultado_ponta_a_ponta.txt
           done
           # Um teste pulado aqui significa variavel faltando: deve falhar, nao passar em silencio
           if grep -q -- '--- SKIP' resultado_ponta_a_ponta.txt; then

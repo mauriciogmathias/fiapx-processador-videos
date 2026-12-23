@@ -4,10 +4,10 @@ Convenções do time para todo código, teste, commit e Pull Request deste repos
 
 ## Fonte da verdade e requisitos
 
-- A especificação do hackathon (PDF da FIAP) é a fonte da verdade. A análise de referência, com a rastreabilidade de cada requisito, está em [docs/ANALISE_PROJETO.md](docs/ANALISE_PROJETO.md). Em caso de divergência, vale o PDF.
+- A especificação do hackathon (PDF da FIAP) é a fonte da verdade.
 - Os requisitos do PDF têm os identificadores RF (funcionais), RT (técnicos) e RC (conceitos do desafio). Os requisitos levantados pelo grupo têm o identificador RL.
 - O PDF apresenta os seus requisitos como "alguns dos pré-requisitos esperados", e espera que o grupo faça o levantamento de requisitos. **Levantar** um requisito (identificar o que um requisito do PDF exige na prática) é esperado. **Inventar** um requisito (sem ligação com o PDF, ou apresentado como se fosse do PDF) não é.
-- Todo requisito levantado ou decisão técnica nova precisa: citar o requisito do PDF de origem; ser discutido com o grupo antes de entrar; e ser registrado em `docs/ANALISE_PROJETO.md` (seção 8.1 se diz **o que** o sistema faz; seção 8.2 se diz **como**).
+- Todo requisito levantado ou decisão técnica nova precisa: citar o requisito do PDF de origem; ser discutido com o grupo antes de entrar; e ser registrado na descrição do PR, e também num [ADR](docs/adr/README.md) quando for uma decisão de arquitetura.
 
 ## Go
 
@@ -19,11 +19,11 @@ Convenções do time para todo código, teste, commit e Pull Request deste repos
 
 - Só em último caso. Se der para implementar com a biblioteca padrão sem muita complexidade, implemente.
 - Dependência só quando fazer à mão for realmente complexo ou arriscado (criptografia, protocolos binários como o do PostgreSQL ou o AMQP, SDKs). Proponha ao grupo com a justificativa e a alternativa sem dependência antes de adicionar.
-- A situação de cada dependência está na seção 8.4 da análise.
 - Dependência aprovada fica isolada na camada de infraestrutura, atrás de uma interface. O domínio nunca depende dela.
 
 ## Arquitetura
 
+- O repositório tem duas partes: `backend/`, com tudo o que é Go (os serviços e o módulo `compartilhado`), e `frontend/`, com a página web. `infra/`, `docs/` e o `compose.yaml` ficam na raiz, porque servem às duas.
 - Clean Architecture em cada serviço: `internal/dominio`, `internal/casosdeuso`, `internal/adaptadores`, `internal/infraestrutura`, com a composição das dependências em `cmd/`.
 - As dependências apontam sempre para dentro. O domínio é Go puro: não importa HTTP, banco, fila, frameworks nem módulos externos.
 - Cada serviço tem o seu próprio schema no banco. Serviços não acessam o banco uns dos outros; comunicam-se por HTTP ou por eventos.
@@ -32,7 +32,7 @@ Convenções do time para todo código, teste, commit e Pull Request deste repos
 ## Banco de dados
 
 - Cada serviço usa um usuário de banco com permissão **só no próprio schema**.
-- As migrações ficam em `servicos/<servico>/migracoes/`, em SQL puro, numeradas em ordem (`0001_cria_tabela_usuarios.sql`, `0002_...`), e são aplicadas pelo próprio serviço na inicialização.
+- As migrações ficam em `backend/servicos/<servico>/migracoes/`, em SQL puro, numeradas em ordem (`0001_cria_tabela_usuarios.sql`, `0002_...`), e são aplicadas pelo próprio serviço na inicialização.
 - Migrações são **só para a frente**: nunca altere uma migração que já foi integrada à `develop`. Para mudar o esquema, crie uma nova.
 
 ## Variáveis de ambiente
@@ -102,7 +102,7 @@ As regras abaixo são a forma de escrever o código, não funcionalidades à par
   - todos os testes: `go test ./...`
   - com cobertura: `go test -cover ./...`
   - um subteste: `go test ./internal/casosdeuso -run 'TestEnviarVideo/deve_rejeitar_video_maior_que_o_limite_de_tamanho'` (no `-run`, os espaços do nome viram `_`)
-- Testes de integração usam o pacote `compartilhado/bancodedados/bancodetestes`, que cria um schema temporário por teste; sem a variável `URL_BANCO_TESTES`, eles são pulados. Testes ponta a ponta ficam em `servicos/<servico>/testes/` e chamam o serviço rodando no compose. O README mostra como rodar os dois.
+- Testes de integração usam o pacote `backend/compartilhado/bancodedados/bancodetestes`, que cria um schema temporário por teste; sem a variável `URL_BANCO_TESTES`, eles são pulados. Testes ponta a ponta ficam em `backend/servicos/<servico>/testes/` e chamam o serviço rodando no compose. O README mostra como rodar os dois.
 
 ## Branches
 

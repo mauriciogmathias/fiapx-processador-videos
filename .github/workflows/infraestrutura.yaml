@@ -9,9 +9,8 @@ on:
       - .env.example
       - infra/**
       # O compose tambem compila as imagens dos servicos
-      - compartilhado/**
-      - servicos/**
-      - .dockerignore
+      - backend/**
+      - frontend/**
       - .github/workflows/infraestrutura.yaml
   push:
     branches: [develop, main]
@@ -20,9 +19,8 @@ on:
       - .env.example
       - infra/**
       # O compose tambem compila as imagens dos servicos
-      - compartilhado/**
-      - servicos/**
-      - .dockerignore
+      - backend/**
+      - frontend/**
       - .github/workflows/infraestrutura.yaml
 
 permissions:
@@ -44,8 +42,8 @@ jobs:
       - name: Instala o Go do go.mod
         uses: actions/setup-go@v7.1.0
         with:
-          go-version-file: compartilhado/go.mod
-          cache-dependency-path: compartilhado/go.sum
+          go-version-file: backend/compartilhado/go.mod
+          cache-dependency-path: backend/compartilhado/go.sum
 
       - name: Cria o .env com segredos e chaves do token
         run: infra/criar_arquivo_env.sh

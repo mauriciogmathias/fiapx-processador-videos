@@ -1,6 +1,6 @@
 # ADR 0016 — Controles de segurança da aplicação
 
-- **Status:** aceita em 14/12/2026
+- **Status:** aceita em 14/12/2026; revisada em 23/12/2026, com o TLS obrigatório no envio de e-mails e o registro da comunicação interna sem TLS
 - **Atende:** RF06, RL03, RL18, RC03
 - **Complementa:** [ADR 0008](0008-nginx-como-proxy-reverso.md), cujo limite de tentativas de login passa de desejável a obrigatório
 - **Complementada por:** [ADR 0017](0017-armazenamento-de-objetos-seaweedfs.md) (o MinIO dá lugar ao SeaweedFS), [ADR 0019](0019-identificador-ed25519-no-jwt.md) (`alg` passa a ser `Ed25519`) e [ADR 0020](0020-recuperacao-de-senha-por-link.md) (as duas rotas de senha nova também dispensam o token)
@@ -28,6 +28,10 @@ O objetivo é cobrir os riscos reais com o menor custo: quase todos os controles
 - Token de download comparado com `hmac.Equal`.
 - Logs nunca registram senha, token nem o cabeçalho `Authorization`; o usuário aparece pelo identificador.
 
+**E-mails**
+- TLS obrigatório (STARTTLS, com o certificado conferido): os e-mails levam o link de senha nova ([ADR 0020](0020-recuperacao-de-senha-por-link.md)), que serve a quem o interceptar. Se o servidor não oferece TLS, o e-mail não é enviado.
+- A única exceção é o endereço do Mailpit, fixo no `compose.yaml`: os e-mails de teste não saem da máquina. Como ela vale para um endereço, e não para qualquer servidor, trocar o servidor volta a exigir o TLS.
+
 **nginx**
 - `Content-Security-Policy` restrita, `Referrer-Policy: no-referrer` (o token de download não vaza para outros sites), `X-Content-Type-Options: nosniff`, `server_tokens off` e `Cache-Control: no-store` na API e no download.
 - Sem CORS: a página e a API ficam na mesma origem.
@@ -45,10 +49,11 @@ O objetivo é cobrir os riscos reais com o menor custo: quase todos os controles
 ## Alternativas consideradas
 
 - **Endurecimento completo** (sistema de arquivos somente leitura, limite de resolução, Actions fixadas por SHA, senha no Redis, `govulncheck`, documento de segurança separado): avaliado como exagero para um projeto local de hackathon. Fica na faixa desejável.
+- **TLS também no Mailpit:** dispensaria a exceção, mas exigiria gerar um certificado e distribuí-lo em cada máquina e no CI.
 - **Token em memória:** um pouco mais seguro, mas obrigaria novo login a cada recarga. **`localStorage`:** o token sobreviveria ao fechamento do navegador.
 - **HTTPS local** (certificado autoassinado ou mkcert): alerta do navegador no vídeo ou mais uma ferramenta em cada máquina.
 
 ## Consequências
 
 - Os testes de segurança são os próprios testes unitários e de integração: token adulterado, expirado ou com `alg: none`; usuário B tentando ver ou baixar o vídeo do A; nome de arquivo malicioso; extensão falsa.
-- **Limitações aceitas e documentadas:** o sistema roda só com HTTP em `localhost` (um ambiente real usaria TLS no nginx); cadastro aberto e e-mail não verificado; token sem revogação antes de expirar.
+- **Limitações aceitas e documentadas:** o sistema roda só com HTTP em `localhost` (um ambiente real usaria TLS no nginx); a comunicação dos serviços com o banco, as filas, o cache e o armazenamento não usa TLS, porque fica na rede interna do ambiente local (um ambiente real usaria); cadastro aberto e e-mail não verificado; token sem revogação antes de expirar.

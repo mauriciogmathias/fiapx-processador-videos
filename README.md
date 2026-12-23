@@ -16,11 +16,18 @@ Este projeto é a evolução de um protótipo monolítico, reconstruído com mic
 - **Monitoramento:** Prometheus e Grafana.
 - **CI/CD:** GitHub Actions.
 
-A análise completa dos requisitos, as decisões de projeto e o plano de trabalho estão em [docs/ANALISE_PROJETO.md](docs/ANALISE_PROJETO.md).
+As decisões de projeto, com as alternativas avaliadas, estão nos [ADRs](docs/adr/README.md).
+
+### Organização do repositório
+
+| Pasta | Conteúdo |
+|---|---|
+| [`backend/`](backend) | Tudo o que é Go: os quatro serviços em `servicos/`, o módulo `compartilhado/` e a configuração do lint |
+| [`frontend/`](frontend) | A página web, em HTML, CSS e JavaScript puros |
+| [`infra/`](infra) | O que serve às duas partes: criação do banco, filas do RabbitMQ, script do `.env` e verificações |
+| [`docs/`](docs) | Arquitetura, decisões e contratos |
 
 ## Como executar
-
-> Em construção. Por enquanto, sobe a infraestrutura e os serviços de autenticação e de vídeos; os demais serviços entram nas próximas etapas.
 
 ### Pré-requisitos
 
@@ -35,15 +42,18 @@ docker compose up --detach --wait --build    # compila os serviços, sobe e espe
 infra/testes/verificar_infraestrutura.sh     # opcional: confere a infraestrutura (recria os containers)
 ```
 
+Abra http://localhost:8080, crie uma conta e envie um vídeo. Os e-mails aparecem em http://127.0.0.1:8025.
+
 | Componente | Endereço nesta máquina | Uso |
 |---|---|---|
+| nginx | http://localhost:8080 | Única entrada da aplicação: entrega a página de `frontend/` e encaminha a API |
 | PostgreSQL 18 | `127.0.0.1:5432`, banco `fiapx` | Um schema e um usuário por serviço |
 | RabbitMQ 4.4 | `127.0.0.1:5672` (AMQP) e http://127.0.0.1:15672 (painel) | Usuário e senha no `.env` |
 | Redis 8 | `127.0.0.1:6379` | Cache da listagem, com senha |
 | SeaweedFS | http://127.0.0.1:8333 (API S3) | Bucket `fiapx-arquivos` |
 | Mailpit | `127.0.0.1:1025` (SMTP) e http://127.0.0.1:8025 (caixa de entrada) | E-mails de teste |
-| Serviço de autenticação | http://127.0.0.1:8081 (até o nginx existir) | Cadastro, login e senha nova ([contrato](docs/contratos/openapi/autenticacao.yaml)) |
-| Serviço de vídeos | http://127.0.0.1:8082 (até o nginx existir) | Envio, status e download dos vídeos, e a limpeza dos arquivos vencidos ([contrato](docs/contratos/openapi/videos.yaml)) |
+| Serviço de autenticação | http://localhost:8080/api/autenticacao, pelo nginx | Cadastro, login e senha nova ([contrato](docs/contratos/openapi/autenticacao.yaml)) |
+| Serviço de vídeos | http://localhost:8080/api/videos, pelo nginx | Envio, status e download dos vídeos, e a limpeza dos arquivos vencidos ([contrato](docs/contratos/openapi/videos.yaml)) |
 | Processador | sem porta: só consome a fila | Extrai 1 frame por segundo com o ffmpeg e gera o zip ([eventos](docs/contratos/eventos.md)). Para processar mais vídeos ao mesmo tempo: `docker compose up --detach --scale processador=3` |
 | Serviço de notificação | sem porta publicada: só consome a fila | Envia os e-mails: vídeo pronto, erro no vídeo e link de senha nova ([eventos](docs/contratos/eventos.md)). O e-mail aparece no Mailpit |
 
@@ -79,7 +89,7 @@ O `.env` fica só na sua máquina e nunca vai para o Git; o modelo versionado é
 
 ### Testes
 
-Dentro da pasta de cada módulo (`compartilhado`, `servicos/autenticacao`, `servicos/videos`, `servicos/processador`, `servicos/notificacao`):
+Dentro da pasta de cada módulo em `backend/` (`compartilhado`, `servicos/autenticacao`, `servicos/videos`, `servicos/processador`, `servicos/notificacao`):
 
 ```sh
 go test ./...                     # unitários; os de integração e os ponta a ponta são pulados
@@ -88,45 +98,48 @@ go test ./...                     # unitários; os de integração e os ponta a 
 Os testes do processador que usam o ffmpeg são pulados se ele não estiver instalado na máquina. Para rodá-los com o mesmo ffmpeg da imagem, a partir da raiz do repositório:
 
 ```sh
-docker run --rm --volume "$PWD:/repositorio:ro" --workdir /repositorio/servicos/processador --env GOFLAGS=-buildvcs=false \
+docker run --rm --volume "$PWD:/repositorio:ro" --workdir /repositorio/backend/servicos/processador --env GOFLAGS=-buildvcs=false \
   golang:1.27.5-alpine3.25 sh -c 'apk add --no-cache "ffmpeg~9.1" && go test ./...'
 ```
 
 Com o ambiente local no ar, os testes de integração usam um schema temporário no PostgreSQL e filas, objetos e chaves próprios no RabbitMQ, no SeaweedFS e no Redis, e os ponta a ponta chamam os serviços rodando:
 
 ```sh
-set -a; . ../../.env; set +a      # a partir de servicos/<servico> (em compartilhado: . ../.env)
+set -a; . ../../../.env; set +a   # a partir de backend/servicos/<servico> (em backend/compartilhado: . ../../.env)
 export URL_BANCO_TESTES="postgres://administrador:${SENHA_ADMINISTRADOR_BANCO}@127.0.0.1:5432/fiapx?sslmode=disable"
 export URL_RABBITMQ_TESTES="amqp://${USUARIO_RABBITMQ}:${SENHA_RABBITMQ}@127.0.0.1:5672"
 export ENDERECO_ARMAZENAMENTO_TESTES=127.0.0.1:8333
 export ENDERECO_REDIS_TESTES=127.0.0.1:6379
-export URL_SERVICO_AUTENTICACAO=http://127.0.0.1:8081
-export URL_SERVICO_VIDEOS=http://127.0.0.1:8082
+export URL_SERVICO_AUTENTICACAO=http://127.0.0.1:8080
+export URL_SERVICO_VIDEOS=http://127.0.0.1:8080
 export URL_MAILPIT_TESTES=http://127.0.0.1:8025
 go test -cover ./...
 ```
 
+Os testes ponta a ponta passam pelo nginx e contam no limite de tentativas de login. Antes de repetir os de autenticação, espere uns 2 minutos, senão eles recebem `429`.
+
 ### Endereço da página nos e-mails
 
-O link de senha nova aponta para `http://localhost:8080`. Se a página estiver em outro endereço, acrescente `ENDERECO_PUBLICO` ao `.env`, por exemplo `ENDERECO_PUBLICO=https://fiapx.example`, e rode `docker compose up --detach autenticacao`. Como é opcional, ela fica fora do `.env.example`.
+Os links dos e-mails de senha nova e de vídeo pronto apontam para `http://localhost:8080`. Se a página estiver em outro endereço, acrescente `ENDERECO_PUBLICO` ao `.env`, por exemplo `ENDERECO_PUBLICO=https://fiapx.example`, e rode `docker compose up --detach autenticacao notificacao`. Como é opcional, ela fica fora do `.env.example`.
 
 ### E-mail por um servidor SMTP real
 
-Por padrão, os e-mails ficam no Mailpit e não saem da máquina. Para usar um servidor real, com STARTTLS (em geral na porta 587), acrescente estas linhas ao `.env` e rode `docker compose up --detach notificacao`:
+Por padrão, os e-mails ficam no Mailpit e não saem da máquina. Para usar um servidor real, que precisa oferecer STARTTLS (em geral na porta 587), acrescente estas linhas ao `.env` e rode `docker compose up --detach notificacao`:
 
 | Variável | Uso |
 |---|---|
 | `ENDERECO_SMTP` | `servidor:porta`; padrão `mailpit:1025` |
-| `USUARIO_SMTP` e `SENHA_SMTP` | Opcionais, sempre juntas. A senha só é enviada com TLS e nunca deve ir para o Git |
+| `USUARIO_SMTP` e `SENHA_SMTP` | Opcionais, sempre juntas. A senha nunca deve ir para o Git |
 | `REMETENTE_EMAIL` | Opcional; padrão `FIAP X <nao-responda@fiapx.example>`. Um servidor real costuma exigir um endereço da própria conta |
 
 Use aspas simples nos valores com espaço ou com `<>`, porque os testes também leem o `.env` pelo shell: `REMETENTE_EMAIL='FIAP X <avisos@exemplo.com>'`.
+
+Sem TLS, só o Mailpit recebe e-mails. Se o outro servidor não oferecer STARTTLS, nada é enviado: o erro aparece em `docker compose logs notificacao`, o envio é repetido por cerca de 27 minutos e depois o pedido fica na fila `inspecao.mensagens-mortas`.
 
 Elas ficam fora do `.env.example` de propósito: o `infra/criar_arquivo_env.sh` preencheria as vazias com valores aleatórios. Para voltar ao Mailpit, apague as linhas e rode o mesmo comando.
 
 ## Documentação
 
-- [Análise do projeto](docs/ANALISE_PROJETO.md)
 - [Arquitetura](docs/arquitetura/README.md): diagramas C4 e de sequência
 - [Decisões de arquitetura (ADRs)](docs/adr/README.md)
 - [Contratos](docs/contratos/README.md): rotas (OpenAPI), eventos e modelo de dados
