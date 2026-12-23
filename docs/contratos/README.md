@@ -7,6 +7,7 @@ Os contratos são a referência entre as frentes de trabalho: com eles definidos
 | [`openapi/autenticacao.yaml`](openapi/autenticacao.yaml) | Rotas de cadastro, login e senha nova (OpenAPI 3.1) |
 | [`openapi/videos.yaml`](openapi/videos.yaml) | Rotas de envio, listagem e download (OpenAPI 3.1) |
 | [`eventos.md`](eventos.md) | Topologia do RabbitMQ e formato de cada mensagem |
+| [`metricas.md`](metricas.md) | Métricas de cada serviço, com nomes e rótulos |
 | [`modelo-de-dados.md`](modelo-de-dados.md) | Tabelas de cada serviço, cache e organização dos arquivos no armazenamento de objetos |
 
 ## Convenções comuns
@@ -23,7 +24,7 @@ Os contratos são a referência entre as frentes de trabalho: com eles definidos
 
 - **Erros comuns a todos os serviços:** `NAO_ENCONTRADO` (404) para rota inexistente e `ERRO_INTERNO` (500) para falha inesperada, com mensagem genérica; a causa fica só no log.
 - **Erros do nginx:** `ARQUIVO_MUITO_GRANDE` (413) e `MUITAS_TENTATIVAS` (429) usam o mesmo corpo. Com um serviço fora do ar, o nginx responde `502` ou `504` sem esse corpo, e a página avisa que está sem conexão.
-- **Rotas internas:** cada serviço expõe `GET /saude` e `GET /metricas` só na rede interna. Elas não passam pelo nginx e por isso não aparecem no OpenAPI. A saúde responde `200 {"situacao": "disponivel"}` ou, sem as dependências (como o banco), `503 {"situacao": "indisponivel"}`.
+- **Rotas internas:** cada serviço expõe `GET /saude` e `GET /metricas` só na rede interna. Elas não passam pelo nginx e por isso não aparecem no OpenAPI. A saúde responde `200 {"situacao": "disponivel"}` ou, sem as dependências (o banco ou, no processador, o RabbitMQ), `503 {"situacao": "indisponivel"}`.
 
 ## Token de acesso (JWT)
 

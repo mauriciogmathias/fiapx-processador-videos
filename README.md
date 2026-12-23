@@ -24,7 +24,7 @@ As decisões de projeto, com as alternativas avaliadas, estão nos [ADRs](docs/a
 |---|---|
 | [`backend/`](backend) | Tudo o que é Go: os quatro serviços em `servicos/`, o módulo `compartilhado/` e a configuração do lint |
 | [`frontend/`](frontend) | A página web, em HTML, CSS e JavaScript puros (`pagina/`), e os testes dela (`testes/`) |
-| [`infra/`](infra) | O que serve às duas partes: criação do banco, filas do RabbitMQ, script do `.env` e verificações |
+| [`infra/`](infra) | O que serve às duas partes: criação do banco, filas do RabbitMQ, monitoramento, script do `.env` e verificações |
 | [`docs/`](docs) | Arquitetura, decisões e contratos |
 
 ## Como executar
@@ -54,8 +54,10 @@ Abra http://localhost:8080, crie uma conta e envie um vídeo. Os e-mails aparece
 | Mailpit | `127.0.0.1:1025` (SMTP) e http://127.0.0.1:8025 (caixa de entrada) | E-mails de teste |
 | Serviço de autenticação | http://localhost:8080/api/autenticacao, pelo nginx | Cadastro, login e senha nova ([contrato](docs/contratos/openapi/autenticacao.yaml)) |
 | Serviço de vídeos | http://localhost:8080/api/videos, pelo nginx | Envio, status e download dos vídeos, e a limpeza dos arquivos vencidos ([contrato](docs/contratos/openapi/videos.yaml)) |
-| Processador | sem porta: só consome a fila | Extrai 1 frame por segundo com o ffmpeg e gera o zip ([eventos](docs/contratos/eventos.md)). Para processar mais vídeos ao mesmo tempo: `docker compose up --detach --scale processador=3` |
+| Processador | sem porta publicada: só consome a fila | Extrai 1 frame por segundo com o ffmpeg e gera o zip ([eventos](docs/contratos/eventos.md)). Para processar mais vídeos ao mesmo tempo: `docker compose up --detach --scale processador=3` |
 | Serviço de notificação | sem porta publicada: só consome a fila | Envia os e-mails: vídeo pronto, erro no vídeo e link de senha nova ([eventos](docs/contratos/eventos.md)). O e-mail aparece no Mailpit |
+| Grafana | http://127.0.0.1:3000 | Painel com vídeos, filas, tempos e e-mails. Usuário `admin`, senha em `SENHA_GRAFANA` no `.env` |
+| Prometheus | http://127.0.0.1:9090 | Coleta e guarda as [métricas](docs/contratos/metricas.md) dos serviços e das filas |
 
 Para parar: `docker compose down`. Para apagar também os dados: `docker compose down --volumes`.
 
@@ -78,7 +80,7 @@ O `.env` fica só na sua máquina e nunca vai para o Git; o modelo versionado é
 
 - **Se o compose recusar subir** com `defina no .env`, falta no seu `.env` a variável indicada na mensagem: rode o script.
 - **Se o script recusar** por variáveis vazias, o `.env` tem linhas como `NOME=` sem valor (por exemplo, copiadas à mão do `.env.example`). Preencha ou apague essas linhas e rode de novo.
-- **Para recriar o `.env` do zero**, apague também os dados locais. As senhas do PostgreSQL e do RabbitMQ só são aplicadas quando os volumes são criados, então senhas novas com os volumes antigos impedem os serviços de conectar:
+- **Para recriar o `.env` do zero**, apague também os dados locais. As senhas do PostgreSQL, do RabbitMQ e do Grafana só são aplicadas quando os volumes são criados, então senhas novas com os volumes antigos impedem os serviços de conectar e o acesso ao painel:
 
   ```sh
   docker compose down --volumes
@@ -148,4 +150,4 @@ Elas ficam fora do `.env.example` de propósito: o `infra/criar_arquivo_env.sh` 
 
 - [Arquitetura](docs/arquitetura/README.md): diagramas C4 e de sequência
 - [Decisões de arquitetura (ADRs)](docs/adr/README.md)
-- [Contratos](docs/contratos/README.md): rotas (OpenAPI), eventos e modelo de dados
+- [Contratos](docs/contratos/README.md): rotas (OpenAPI), eventos, métricas e modelo de dados
