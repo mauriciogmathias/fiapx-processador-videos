@@ -140,29 +140,27 @@ func lerVersoesAplicadas(contexto context.Context, conexao *sql.Conn) (versoesAp
 	return versoesAplicadas, nil
 }
 
-func aplicarMigracao(contexto context.Context, conexao *sql.Conn, migracao Migracao) error {
+func aplicarMigracao(contexto context.Context, conexao *sql.Conn, migracao Migracao) (erroFinal error) {
 	transacao, erro := conexao.BeginTx(contexto, nil)
 	if erro != nil {
 		return fmt.Errorf("iniciar transacao da migracao %04d: %w", migracao.Versao, erro)
 	}
+	defer func() {
+		if erro := transacao.Rollback(); erro != nil && !errors.Is(erro, sql.ErrTxDone) {
+			erroFinal = errors.Join(erroFinal, fmt.Errorf("desfazer a transacao da migracao %04d: %w", migracao.Versao, erro))
+		}
+	}()
 	if _, erro := transacao.ExecContext(contexto, migracao.ConteudoSql); erro != nil {
-		return desfazerTransacao(transacao, fmt.Errorf("aplicar migracao %04d_%s: %w", migracao.Versao, migracao.Nome, erro))
+		return fmt.Errorf("aplicar migracao %04d_%s: %w", migracao.Versao, migracao.Nome, erro)
 	}
 	if _, erro := transacao.ExecContext(contexto,
 		"INSERT INTO migracoes_aplicadas (versao, nome) VALUES ($1, $2)", migracao.Versao, migracao.Nome); erro != nil {
-		return desfazerTransacao(transacao, fmt.Errorf("registrar migracao %04d: %w", migracao.Versao, erro))
+		return fmt.Errorf("registrar migracao %04d: %w", migracao.Versao, erro)
 	}
 	if erro := transacao.Commit(); erro != nil {
 		return fmt.Errorf("confirmar migracao %04d: %w", migracao.Versao, erro)
 	}
 	return nil
-}
-
-func desfazerTransacao(transacao *sql.Tx, erroOriginal error) error {
-	if erro := transacao.Rollback(); erro != nil {
-		return errors.Join(erroOriginal, fmt.Errorf("desfazer transacao: %w", erro))
-	}
-	return erroOriginal
 }
 
 // liberarTrava usa um contexto proprio: mesmo com o contexto original cancelado, a trava
