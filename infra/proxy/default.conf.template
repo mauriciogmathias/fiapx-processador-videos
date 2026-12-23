@@ -12,6 +12,9 @@ map $uri $politica_cache {
 # Consulta o DNS de novo: um servico recriado muda de endereco. O prazo curto tambem vale para o
 # nome nao encontrado, que com 10s mantinha o erro por segundos depois de o servico voltar
 resolver ${NGINX_LOCAL_RESOLVERS} valid=2s;
+# Quando o DNS responde com falha, o nginx so consulta de novo depois deste prazo, que e de 30s por
+# padrao. No Linux o DNS do Docker responde assim enquanto o servico esta fora
+resolver_timeout 2s;
 
 upstream autenticacao {
     zone autenticacao 64k;
