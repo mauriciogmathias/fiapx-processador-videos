@@ -13,27 +13,29 @@ import (
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/servicos/videos/internal/dominio"
 )
 
-const colunasVideo = `id, id_usuario, nome_usuario, email_usuario, nome_arquivo, tamanho_bytes, chave_objeto_video,
-    chave_objeto_zip, status, quantidade_frames, codigo_motivo_erro, recebido_em, atualizado_em, finalizado_em,
-    video_original_apagado_em, arquivos_expirados_em`
-
 const sqlInserirVideo = `INSERT INTO videos (id, id_usuario, nome_usuario, email_usuario, nome_arquivo, tamanho_bytes,
     chave_objeto_video, status, recebido_em, atualizado_em)
 VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`
 
-const sqlListarDoUsuario = `SELECT ` + colunasVideo + `
+const sqlListarDoUsuario = `SELECT id, id_usuario, nome_usuario, email_usuario, nome_arquivo, tamanho_bytes, chave_objeto_video,
+    chave_objeto_zip, status, quantidade_frames, codigo_motivo_erro, recebido_em, atualizado_em, finalizado_em,
+    video_original_apagado_em, arquivos_expirados_em
 FROM videos
 WHERE id_usuario = $1
 ORDER BY recebido_em DESC, id DESC`
 
 // FOR UPDATE trava o video ate o fim da transacao: dois eventos do mesmo video, em consumidores
 // diferentes, sao aplicados um depois do outro.
-const sqlBuscarParaAlterar = `SELECT ` + colunasVideo + `
+const sqlBuscarParaAlterar = `SELECT id, id_usuario, nome_usuario, email_usuario, nome_arquivo, tamanho_bytes, chave_objeto_video,
+    chave_objeto_zip, status, quantidade_frames, codigo_motivo_erro, recebido_em, atualizado_em, finalizado_em,
+    video_original_apagado_em, arquivos_expirados_em
 FROM videos
 WHERE id = $1
 FOR UPDATE`
 
-const sqlBuscarPorIdentificador = `SELECT ` + colunasVideo + `
+const sqlBuscarPorIdentificador = `SELECT id, id_usuario, nome_usuario, email_usuario, nome_arquivo, tamanho_bytes, chave_objeto_video,
+    chave_objeto_zip, status, quantidade_frames, codigo_motivo_erro, recebido_em, atualizado_em, finalizado_em,
+    video_original_apagado_em, arquivos_expirados_em
 FROM videos
 WHERE id = $1`
 

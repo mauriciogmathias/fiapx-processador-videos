@@ -12,13 +12,17 @@ import (
 )
 
 // O indice parcial videos_retencao_pendente cobre as duas listagens.
-const sqlListarRetencaoVencida = `SELECT ` + colunasVideo + `
+const sqlListarRetencaoVencida = `SELECT id, id_usuario, nome_usuario, email_usuario, nome_arquivo, tamanho_bytes, chave_objeto_video,
+    chave_objeto_zip, status, quantidade_frames, codigo_motivo_erro, recebido_em, atualizado_em, finalizado_em,
+    video_original_apagado_em, arquivos_expirados_em
 FROM videos
 WHERE arquivos_expirados_em IS NULL AND finalizado_em <= $1
 ORDER BY finalizado_em, id
 LIMIT $2`
 
-const sqlListarOriginaisPendentes = `SELECT ` + colunasVideo + `
+const sqlListarOriginaisPendentes = `SELECT id, id_usuario, nome_usuario, email_usuario, nome_arquivo, tamanho_bytes, chave_objeto_video,
+    chave_objeto_zip, status, quantidade_frames, codigo_motivo_erro, recebido_em, atualizado_em, finalizado_em,
+    video_original_apagado_em, arquivos_expirados_em
 FROM videos
 WHERE arquivos_expirados_em IS NULL AND status = 'CONCLUIDO' AND video_original_apagado_em IS NULL
 ORDER BY finalizado_em, id

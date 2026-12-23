@@ -13,7 +13,7 @@ type leitorLinha interface {
 	Scan(destinos ...any) error
 }
 
-// escanearVideo segue a ordem de colunasVideo; as colunas opcionais vazias viram valor zero no
+// escanearVideo segue a ordem das colunas, igual em todos os SELECT de videos; as colunas opcionais vazias viram valor zero no
 // dominio e as datas voltam em UTC.
 func escanearVideo(linha leitorLinha) (dominio.Video, error) {
 	var (

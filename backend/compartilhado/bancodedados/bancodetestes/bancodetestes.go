@@ -20,6 +20,16 @@ const VariavelUrlBancoTestes = "URL_BANCO_TESTES"
 
 const tamanhoSufixoSchemaBytes = 6
 
+// CREATE e DROP SCHEMA nao aceitam parametros. A funcao recebe o nome como parametro e o %I do
+// format o escapa; por ser temporaria, so existe na conexao que a criou.
+const sqlCriarFuncaoComSchema = `CREATE FUNCTION pg_temp.executar_com_schema(comando text, nome_schema text) RETURNS void
+LANGUAGE plpgsql AS $$ BEGIN EXECUTE format(comando, nome_schema); END $$`
+
+const (
+	sqlCriarSchema  = `SELECT pg_temp.executar_com_schema('CREATE SCHEMA %I', $1)`
+	sqlApagarSchema = `SELECT pg_temp.executar_com_schema('DROP SCHEMA %I CASCADE', $1)`
+)
+
 // AbrirEmSchemaTemporario devolve um pool cujas conexoes usam um schema criado so para o teste.
 func AbrirEmSchemaTemporario(t *testing.T) *sql.DB {
 	t.Helper()
@@ -33,8 +43,15 @@ func AbrirEmSchemaTemporario(t *testing.T) *sql.DB {
 	if erro != nil {
 		t.Fatalf("abrir banco dos testes: %v", erro)
 	}
+	conexaoAdministrador, erro := bancoAdministrador.Conn(contexto)
+	if erro != nil {
+		t.Fatalf("obter conexao de administrador: %v", erro)
+	}
+	if _, erro := conexaoAdministrador.ExecContext(contexto, sqlCriarFuncaoComSchema); erro != nil {
+		t.Fatalf("criar a funcao dos schemas temporarios: %v", erro)
+	}
 	nomeSchema := gerarNomeSchema(t)
-	if _, erro := bancoAdministrador.ExecContext(contexto, "CREATE SCHEMA "+nomeSchema); erro != nil {
+	if _, erro := conexaoAdministrador.ExecContext(contexto, sqlCriarSchema, nomeSchema); erro != nil {
 		t.Fatalf("criar schema temporario: %v", erro)
 	}
 
@@ -46,8 +63,11 @@ func AbrirEmSchemaTemporario(t *testing.T) *sql.DB {
 		if erro := bancoDoTeste.Close(); erro != nil {
 			t.Errorf("fechar banco do teste: %v", erro)
 		}
-		if _, erro := bancoAdministrador.ExecContext(context.Background(), "DROP SCHEMA "+nomeSchema+" CASCADE"); erro != nil {
+		if _, erro := conexaoAdministrador.ExecContext(context.Background(), sqlApagarSchema, nomeSchema); erro != nil {
 			t.Errorf("apagar schema temporario: %v", erro)
+		}
+		if erro := conexaoAdministrador.Close(); erro != nil {
+			t.Errorf("devolver a conexao de administrador: %v", erro)
 		}
 		if erro := bancoAdministrador.Close(); erro != nil {
 			t.Errorf("fechar banco dos testes: %v", erro)
@@ -56,7 +76,6 @@ func AbrirEmSchemaTemporario(t *testing.T) *sql.DB {
 	return bancoDoTeste
 }
 
-// gerarNomeSchema so usa hexadecimal: o nome entra no SQL sem parametro, porque DDL nao aceita.
 func gerarNomeSchema(t *testing.T) string {
 	t.Helper()
 	sufixo := make([]byte, tamanhoSufixoSchemaBytes)
