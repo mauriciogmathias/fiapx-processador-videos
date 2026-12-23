@@ -222,6 +222,8 @@ services:
       SENHA_RABBITMQ: ${SENHA_RABBITMQ:?defina no .env}
       # Opcionais no .env, para usar um servidor SMTP real (README); sem elas, vale o Mailpit
       ENDERECO_SMTP: ${ENDERECO_SMTP:-mailpit:1025}
+      # Fixo, fora do .env: so o Mailpit recebe e-mails sem TLS, e qualquer outro servidor precisa oferecer
+      ENDERECO_SMTP_SEM_TLS: mailpit:1025
       USUARIO_SMTP: ${USUARIO_SMTP:-}
       SENHA_SMTP: ${SENHA_SMTP:-}
       REMETENTE_EMAIL: ${REMETENTE_EMAIL:-}

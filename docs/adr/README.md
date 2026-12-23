@@ -21,7 +21,7 @@ Se uma decisão aceita mudar, um novo ADR a substitui, e o antigo passa a ter o 
 | [0013](0013-retencao-por-rotina-periodica.md) | Retenção por rotina periódica | Aceita |
 | [0014](0014-lint-com-golangci-lint.md) | Lint com golangci-lint | Aceita |
 | [0015](0015-docker-compose-e-kubernetes-local.md) | Docker Compose e Kubernetes local com kind | Aceita |
-| [0016](0016-controles-de-seguranca.md) | Controles de segurança da aplicação | Aceita |
+| [0016](0016-controles-de-seguranca.md) | Controles de segurança da aplicação | Aceita, revisada em 23/12/2026 |
 | [0017](0017-armazenamento-de-objetos-seaweedfs.md) | Armazenamento de objetos com SeaweedFS | Aceita |
 | [0018](0018-amqp-1-0-e-espera-embutida-nas-novas-tentativas.md) | Cliente AMQP 1.0 e espera embutida nas novas tentativas | Aceita |
 | [0019](0019-identificador-ed25519-no-jwt.md) | Identificador `Ed25519` no cabeçalho do JWT | Aceita |

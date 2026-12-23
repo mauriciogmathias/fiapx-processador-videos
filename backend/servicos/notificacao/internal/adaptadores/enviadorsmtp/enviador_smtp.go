@@ -1,5 +1,5 @@
 // Package enviadorsmtp envia os e-mails por SMTP com a biblioteca padrao: o Mailpit na
-// demonstracao, ou um servidor real com STARTTLS e autenticacao.
+// demonstracao, ou um servidor real, sempre com STARTTLS.
 package enviadorsmtp
 
 import (
@@ -18,16 +18,23 @@ import (
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/servicos/notificacao/internal/dominio"
 )
 
-const extensaoStartTls = "STARTTLS"
+const (
+	extensaoStartTls = "STARTTLS"
+	// O net/smtp ja se apresenta com este nome por padrao.
+	nomeApresentado = "localhost"
+)
 
 // Configuracao aceita Usuario e Senha vazios, para servidores sem autenticacao como o Mailpit.
 type Configuracao struct {
 	// Endereco no formato host:porta.
-	Endereco    string
-	Usuario     string
-	Senha       string
-	Remetente   mail.Address
-	TempoMaximo time.Duration
+	Endereco string
+	// EnderecoSemTls e o unico endereco que pode receber e-mails sem TLS. A excecao vale para um
+	// endereco, e nao para qualquer servidor, para o TLS voltar a ser exigido quando ele muda.
+	EnderecoSemTls string
+	Usuario        string
+	Senha          string
+	Remetente      mail.Address
+	TempoMaximo    time.Duration
 }
 
 type EnviadorSmtp struct {
@@ -124,14 +131,13 @@ func ocultarTextoRecusa(erro error) error {
 	return erro
 }
 
-// protegerEAutenticar usa TLS sempre que o servidor oferece. Sem TLS, o PlainAuth se recusa a
-// mandar a senha pela rede.
 func (enviador *EnviadorSmtp) protegerEAutenticar(cliente *smtp.Client) error {
-	if ofereceTls, _ := cliente.Extension(extensaoStartTls); ofereceTls {
-		configuracaoTls := &tls.Config{ServerName: enviador.host, RootCAs: enviador.certificadosConfiaveis}
-		if erro := cliente.StartTLS(configuracaoTls); erro != nil {
-			return fmt.Errorf("proteger a conexao SMTP com TLS: %w", erro)
-		}
+	// Sem o Hello explicito, o Extension esconderia a recusa e o log culparia a falta de TLS.
+	if erro := cliente.Hello(nomeApresentado); erro != nil {
+		return fmt.Errorf("apresentar-se ao servidor SMTP: %w", erro)
+	}
+	if erro := enviador.protegerComTls(cliente); erro != nil {
+		return erro
 	}
 	if enviador.configuracao.Usuario == "" {
 		return nil
@@ -139,6 +145,22 @@ func (enviador *EnviadorSmtp) protegerEAutenticar(cliente *smtp.Client) error {
 	autenticacao := smtp.PlainAuth("", enviador.configuracao.Usuario, enviador.configuracao.Senha, enviador.host)
 	if erro := cliente.Auth(autenticacao); erro != nil {
 		return fmt.Errorf("autenticar no servidor SMTP: %w", erro)
+	}
+	return nil
+}
+
+// protegerComTls desiste se o servidor nao oferece TLS: os e-mails levam o link de senha nova, que
+// serve a quem o interceptar (ADR 0016).
+func (enviador *EnviadorSmtp) protegerComTls(cliente *smtp.Client) error {
+	if ofereceTls, _ := cliente.Extension(extensaoStartTls); !ofereceTls {
+		if enviador.configuracao.Endereco == enviador.configuracao.EnderecoSemTls {
+			return nil
+		}
+		return errors.New("o servidor SMTP nao oferece TLS (STARTTLS), e o e-mail nao foi enviado")
+	}
+	configuracaoTls := &tls.Config{ServerName: enviador.host, RootCAs: enviador.certificadosConfiaveis}
+	if erro := cliente.StartTLS(configuracaoTls); erro != nil {
+		return fmt.Errorf("proteger a conexao SMTP com TLS: %w", erro)
 	}
 	return nil
 }

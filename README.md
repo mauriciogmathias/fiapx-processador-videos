@@ -124,15 +124,17 @@ Os links dos e-mails de senha nova e de vídeo pronto apontam para `http://local
 
 ### E-mail por um servidor SMTP real
 
-Por padrão, os e-mails ficam no Mailpit e não saem da máquina. Para usar um servidor real, com STARTTLS (em geral na porta 587), acrescente estas linhas ao `.env` e rode `docker compose up --detach notificacao`:
+Por padrão, os e-mails ficam no Mailpit e não saem da máquina. Para usar um servidor real, que precisa oferecer STARTTLS (em geral na porta 587), acrescente estas linhas ao `.env` e rode `docker compose up --detach notificacao`:
 
 | Variável | Uso |
 |---|---|
 | `ENDERECO_SMTP` | `servidor:porta`; padrão `mailpit:1025` |
-| `USUARIO_SMTP` e `SENHA_SMTP` | Opcionais, sempre juntas. A senha só é enviada com TLS e nunca deve ir para o Git |
+| `USUARIO_SMTP` e `SENHA_SMTP` | Opcionais, sempre juntas. A senha nunca deve ir para o Git |
 | `REMETENTE_EMAIL` | Opcional; padrão `FIAP X <nao-responda@fiapx.example>`. Um servidor real costuma exigir um endereço da própria conta |
 
 Use aspas simples nos valores com espaço ou com `<>`, porque os testes também leem o `.env` pelo shell: `REMETENTE_EMAIL='FIAP X <avisos@exemplo.com>'`.
+
+Sem TLS, só o Mailpit recebe e-mails. Se o outro servidor não oferecer STARTTLS, nada é enviado: o erro aparece em `docker compose logs notificacao`, o envio é repetido por cerca de 27 minutos e depois o pedido fica na fila `inspecao.mensagens-mortas`.
 
 Elas ficam fora do `.env.example` de propósito: o `infra/criar_arquivo_env.sh` preencheria as vazias com valores aleatórios. Para voltar ao Mailpit, apague as linhas e rode o mesmo comando.
 

@@ -49,7 +49,7 @@ func montarEnviador(t *testing.T, configuracao Configuracao) (*EnviadorSmtp, *by
 func TestEnviar(t *testing.T) {
 	t.Run("deve entregar ao destinatario um e-mail legivel, com acentos (RF08)", func(t *testing.T) {
 		servidor := iniciarServidorSmtpFalso(t, &servidorSmtpFalso{})
-		enviador, _ := montarEnviador(t, Configuracao{Endereco: servidor.endereco()})
+		enviador, _ := montarEnviador(t, Configuracao{Endereco: servidor.endereco(), EnderecoSemTls: servidor.endereco()})
 		if erro := enviador.Enviar(context.Background(), montarEmail()); erro != nil {
 			t.Fatal(erro)
 		}
@@ -76,6 +76,20 @@ func TestEnviar(t *testing.T) {
 		}
 	})
 
+	t.Run("deve usar TLS quando o servidor oferece, mesmo no endereco liberado sem TLS", func(t *testing.T) {
+		certificado, certificadosConfiaveis := obterCertificadoTeste(t)
+		servidor := iniciarServidorSmtpFalso(t, &servidorSmtpFalso{certificado: &certificado})
+		enviador, _ := montarEnviador(t, Configuracao{Endereco: servidor.endereco(), EnderecoSemTls: servidor.endereco()})
+		enviador.certificadosConfiaveis = certificadosConfiaveis
+		if erro := enviador.Enviar(context.Background(), montarEmail()); erro != nil {
+			t.Fatal(erro)
+		}
+		servidor.esperarFimSemErro(t)
+		if !servidor.comTls {
+			t.Fatalf("esperava uma conversa com TLS: %q", servidor.comandos)
+		}
+	})
+
 	t.Run("deve recusar um servidor com certificado que nao e confiavel", func(t *testing.T) {
 		certificado, _ := obterCertificadoTeste(t)
 		servidor := iniciarServidorSmtpFalso(t, &servidorSmtpFalso{certificado: &certificado})
@@ -87,7 +101,7 @@ func TestEnviar(t *testing.T) {
 
 	t.Run("nao deve falhar se a conversa cai depois de o e-mail ser aceito, para nao enviar de novo", func(t *testing.T) {
 		servidor := iniciarServidorSmtpFalso(t, &servidorSmtpFalso{respostas: map[string]string{"QUIT": "421 caindo"}})
-		enviador, log := montarEnviador(t, Configuracao{Endereco: servidor.endereco()})
+		enviador, log := montarEnviador(t, Configuracao{Endereco: servidor.endereco(), EnderecoSemTls: servidor.endereco()})
 		if erro := enviador.Enviar(context.Background(), montarEmail()); erro != nil {
 			t.Fatal(erro)
 		}
@@ -107,7 +121,7 @@ func TestEnviarComFalha(t *testing.T) {
 	for nome, respostas := range recusas {
 		t.Run(nome, func(t *testing.T) {
 			servidor := iniciarServidorSmtpFalso(t, &servidorSmtpFalso{respostas: respostas})
-			enviador, _ := montarEnviador(t, Configuracao{Endereco: servidor.endereco()})
+			enviador, _ := montarEnviador(t, Configuracao{Endereco: servidor.endereco(), EnderecoSemTls: servidor.endereco()})
 			erro := enviador.Enviar(context.Background(), montarEmail())
 			if erro == nil {
 				t.Fatal("esperava erro")
@@ -146,17 +160,33 @@ func TestEnviarComFalha(t *testing.T) {
 		}
 	})
 
-	t.Run("nao deve enviar a senha nem o e-mail quando o servidor nao oferece TLS", func(t *testing.T) {
-		servidor := iniciarServidorSmtpFalso(t, &servidorSmtpFalso{})
-		enviador, _ := montarEnviador(t, Configuracao{Endereco: servidor.endereco(), Usuario: "fiapx", Senha: "senha-de-teste"})
-		// O PlainAuth aceita enviar a senha sem TLS para 127.0.0.1, onde o servidor falso atende.
-		enviador.host = "smtp.exemplo.com"
-		if erro := enviador.Enviar(context.Background(), montarEmail()); erro == nil {
-			t.Fatal("esperava erro")
-		}
-		<-servidor.encerrado
-		if !slices.Equal(servidor.comandos, []string{"EHLO localhost", "QUIT"}) || servidor.mensagem != "" {
-			t.Fatalf("comandos=%q mensagem=%q", servidor.comandos, servidor.mensagem)
+	configuracoesQueExigemTls := map[string]Configuracao{
+		"nao deve enviar o e-mail quando o servidor nao oferece TLS":                                    {},
+		"nao deve enviar a senha nem o e-mail quando o servidor nao oferece TLS":                        {Usuario: "fiapx", Senha: "senha-de-teste"},
+		"nao deve enviar o e-mail sem TLS quando o endereco liberado e outro, como ao trocar o Mailpit": {EnderecoSemTls: "mailpit:1025"},
+	}
+	for nome, configuracao := range configuracoesQueExigemTls {
+		t.Run(nome, func(t *testing.T) {
+			servidor := iniciarServidorSmtpFalso(t, &servidorSmtpFalso{})
+			configuracao.Endereco = servidor.endereco()
+			enviador, _ := montarEnviador(t, configuracao)
+			if erro := enviador.Enviar(context.Background(), montarEmail()); erro == nil || !strings.Contains(erro.Error(), "nao oferece TLS") {
+				t.Fatalf("esperava erro por falta de TLS, recebeu %v", erro)
+			}
+			<-servidor.encerrado
+			if !slices.Equal(servidor.comandos, []string{"EHLO localhost"}) || servidor.mensagem != "" {
+				t.Fatalf("comandos=%q mensagem=%q", servidor.comandos, servidor.mensagem)
+			}
+		})
+	}
+
+	t.Run("deve informar o motivo da recusa, e nao a falta de TLS, quando o servidor recusa a apresentacao", func(t *testing.T) {
+		recusa := "421 muitas conexoes"
+		servidor := iniciarServidorSmtpFalso(t, &servidorSmtpFalso{respostas: map[string]string{"EHLO": recusa, "HELO": recusa}})
+		enviador, _ := montarEnviador(t, Configuracao{Endereco: servidor.endereco()})
+		erro := enviador.Enviar(context.Background(), montarEmail())
+		if erro == nil || !strings.Contains(erro.Error(), "muitas conexoes") || strings.Contains(erro.Error(), "TLS") {
+			t.Fatalf("esperava o motivo da recusa, recebeu %v", erro)
 		}
 	})
 

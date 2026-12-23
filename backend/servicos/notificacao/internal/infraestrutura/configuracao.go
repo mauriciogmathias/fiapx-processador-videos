@@ -56,10 +56,11 @@ func LerConfiguracao() (Configuracao, error) {
 
 func lerConfiguracaoSmtp(leitor *configuracao.LeitorVariaveis) enviadorsmtp.Configuracao {
 	configuracaoSmtp := enviadorsmtp.Configuracao{
-		Endereco:    leitor.LerTextoObrigatorio("ENDERECO_SMTP"),
-		Usuario:     leitor.LerTextoOuPadrao("USUARIO_SMTP", ""),
-		Senha:       leitor.LerTextoOuPadrao("SENHA_SMTP", ""),
-		TempoMaximo: tempoMaximoSmtp,
+		Endereco:       leitor.LerTextoObrigatorio("ENDERECO_SMTP"),
+		EnderecoSemTls: leitor.LerTextoOuPadrao("ENDERECO_SMTP_SEM_TLS", ""),
+		Usuario:        leitor.LerTextoOuPadrao("USUARIO_SMTP", ""),
+		Senha:          leitor.LerTextoOuPadrao("SENHA_SMTP", ""),
+		TempoMaximo:    tempoMaximoSmtp,
 	}
 	if (configuracaoSmtp.Usuario == "") != (configuracaoSmtp.Senha == "") {
 		leitor.RegistrarErro(errors.New("as variaveis USUARIO_SMTP e SENHA_SMTP precisam ser definidas juntas"))
