@@ -4,12 +4,9 @@ package main
 
 import (
 	"context"
-	"database/sql"
 	"errors"
 	"fmt"
 	"log/slog"
-	"net"
-	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
@@ -17,8 +14,8 @@ import (
 
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/execucao"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/mensageria"
+	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/metricas"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/migracoes"
-	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/respostahttp"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/servidorhttp"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/servicos/notificacao/internal/adaptadores/enviadorsmtp"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/servicos/notificacao/internal/adaptadores/mensageriaeventos"
@@ -30,8 +27,6 @@ import (
 
 const (
 	nomeTravaMigracoes      = "migracoes-notificacao"
-	tempoMaximoLeitura      = 10 * time.Second
-	tempoMaximoEscrita      = 10 * time.Second
 	tempoMaximoEncerramento = 15 * time.Second
 )
 
@@ -67,8 +62,10 @@ func executar(registrador *slog.Logger) (erroFinal error) {
 	defer func() { erroFinal = errors.Join(erroFinal, conexao.Fechar(context.WithoutCancel(contexto))) }()
 
 	enviarNotificacao := casosdeuso.NovoEnviarNotificacao(registropostgres.NovoRegistroNotificacoesPostgres(banco), enviador, time.Now)
-	tratador := mensageriaeventos.NovoTratadorPedidosNotificacao(enviarNotificacao, configuracao.EnderecoPublico, registrador)
-	servidor := montarServidorSaude(banco, configuracao.PortaHttp, registrador)
+	registroMetricas := metricas.NovoRegistro()
+	tratador := mensageriaeventos.NovoTratadorPedidosNotificacao(
+		enviarNotificacao, configuracao.EnderecoPublico, mensageriaeventos.NovasMetricasNotificacao(registroMetricas), registrador)
+	servidor := servidorhttp.NovoServidorInterno(configuracao.PortaHttp, banco, registroMetricas, registrador)
 	registrador.Info("servico pronto", "porta", configuracao.PortaHttp)
 	erro = execucao.ExecutarJuntas(contexto,
 		func(contexto context.Context) error {
@@ -84,15 +81,4 @@ func executar(registrador *slog.Logger) (erroFinal error) {
 	}
 	registrador.Info("servico encerrado")
 	return nil
-}
-
-// montarServidorSaude atende so GET /saude, na rede interna; o servico nao tem API.
-func montarServidorSaude(banco *sql.DB, portaHttp string, registrador *slog.Logger) *http.Server {
-	roteador := http.NewServeMux()
-	roteador.Handle("GET /saude", servidorhttp.NovoManipuladorSaude(banco, respostahttp.NovoEscritor(registrador)))
-	return servidorhttp.NovoServidor(servidorhttp.Configuracao{
-		Endereco:           net.JoinHostPort("", portaHttp),
-		TempoMaximoLeitura: tempoMaximoLeitura,
-		TempoMaximoEscrita: tempoMaximoEscrita,
-	}, servidorhttp.RegistrarRequisicoes(registrador, roteador), registrador)
 }

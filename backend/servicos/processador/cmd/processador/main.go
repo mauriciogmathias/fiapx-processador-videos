@@ -17,6 +17,8 @@ import (
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/armazenamento"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/execucao"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/mensageria"
+	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/metricas"
+	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/servidorhttp"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/servicos/processador/internal/adaptadores/areatrabalho"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/servicos/processador/internal/adaptadores/armazenamentoobjetos"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/servicos/processador/internal/adaptadores/compactacaozip"
@@ -31,7 +33,8 @@ const (
 	comandoFfprobe = "ffprobe"
 	comandoFfmpeg  = "ffmpeg"
 	// O ffprobe so le os cabecalhos do arquivo local.
-	tempoMaximoFfprobe = 30 * time.Second
+	tempoMaximoFfprobe              = 30 * time.Second
+	tempoMaximoEncerramentoServidor = 15 * time.Second
 )
 
 func main() {
@@ -72,11 +75,16 @@ func executar(registrador *slog.Logger) (erroFinal error) {
 	}
 	defer func() { erroFinal = errors.Join(erroFinal, publicador.Fechar(context.WithoutCancel(contexto))) }()
 
-	tratador := montarTratador(armazenamentoCompartilhado, publicador, areaTrabalho, configuracao, registrador)
-	registrador.Info("servico pronto")
+	registroMetricas := metricas.NovoRegistro()
+	tratador := montarTratador(armazenamentoCompartilhado, publicador, areaTrabalho, configuracao, registroMetricas, registrador)
+	servidorInterno := servidorhttp.NovoServidorInterno(configuracao.PortaHttp, conexao, registroMetricas, registrador)
+	registrador.Info("servico pronto", "porta", configuracao.PortaHttp)
 	erro = execucao.ExecutarJuntas(contexto,
 		func(contexto context.Context) error {
 			return conexao.Consumir(contexto, mensageriaeventos.FilaVideosEnviados, mensageriaeventos.CreditosConsumo, tratador.Tratar)
+		},
+		func(contexto context.Context) error {
+			return servidorhttp.ExecutarAteEncerramento(contexto, servidorInterno, tempoMaximoEncerramentoServidor)
 		},
 		conexao.AguardarPerdaDefinitiva,
 	)
@@ -98,7 +106,7 @@ func conferirFerramentas() error {
 	return nil
 }
 
-func montarTratador(armazenamentoCompartilhado *armazenamento.Armazenamento, publicador *mensageria.Publicador, areaTrabalho *areatrabalho.AreaTrabalho, configuracao infraestrutura.Configuracao, registrador *slog.Logger) *mensageriaeventos.TratadorVideosEnviados {
+func montarTratador(armazenamentoCompartilhado *armazenamento.Armazenamento, publicador *mensageria.Publicador, areaTrabalho *areatrabalho.AreaTrabalho, configuracao infraestrutura.Configuracao, registroMetricas *metricas.Registro, registrador *slog.Logger) *mensageriaeventos.TratadorVideosEnviados {
 	ferramentas := ferramentasvideo.NovasFerramentasVideo(ferramentasvideo.Configuracao{
 		ComandoFfprobe:      comandoFfprobe,
 		ComandoFfmpeg:       comandoFfmpeg,
@@ -113,5 +121,5 @@ func montarTratador(armazenamentoCompartilhado *armazenamento.Armazenamento, pub
 		AreaTrabalho:  areaTrabalho,
 		Publicador:    mensageriaeventos.NovoPublicadorEventos(publicador, time.Now),
 	}, dominio.LimitesProcessamento{DuracaoMaxima: configuracao.DuracaoMaximaVideo})
-	return mensageriaeventos.NovoTratadorVideosEnviados(processarVideo, registrador, time.Now)
+	return mensageriaeventos.NovoTratadorVideosEnviados(processarVideo, mensageriaeventos.NovasMetricasProcessamento(registroMetricas), registrador, time.Now)
 }

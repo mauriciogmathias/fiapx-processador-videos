@@ -33,12 +33,13 @@ type processadorVideos interface {
 
 type TratadorVideosEnviados struct {
 	processador processadorVideos
+	metricas    *MetricasProcessamento
 	registrador *slog.Logger
 	obterAgora  func() time.Time
 }
 
-func NovoTratadorVideosEnviados(processador processadorVideos, registrador *slog.Logger, obterAgora func() time.Time) *TratadorVideosEnviados {
-	return &TratadorVideosEnviados{processador: processador, registrador: registrador, obterAgora: obterAgora}
+func NovoTratadorVideosEnviados(processador processadorVideos, metricasProcessamento *MetricasProcessamento, registrador *slog.Logger, obterAgora func() time.Time) *TratadorVideosEnviados {
+	return &TratadorVideosEnviados{processador: processador, metricas: metricasProcessamento, registrador: registrador, obterAgora: obterAgora}
 }
 
 // Tratar so responde Aceitar depois de o broker aceitar o resultado, video.processado ou
@@ -52,24 +53,37 @@ func (tratador *TratadorVideosEnviados) Tratar(contexto context.Context, entrega
 		return mensageria.Descartar
 	}
 	registrador := tratador.registrador.With("idVideo", pedido.IdentificadorVideo, "tentativa", pedido.Tentativa)
+	tratador.metricas.registrarInicio()
 	inicio := tratador.obterAgora()
 	contextoLimitado, cancelar := context.WithTimeout(contexto, tempoMaximoTratamento)
 	defer cancelar()
 	erro = tratador.processador.Executar(contextoLimitado, pedido)
 	duracao := tratador.obterAgora().Sub(inicio)
-	switch {
-	case erro == nil:
+	resultado, resposta := classificarResultado(erro)
+	tratador.metricas.registrarFim(resultado, duracao)
+	switch resultado {
+	case resultadoConcluido:
 		registrador.Info("video processado", "duracaoMs", duracao.Milliseconds())
-		return mensageria.Aceitar
-	case errors.Is(erro, casosdeuso.ErroFalhaPermanente):
+	case resultadoRecusado:
 		registrador.Warn("video recusado; o motivo foi publicado", "duracaoMs", duracao.Milliseconds(), "erro", erro)
-		return mensageria.Aceitar
-	case errors.Is(erro, casosdeuso.ErroVideoOriginalAusente):
+	case resultadoSemOriginal:
 		registrador.Warn("video sem o original; a mensagem foi descartada", "duracaoMs", duracao.Milliseconds(), "erro", erro)
-		return mensageria.Descartar
 	default:
 		registrador.Warn("falha temporaria no processamento; a mensagem sera repetida", "duracaoMs", duracao.Milliseconds(), "erro", erro)
-		return mensageria.RepetirComFalha
+	}
+	return resposta
+}
+
+func classificarResultado(erro error) (resultado string, resposta mensageria.Resposta) {
+	switch {
+	case erro == nil:
+		return resultadoConcluido, mensageria.Aceitar
+	case errors.Is(erro, casosdeuso.ErroFalhaPermanente):
+		return resultadoRecusado, mensageria.Aceitar
+	case errors.Is(erro, casosdeuso.ErroVideoOriginalAusente):
+		return resultadoSemOriginal, mensageria.Descartar
+	default:
+		return resultadoFalhaTemporaria, mensageria.RepetirComFalha
 	}
 }
 

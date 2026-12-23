@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/mensageria"
+	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/metricas"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/migracoes"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/respostahttp"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/servidorhttp"
@@ -66,7 +67,7 @@ func executar(registrador *slog.Logger) (erroFinal error) {
 		Endereco:           net.JoinHostPort("", configuracao.PortaHttp),
 		TempoMaximoLeitura: tempoMaximoLeitura,
 		TempoMaximoEscrita: tempoMaximoEscrita,
-	}, api.Rotas(registrador), registrador)
+	}, api.Rotas(metricas.NovoRegistro(), registrador), registrador)
 
 	registrador.Info("servico pronto", "porta", configuracao.PortaHttp)
 	if erro := servidorhttp.ExecutarAteEncerramento(contexto, servidor, tempoMaximoEncerramento); erro != nil {

@@ -182,8 +182,9 @@ services:
     stop_grace_period: 20s
     restart: unless-stopped
 
-  # Sem porta nem verificacao de saude: so consome a fila. Se perder o RabbitMQ de vez, encerra e
-  # o restart o sobe de novo. Para mais replicas: docker compose up -d --scale processador=3
+  # Sem porta publicada: consome a fila e atende so a saude e as metricas, dentro da rede do
+  # compose. Se perder o RabbitMQ de vez, encerra e o restart o sobe de novo.
+  # Para mais replicas: docker compose up -d --scale processador=3
   processador:
     build:
       context: ./backend
@@ -201,12 +202,17 @@ services:
         condition: service_healthy
       seaweedfs:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/saude"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
     # No encerramento gracioso ele termina o video atual: ate 3 min de ffmpeg, mais o download do
     # video e o envio do zip
     stop_grace_period: 5m
     restart: unless-stopped
 
-  # Sem porta publicada: consome a fila e atende so o GET /saude, dentro da rede do compose
+  # Sem porta publicada: consome a fila e atende so a saude e as metricas, dentro da rede do compose
   notificacao:
     build:
       context: ./backend

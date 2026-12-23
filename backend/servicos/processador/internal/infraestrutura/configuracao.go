@@ -11,7 +11,8 @@ import (
 )
 
 const (
-	bucketPadrao = "fiapx-arquivos"
+	bucketPadrao    = "fiapx-arquivos"
+	portaHttpPadrao = "8080"
 	// 10 minutos (RL14).
 	duracaoMaximaVideoPadrao = 10 * time.Minute
 	// Sempre menor que o tempo de consumo da fila (10 min), que nao conta para o limite de
@@ -25,6 +26,7 @@ type Configuracao struct {
 	DuracaoMaximaVideo time.Duration
 	TempoMaximoFfmpeg  time.Duration
 	PastaTrabalho      string
+	PortaHttp          string
 }
 
 // LerConfiguracao falha com a lista de todas as variaveis com problema.
@@ -45,6 +47,7 @@ func LerConfiguracao() (Configuracao, error) {
 		DuracaoMaximaVideo: leitor.LerDuracaoOuPadrao("DURACAO_MAXIMA_VIDEO", duracaoMaximaVideoPadrao),
 		TempoMaximoFfmpeg:  leitor.LerDuracaoOuPadrao("TEMPO_MAXIMO_FFMPEG", tempoMaximoFfmpegPadrao),
 		PastaTrabalho:      leitor.LerTextoOuPadrao("PASTA_TRABALHO", os.TempDir()),
+		PortaHttp:          leitor.LerTextoOuPadrao("PORTA_HTTP", portaHttpPadrao),
 	}
 	if erro := leitor.Erro(); erro != nil {
 		return Configuracao{}, erro

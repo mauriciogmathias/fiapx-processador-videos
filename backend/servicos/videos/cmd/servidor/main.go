@@ -20,6 +20,7 @@ import (
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/armazenamento"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/execucao"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/mensageria"
+	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/metricas"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/migracoes"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/respostahttp"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/servidorhttp"
@@ -173,6 +174,8 @@ func registrarCicloRetencao(contexto context.Context, aplicarRetencao *casosdeus
 }
 
 func montarServidor(banco *sql.DB, repositorioVideos casosdeuso.RepositorioVideos, armazenamentoObjetos casosdeuso.ArmazenamentoObjetos, configuracao infraestrutura.Configuracao, registrador *slog.Logger) *http.Server {
+	registroMetricas := metricas.NovoRegistro()
+	repositoriopostgres.RegistrarMetricas(registroMetricas, banco)
 	assinador := linkdownload.NovoAssinadorHmac(configuracao.ChaveLinkDownload)
 	api := apihttp.NovaApiVideos(
 		apihttp.CasosDeUso{
@@ -194,5 +197,5 @@ func montarServidor(banco *sql.DB, repositorioVideos casosdeuso.RepositorioVideo
 		Endereco:           net.JoinHostPort("", configuracao.PortaHttp),
 		TempoMaximoLeitura: tempoMaximoLeitura,
 		TempoMaximoEscrita: tempoMaximoEscrita,
-	}, api.Rotas(registrador), registrador)
+	}, api.Rotas(registroMetricas, registrador), registrador)
 }

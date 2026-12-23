@@ -21,4 +21,5 @@ RUN apk add --no-cache "ffmpeg~9.1"
 RUN addgroup -S -g 10001 fiapx && adduser -S -u 10001 -G fiapx -H -s /sbin/nologin fiapx
 COPY --from=construcao /saida/processador /usr/local/bin/processador
 USER 10001:10001
+EXPOSE 8080
 ENTRYPOINT ["/usr/local/bin/processador"]

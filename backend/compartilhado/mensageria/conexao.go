@@ -13,6 +13,8 @@ import (
 	"github.com/rabbitmq/rabbitmq-amqp-go-client/pkg/rabbitmqamqp"
 )
 
+var ErroConexaoIndisponivel = errors.New("a conexao com o RabbitMQ nao esta aberta")
+
 // ExchangeEventos recebe todos os eventos (docs/contratos/eventos.md).
 const ExchangeEventos = "fiapx.eventos"
 
@@ -85,6 +87,14 @@ func (conexao *Conexao) acompanharEstado(mudancasEstado <-chan *rabbitmqamqp.Sta
 // como fechada, com o erro da queda, logo antes de cada reconexao.
 func desistiuDeReconectar(erro error) bool {
 	return errors.Is(erro, rabbitmqamqp.ErrMaxReconnectAttemptsReached)
+}
+
+// PingContext diz se a conexao esta aberta agora. Durante a reconexao ela conta como indisponivel.
+func (conexao *Conexao) PingContext(context.Context) error {
+	if _, aberta := conexao.conexao.State().(*rabbitmqamqp.StateOpen); !aberta {
+		return ErroConexaoIndisponivel
+	}
+	return nil
 }
 
 // AguardarPerdaDefinitiva bloqueia ate a conexao desistir de reconectar, devolvendo o motivo, ou

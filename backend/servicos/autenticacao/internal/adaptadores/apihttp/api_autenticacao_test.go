@@ -11,6 +11,7 @@ import (
 	"time"
 	"uuid"
 
+	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/metricas"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/respostahttp"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/servicos/autenticacao/internal/casosdeuso"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/servicos/autenticacao/internal/dominio"
@@ -95,7 +96,7 @@ func montarCenarioApi(erroBanco error) cenarioApi {
 	api := NovaApiAutenticacao(CasosDeUso{
 		CadastrarUsuario: cenario.cadastrador, AutenticarUsuario: cenario.autenticador, PedirRecuperacaoSenha: cenario.solicitador, RedefinirSenha: cenario.redefinidor,
 	}, verificadorBancoFalso{erroDevolvido: erroBanco}, respostahttp.NovoEscritor(registrador))
-	cenario.rotas = api.Rotas(registrador)
+	cenario.rotas = api.Rotas(metricas.NovoRegistro(), registrador)
 	return cenario
 }
 
@@ -226,6 +227,15 @@ func TestRotaLogin(t *testing.T) {
 func TestRotasInternasEInexistentes(t *testing.T) {
 	t.Run("deve responder 200 na saude com o banco respondendo", func(t *testing.T) {
 		verificarResposta(t, enviar(montarCenarioApi(nil).rotas, http.MethodGet, "/saude", ""), http.StatusOK, `{"situacao":"disponivel"}`)
+	})
+
+	t.Run("deve medir as rotas pelo padrao do roteador e entregar as metricas (RL12)", func(t *testing.T) {
+		rotas := montarCenarioApi(nil).rotas
+		enviar(rotas, http.MethodPost, "/api/autenticacao/login", "{")
+		gravador := enviar(rotas, http.MethodGet, "/metricas", "")
+		if !strings.Contains(gravador.Body.String(), `_count{rota="POST /api/autenticacao/login",status="400"} 1`) {
+			t.Fatalf("metricas inesperadas: %d %s", gravador.Code, gravador.Body.String())
+		}
 	})
 
 	t.Run("deve responder 503 na saude sem o banco", func(t *testing.T) {
