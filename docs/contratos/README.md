@@ -61,5 +61,5 @@ Configuráveis por variável de ambiente, salvo quando a tabela diz outra coisa.
 | Margem de segurança para objetos órfãos | 1 hora | DP09 |
 | Limite de entregas com falha das filas quorum | 3 no processador (até 4 entregas); 10 em `videos.eventos-status` e `notificacao.pedidos` (cerca de 27 min de novas tentativas); 7 em `videos.mensagens-mortas`, que herda a contagem da fila de origem | RF05, RF08, RL09 |
 | Espera antes de cada nova tentativa | 30 s × número de falhas (30 s, 60 s, 90 s), no máximo 5 min | RL09 |
-| Tempo máximo do ffmpeg por vídeo | 3 minutos (cerca de 4,5 vezes os 40 s medidos para um vídeo de 10 min em 1080p com 1 CPU) | RF05 |
+| Tempo máximo do ffmpeg por vídeo | 5 minutos (com 1 CPU, um vídeo pesado de 10 min em 1080p leva 92 s num Mac arm64 e 157 s no Linux x64 do CI; [ADR 0018](../adr/0018-amqp-1-0-e-espera-embutida-nas-novas-tentativas.md)) | RF05 |
 | Tempo de consumo da fila do processador | 10 minutos, sempre maior que o tempo máximo do ffmpeg | RF05 |

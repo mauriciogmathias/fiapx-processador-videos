@@ -14,8 +14,10 @@ on:
       - infra/proxy/**
       - .github/workflows/go.yaml
   push:
-    branches: [develop, main]
+    # Na main, quem chama este workflow e a publicacao das imagens
+    branches: [develop]
     paths: *caminhos_go
+  workflow_call:
 
 permissions:
   contents: read

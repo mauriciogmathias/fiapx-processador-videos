@@ -109,7 +109,7 @@ As regras abaixo são a forma de escrever o código, não funcionalidades à par
 ## Branches
 
 - `main` e `develop` são **permanentes** e ninguém faz commit direto nelas. As duas são protegidas no GitHub: o push direto é recusado, inclusive para administradores, e push forçado e exclusão estão bloqueados. O merge do PR não exige aprovação.
-  - `main`: versão estável, a que será entregue. Recebe código **só por PR vindo da `develop`**.
+  - `main`: versão estável, a que será entregue. Recebe código **só por PR vindo da `develop`**. Cada merge nela publica as imagens no GHCR, depois de todas as verificações passarem.
   - `develop`: integração do trabalho do time. Recebe código **só por PR vindo das branches de trabalho**.
 - Todo trabalho começa numa branch criada a partir da `develop` atualizada e volta para ela por PR:
 

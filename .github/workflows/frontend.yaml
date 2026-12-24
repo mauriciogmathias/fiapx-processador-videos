@@ -8,8 +8,10 @@ on:
       - frontend/**
       - .github/workflows/frontend.yaml
   push:
-    branches: [develop, main]
+    # Na main, quem chama este workflow e a publicacao das imagens
+    branches: [develop]
     paths: *caminhos_frontend
+  workflow_call:
 
 permissions:
   contents: read
