@@ -211,9 +211,9 @@ services:
       interval: 5s
       timeout: 5s
       retries: 12
-    # No encerramento gracioso ele termina o video atual: ate 3 min de ffmpeg, mais o download do
+    # No encerramento gracioso ele termina o video atual: ate 5 min de ffmpeg, mais o download do
     # video e o envio do zip
-    stop_grace_period: 5m
+    stop_grace_period: 7m
     restart: unless-stopped
 
   # Sem porta publicada: consome a fila e atende so a saude e as metricas, dentro da rede do compose

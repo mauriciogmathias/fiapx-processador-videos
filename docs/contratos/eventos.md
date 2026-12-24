@@ -50,7 +50,7 @@ Regras das três filas de trabalho:
 | `dead-letter-exchange` | `fiapx.mensagens-mortas` | Destino das mensagens mortas |
 | `dead-letter-strategy` | `at-least-once` | A mensagem não se perde nem no caminho para as mensagens mortas |
 | `overflow` | `reject-publish` | Exigido pela estratégia `at-least-once` |
-| `consumer-timeout` | `600000` (10 min), só na fila do processador | Sempre maior que o tempo máximo do ffmpeg (3 min), cobrindo também o download do vídeo e o envio do zip |
+| `consumer-timeout` | `600000` (10 min), só na fila do processador | Sempre maior que o tempo máximo do ffmpeg (5 min), cobrindo também o download do vídeo e o envio do zip |
 
 A fila `videos.eventos-status` usa `delivery-limit: 10`. A única falha temporária do serviço de vídeos é o banco fora do ar, e com o limite 3 as novas tentativas acabariam em cerca de 3 min: o `video.processado` ou o `video.falhou` iria só para a inspeção, e o vídeo ficaria em `PROCESSANDO` para sempre, sem e-mail (RF05). Com 10, as esperas (30 s a 300 s) cobrem cerca de 27 min, mais que os cerca de 25 min de reconexão ao RabbitMQ.
 
@@ -190,7 +190,7 @@ Uma falha permanente **não** passa por aqui: depois que o broker aceita o `vide
 | JSON inválido, `versao` desconhecida ou vídeo original ausente no armazenamento | `Discard` | Vai direto para as mensagens mortas |
 | Queda do consumidor sem responder | — | Conta para o limite, como uma falha |
 
-- **Nunca use `Requeue` simples:** essa devolução não conta para o limite de entregas e repetiria uma mensagem problemática para sempre (a cada 30 s, por causa da espera embutida). O mesmo vale para o estouro do tempo de consumo: o broker libera a entrega sem contar, por isso o tempo máximo do ffmpeg (3 min) e o do tratamento inteiro no processador (9 min) são menores que ele.
+- **Nunca use `Requeue` simples:** essa devolução não conta para o limite de entregas e repetiria uma mensagem problemática para sempre (a cada 30 s, por causa da espera embutida). O mesmo vale para o estouro do tempo de consumo: o broker libera a entrega sem contar, por isso o tempo máximo do ffmpeg (5 min) e o do tratamento inteiro no processador (9 min) são menores que ele.
 - Responder só depois de terminar o trabalho e gravar o resultado.
 - Todo consumidor é idempotente: a mesma mensagem pode chegar mais de uma vez.
 - O processador e o serviço de notificação consomem uma mensagem por vez (crédito de 1 no link).

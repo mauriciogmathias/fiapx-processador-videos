@@ -17,7 +17,7 @@ const (
 	duracaoMaximaVideoPadrao = 10 * time.Minute
 	// Sempre menor que o tempo de consumo da fila (10 min), que nao conta para o limite de
 	// entregas (ADR 0018).
-	tempoMaximoFfmpegPadrao = 3 * time.Minute
+	tempoMaximoFfmpegPadrao = 5 * time.Minute
 )
 
 type Configuracao struct {

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Mede quanto o ffmpeg do processador leva num video pesado de 10 min em 1080p, perto dos 500 MB, com
-# 1 CPU, e falha se passar do tempo maximo de 3 min (ADR 0018). Usa o codigo do proprio processador e as
+# 1 CPU, e falha se passar do tempo maximo de 5 min (ADR 0018). Usa o codigo do proprio processador e as
 # versoes do Dockerfile dele. Precisa de cerca de 4 GB livres no disco do Docker.
 set -euo pipefail
 

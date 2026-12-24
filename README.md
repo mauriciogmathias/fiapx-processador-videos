@@ -130,7 +130,7 @@ Os testes da página usam o executor de testes do próprio Node, sem instalar pa
 docker run --rm --volume "$PWD/frontend:/frontend:ro" --workdir /frontend node:26.15.1-alpine3.25 node --test
 ```
 
-Para medir o ffmpeg com um vídeo pesado de 10 minutos e 1 CPU, o que leva uns 3 minutos: `infra/testes/medir_ffmpeg.sh`.
+Para medir o ffmpeg com um vídeo pesado de 10 minutos e 1 CPU, o que leva de 3 a 5 minutos, conforme a máquina: `infra/testes/medir_ffmpeg.sh`.
 
 ### Imagens publicadas
 

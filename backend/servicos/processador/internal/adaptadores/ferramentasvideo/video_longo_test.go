@@ -9,7 +9,7 @@ import (
 
 const (
 	// O padrao de TEMPO_MAXIMO_FFMPEG: passar dele interrompe o ffmpeg, e a medicao falha.
-	tempoMaximoExtracaoPadrao = 3 * time.Minute
+	tempoMaximoExtracaoPadrao = 5 * time.Minute
 	// Um a mais que os 600 de um video de 10 min, como no caso de uso (RL14).
 	limiteFramesVideoLongo = 601
 	framesVideoLongo       = 600

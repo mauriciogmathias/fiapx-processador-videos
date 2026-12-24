@@ -20,13 +20,13 @@ func definirVariaveisValidas(t *testing.T) {
 }
 
 func TestLerConfiguracao(t *testing.T) {
-	t.Run("deve usar os padroes de 10 min de video, 3 min de ffmpeg e a pasta temporaria do sistema", func(t *testing.T) {
+	t.Run("deve usar os padroes de 10 min de video, 5 min de ffmpeg e a pasta temporaria do sistema", func(t *testing.T) {
 		definirVariaveisValidas(t)
 		configuracaoLida, erro := LerConfiguracao()
 		if erro != nil {
 			t.Fatal(erro)
 		}
-		if configuracaoLida.DuracaoMaximaVideo != 10*time.Minute || configuracaoLida.TempoMaximoFfmpeg != 3*time.Minute ||
+		if configuracaoLida.DuracaoMaximaVideo != 10*time.Minute || configuracaoLida.TempoMaximoFfmpeg != 5*time.Minute ||
 			configuracaoLida.PastaTrabalho != os.TempDir() || configuracaoLida.Armazenamento.Bucket != "fiapx-arquivos" || configuracaoLida.PortaHttp != "8080" {
 			t.Fatalf("padroes inesperados: %+v", configuracaoLida)
 		}
