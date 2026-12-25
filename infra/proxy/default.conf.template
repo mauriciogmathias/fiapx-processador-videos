@@ -18,12 +18,12 @@ resolver_timeout 2s;
 
 upstream autenticacao {
     zone autenticacao 64k;
-    server autenticacao:8080 resolve;
+    server ${ENDERECO_AUTENTICACAO} resolve;
 }
 
 upstream videos {
     zone videos 64k;
-    server videos:8080 resolve;
+    server ${ENDERECO_VIDEOS} resolve;
 }
 
 server {
