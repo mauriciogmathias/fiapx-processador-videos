@@ -1,0 +1,82 @@
+# Headless, como o servico de autenticacao
+apiVersion: v1
+kind: Service
+metadata:
+  name: videos
+spec:
+  clusterIP: None
+  selector: {app: videos}
+  ports:
+    - port: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: videos
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app: videos}
+  template:
+    metadata:
+      labels: {app: videos}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+      # O encerramento gracioso leva ate 15 s, depois da espera do preStop
+      terminationGracePeriodSeconds: 30
+      initContainers:
+        - name: esperar-dependencias
+          image: fiapx/videos:local
+          command:
+            - sh
+            - -c
+            - >-
+              until nc -z postgres 5432 && nc -z rabbitmq 5672 && nc -z seaweedfs 8333;
+              do sleep 1; done
+          securityContext: {allowPrivilegeEscalation: false}
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {memory: 64Mi}
+      containers:
+        - name: videos
+          image: fiapx/videos:local
+          securityContext: {allowPrivilegeEscalation: false}
+          env:
+            - {name: ENDERECO_RASTREAMENTO, value: "http://jaeger:4318"}
+            - {name: ENDERECO_BANCO, value: "postgres:5432"}
+            - {name: NOME_BANCO, value: fiapx}
+            - {name: USUARIO_BANCO, value: usuario_videos}
+            - name: SENHA_BANCO
+              valueFrom: {secretKeyRef: {name: segredos, key: SENHA_BANCO_VIDEOS}}
+            - {name: ENDERECO_RABBITMQ, value: "rabbitmq:5672"}
+            - name: USUARIO_RABBITMQ
+              valueFrom: {secretKeyRef: {name: segredos, key: USUARIO_RABBITMQ}}
+            - name: SENHA_RABBITMQ
+              valueFrom: {secretKeyRef: {name: segredos, key: SENHA_RABBITMQ}}
+            - {name: ENDERECO_ARMAZENAMENTO, value: "seaweedfs:8333"}
+            - name: CHAVE_ACESSO_ARMAZENAMENTO
+              valueFrom: {secretKeyRef: {name: segredos, key: CHAVE_ACESSO_ARMAZENAMENTO}}
+            - name: CHAVE_SECRETA_ARMAZENAMENTO
+              valueFrom: {secretKeyRef: {name: segredos, key: CHAVE_SECRETA_ARMAZENAMENTO}}
+            - name: CHAVE_PUBLICA_TOKEN
+              valueFrom: {secretKeyRef: {name: segredos, key: CHAVE_PUBLICA_TOKEN}}
+            - {name: ENDERECO_REDIS, value: "redis:6379"}
+            - name: SENHA_REDIS
+              valueFrom: {secretKeyRef: {name: segredos, key: SENHA_REDIS}}
+            - name: CHAVE_LINK_DOWNLOAD
+              valueFrom: {secretKeyRef: {name: segredos, key: CHAVE_LINK_DOWNLOAD}}
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            httpGet: {path: /saude, port: 8080}
+            periodSeconds: 5
+            timeoutSeconds: 5
+          lifecycle:
+            # Pelo mesmo motivo do servico de autenticacao
+            preStop:
+              sleep: {seconds: 8}
+          resources:
+            requests: {cpu: 100m, memory: 64Mi}
+            limits: {memory: 512Mi}

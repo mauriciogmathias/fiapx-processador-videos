@@ -1,0 +1,11 @@
+# Cluster local de um no para a demonstracao (ADR 0015).
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: fiapx
+nodes:
+  - role: control-plane
+    # Dentro da faixa testada pelo KEDA 2.21 (1.34 a 1.36)
+    image: kindest/node:v1.36.1@sha256:3489c7674813ba5d8b1a9977baea8a6e553784dab7b84759d1014dbd78f7ebd5
+    extraPortMappings:
+      # So a pagina e a API sao acessiveis de fora do cluster (ADR 0016), na porta do Service da pagina
+      - {listenAddress: 127.0.0.1, hostPort: 8080, containerPort: 30080}
