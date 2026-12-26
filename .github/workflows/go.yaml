@@ -1,0 +1,192 @@
+name: Go
+
+# Para cada modulo Go: formatacao, go vet, golangci-lint e testes com cobertura no resumo do
+# pipeline (os de integracao usam as dependencias do compose.yaml, descartadas no fim). Depois,
+# os testes ponta a ponta dos servicos no ambiente do compose.yaml.
+on:
+  pull_request:
+    paths: &caminhos_go
+      - backend/**
+      - compose.yaml
+      - .env.example
+      - infra/criar_arquivo_env.sh
+      - infra/banco_de_dados/**
+      - infra/proxy/**
+      - .github/workflows/go.yaml
+  push:
+    # Na main, quem chama este workflow e a publicacao das imagens
+    branches: [develop]
+    paths: *caminhos_go
+  workflow_call:
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    # Com bash explicito o GitHub liga o pipefail: uma falha antes do tee derruba o passo
+    shell: bash
+
+jobs:
+  verificar-modulo:
+    name: Verifica ${{ matrix.modulo }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # Cada modulo sobe so o que os seus testes de integracao usam
+        include:
+          - modulo: compartilhado
+            dependencias: postgres rabbitmq seaweedfs
+          - modulo: servicos/autenticacao
+            dependencias: postgres
+          - modulo: servicos/videos
+            dependencias: postgres redis
+          - modulo: servicos/notificacao
+            dependencias: postgres
+          # Sem dependencias do compose: os testes usam o ffmpeg do Alpine, no container abaixo
+          - modulo: servicos/processador
+            dependencias: ""
+    defaults:
+      run:
+        working-directory: backend/${{ matrix.modulo }}
+    steps:
+      - name: Baixa o codigo
+        uses: actions/checkout@v7.0.1
+
+      - name: Instala o Go do go.mod
+        uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: backend/${{ matrix.modulo }}/go.mod
+          cache-dependency-path: backend/${{ matrix.modulo }}/go.sum
+
+      - name: Confere a formatacao com o gofmt
+        run: |
+          arquivos_fora_do_padrao=$(gofmt -l .)
+          if [ -n "$arquivos_fora_do_padrao" ]; then
+            echo "Arquivos fora do padrao do gofmt:"
+            echo "$arquivos_fora_do_padrao"
+            exit 1
+          fi
+
+      - name: Roda o go vet
+        run: go vet ./...
+
+      - name: Roda o golangci-lint
+        # Action de terceiros presa pelo SHA do commit, que nao muda como uma tag pode mudar
+        uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        with:
+          version: v2.16.0
+          working-directory: backend/${{ matrix.modulo }}
+
+      - name: Cria o .env com segredos e chaves do token
+        working-directory: .
+        run: infra/criar_arquivo_env.sh
+
+      # Pelo compose, e nao por containers de servico do GitHub: o SeaweedFS precisa de um
+      # comando de inicializacao, que os containers de servico nao aceitam
+      - name: Sobe as dependencias dos testes de integracao
+        if: matrix.dependencias != ''
+        working-directory: .
+        run: docker compose up --detach --wait ${{ matrix.dependencias }}
+
+      # No mesmo Alpine da imagem do processador, para testar com a mesma versao do ffmpeg
+      - name: Roda os testes do processador com o ffmpeg do Alpine
+        if: matrix.modulo == 'servicos/processador'
+        run: |
+          docker run --rm --volume "$GITHUB_WORKSPACE:/repositorio" --workdir "/repositorio/backend/${{ matrix.modulo }}" \
+            --env GOFLAGS=-buildvcs=false golang:1.27.5-alpine3.25 \
+            sh -c 'apk add --no-cache --quiet "ffmpeg~9.1" && go test -count=1 -v -cover -coverprofile=cobertura.out ./...' \
+            | tee resultado_testes.txt
+          # Um teste pulado aqui significa ffmpeg ausente: deve falhar, nao passar em silencio
+          if grep -q -- '--- SKIP' resultado_testes.txt; then
+            echo "Algum teste do processador foi pulado."
+            exit 1
+          fi
+
+      - name: Roda os testes com cobertura
+        if: matrix.modulo != 'servicos/processador'
+        run: |
+          set -a
+          . "$GITHUB_WORKSPACE/.env"
+          set +a
+          export URL_BANCO_TESTES="postgres://administrador:${SENHA_ADMINISTRADOR_BANCO}@127.0.0.1:5432/fiapx?sslmode=disable"
+          export URL_RABBITMQ_TESTES="amqp://${USUARIO_RABBITMQ}:${SENHA_RABBITMQ}@127.0.0.1:5672"
+          export ENDERECO_ARMAZENAMENTO_TESTES=127.0.0.1:8333
+          export ENDERECO_REDIS_TESTES=127.0.0.1:6379
+          go test -count=1 -cover -coverprofile=cobertura.out ./... | tee resultado_testes.txt
+
+      - name: Publica a cobertura no resumo
+        run: |
+          {
+            echo "### Cobertura de \`${{ matrix.modulo }}\`"
+            echo
+            echo '```'
+            grep -E '^(ok|FAIL)' resultado_testes.txt
+            echo
+            go tool cover -func=cobertura.out | tail -1
+            echo '```'
+          } >>"$GITHUB_STEP_SUMMARY"
+
+      - name: Mostra os logs em caso de falha
+        if: failure()
+        working-directory: .
+        run: docker compose logs --no-color
+
+      - name: Derruba as dependencias e apaga os volumes
+        if: always()
+        working-directory: .
+        run: docker compose down --volumes
+
+  ponta-a-ponta:
+    name: Testa os servicos no ambiente do compose
+    needs: verificar-modulo
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Baixa o codigo
+        uses: actions/checkout@v7.0.1
+
+      - name: Instala o Go do go.mod
+        uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: backend/servicos/videos/go.mod
+          cache-dependency-path: |
+            backend/servicos/autenticacao/go.sum
+            backend/servicos/videos/go.sum
+
+      - name: Cria o .env com segredos e chaves do token
+        run: infra/criar_arquivo_env.sh
+
+      - name: Sobe os servicos e as dependencias
+        run: docker compose up --detach --wait --build autenticacao videos processador notificacao nginx jaeger
+
+      - name: Roda os testes ponta a ponta
+        run: |
+          set -a
+          . ./.env
+          set +a
+          export URL_SERVICO_AUTENTICACAO=http://127.0.0.1:8080
+          export URL_SERVICO_VIDEOS=http://127.0.0.1:8080
+          export URL_BANCO_TESTES="postgres://administrador:${SENHA_ADMINISTRADOR_BANCO}@127.0.0.1:5432/fiapx?sslmode=disable"
+          export URL_RABBITMQ_TESTES="amqp://${USUARIO_RABBITMQ}:${SENHA_RABBITMQ}@127.0.0.1:5672"
+          export ENDERECO_ARMAZENAMENTO_TESTES=127.0.0.1:8333
+          export URL_MAILPIT_TESTES=http://127.0.0.1:8025
+          export URL_JAEGER_TESTES=http://127.0.0.1:16686
+          for servico in autenticacao videos; do
+            (cd "backend/servicos/$servico" && go test -count=1 -v ./testes/...) | tee -a resultado_ponta_a_ponta.txt
+          done
+          # Um teste pulado aqui significa variavel faltando: deve falhar, nao passar em silencio
+          if grep -q -- '--- SKIP' resultado_ponta_a_ponta.txt; then
+            echo "Algum teste ponta a ponta foi pulado."
+            exit 1
+          fi
+
+      - name: Mostra os logs em caso de falha
+        if: failure()
+        run: docker compose logs --no-color
+
+      - name: Derruba o ambiente e apaga os volumes
+        if: always()
+        run: docker compose down --volumes

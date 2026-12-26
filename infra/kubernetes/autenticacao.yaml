@@ -1,0 +1,70 @@
+# Sem IP proprio (headless): o nome devolve o endereco de cada replica. O nginx distribui os pedidos
+# entre elas e o Prometheus coleta de todas, como no compose
+apiVersion: v1
+kind: Service
+metadata:
+  name: autenticacao
+spec:
+  clusterIP: None
+  selector: {app: autenticacao}
+  ports:
+    - port: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: autenticacao
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app: autenticacao}
+  template:
+    metadata:
+      labels: {app: autenticacao}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+      # O encerramento gracioso leva ate 15 s, depois da espera do preStop
+      terminationGracePeriodSeconds: 30
+      # Sem depender do RabbitMQ: so o pedido de senha nova usa a fila, e o login funciona sem ela
+      initContainers:
+        - name: esperar-banco
+          image: fiapx/autenticacao:local
+          command: [sh, -c, until nc -z postgres 5432; do sleep 1; done]
+          securityContext: {allowPrivilegeEscalation: false}
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {memory: 64Mi}
+      containers:
+        - name: autenticacao
+          image: fiapx/autenticacao:local
+          securityContext: {allowPrivilegeEscalation: false}
+          env:
+            - {name: ENDERECO_RASTREAMENTO, value: "http://jaeger:4318"}
+            - {name: ENDERECO_BANCO, value: "postgres:5432"}
+            - {name: NOME_BANCO, value: fiapx}
+            - {name: USUARIO_BANCO, value: usuario_autenticacao}
+            - name: SENHA_BANCO
+              valueFrom: {secretKeyRef: {name: segredos, key: SENHA_BANCO_AUTENTICACAO}}
+            - name: CHAVE_PRIVADA_TOKEN
+              valueFrom: {secretKeyRef: {name: segredos, key: CHAVE_PRIVADA_TOKEN}}
+            - {name: ENDERECO_RABBITMQ, value: "rabbitmq:5672"}
+            - name: USUARIO_RABBITMQ
+              valueFrom: {secretKeyRef: {name: segredos, key: USUARIO_RABBITMQ}}
+            - name: SENHA_RABBITMQ
+              valueFrom: {secretKeyRef: {name: segredos, key: SENHA_RABBITMQ}}
+            - {name: ENDERECO_PUBLICO, value: "http://localhost:8080"}
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            httpGet: {path: /saude, port: 8080}
+            periodSeconds: 5
+            timeoutSeconds: 5
+          lifecycle:
+            # O nginx consulta o DNS a cada 2 s; o resto e folga para o cluster tirar o endereco de la
+            preStop:
+              sleep: {seconds: 8}
+          resources:
+            requests: {cpu: 100m, memory: 32Mi}
+            limits: {memory: 256Mi}

@@ -1,0 +1,41 @@
+# Junta os manifestos e gera os ConfigMaps e o Secret a partir dos mesmos arquivos que o compose usa.
+# Quem aplica e o infra/subir_kubernetes.sh. Para so ver o resultado, que inclui os segredos do .env:
+#   kubectl kustomize --load-restrictor LoadRestrictionsNone infra/kubernetes
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: fiapx
+
+resources:
+  - namespace.yaml
+  - postgres.yaml
+  - rabbitmq.yaml
+  - redis.yaml
+  - seaweedfs.yaml
+  - mailpit.yaml
+  - autenticacao.yaml
+  - videos.yaml
+  - processador.yaml
+  - notificacao.yaml
+  - pagina.yaml
+  - prometheus.yaml
+  - grafana.yaml
+  - jaeger.yaml
+
+# O nome gerado leva um resumo do conteudo: mudou o arquivo, os pods que o usam sao recriados
+secretGenerator:
+  - name: segredos
+    envs: [../../.env]
+
+configMapGenerator:
+  - name: criacao-banco
+    files: [../banco_de_dados/criar_schemas_e_usuarios.sh]
+  - name: definicoes-rabbitmq
+    files: [../mensageria/definicoes.json]
+  - name: configuracao-prometheus
+    files: [../monitoramento/prometheus.yml]
+  - name: fontes-grafana
+    files: [../monitoramento/grafana/provisionamento/datasources/prometheus.yaml]
+  - name: pastas-grafana
+    files: [../monitoramento/grafana/provisionamento/dashboards/paineis.yaml]
+  - name: paineis-grafana
+    files: [../monitoramento/grafana/paineis/visao-geral.json]

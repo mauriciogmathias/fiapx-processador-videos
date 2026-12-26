@@ -1,0 +1,37 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: redis
+spec:
+  selector: {app: redis}
+  ports:
+    - port: 6379
+---
+# So cache (a listagem le do PostgreSQL se o Redis cair): sem gravacao em disco e sem volume
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: redis
+spec:
+  selector:
+    matchLabels: {app: redis}
+  template:
+    metadata:
+      labels: {app: redis}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: redis
+          image: redis:8.6.10-alpine
+          args: [redis-server, --requirepass, $(SENHA_REDIS), --save, "", --appendonly, "no"]
+          env:
+            - name: SENHA_REDIS
+              valueFrom: {secretKeyRef: {name: segredos, key: SENHA_REDIS}}
+          ports:
+            - containerPort: 6379
+          readinessProbe:
+            tcpSocket: {port: 6379}
+            periodSeconds: 5
+          resources:
+            requests: {cpu: 50m, memory: 32Mi}
+            limits: {memory: 128Mi}

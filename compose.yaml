@@ -1,0 +1,340 @@
+# Ambiente local do FIAP X: infraestrutura, servicos e nginx, que entrega a pagina.
+# Uso: infra/criar_arquivo_env.sh && docker compose up -d --wait --build
+# As portas ficam presas ao 127.0.0.1: acessiveis so desta maquina.
+name: fiapx
+
+services:
+  postgres:
+    image: postgres:18.7-alpine3.25
+    environment:
+      POSTGRES_DB: fiapx
+      POSTGRES_USER: administrador
+      POSTGRES_PASSWORD: ${SENHA_ADMINISTRADOR_BANCO:?defina no .env}
+      SENHA_BANCO_AUTENTICACAO: ${SENHA_BANCO_AUTENTICACAO:?defina no .env}
+      SENHA_BANCO_VIDEOS: ${SENHA_BANCO_VIDEOS:?defina no .env}
+      SENHA_BANCO_NOTIFICACAO: ${SENHA_BANCO_NOTIFICACAO:?defina no .env}
+    volumes:
+      # A partir do PostgreSQL 18, o volume da imagem oficial e /var/lib/postgresql (nao mais .../data)
+      - dados-postgres:/var/lib/postgresql
+      - ./infra/banco_de_dados:/docker-entrypoint-initdb.d:ro
+    ports:
+      - "127.0.0.1:5432:5432"
+    healthcheck:
+      # Pela rede, e nao pelo socket, para nao dar pronto durante a criacao inicial do banco
+      test: ["CMD", "pg_isready", "--host", "127.0.0.1", "--username", "administrador", "--dbname", "fiapx"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  rabbitmq:
+    image: rabbitmq:4.4.1-management
+    # O nome do no do RabbitMQ vem do hostname; fixo, ele reencontra os dados do volume ao ser recriado
+    hostname: rabbitmq
+    # Todos os comandos rodam como o usuario do broker: um comando como root criaria o cookie
+    # do Erlang com o dono errado e derrubaria o broker na subida
+    user: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: ${USUARIO_RABBITMQ:?defina no .env}
+      RABBITMQ_DEFAULT_PASS: ${SENHA_RABBITMQ:?defina no .env}
+    volumes:
+      - dados-rabbitmq:/var/lib/rabbitmq
+      - ./infra/mensageria/definicoes.json:/etc/rabbitmq/definicoes.json:ro
+    # Carregar as definicoes na configuracao impediria a criacao do usuario acima;
+    # por isso a topologia e importada logo depois que o broker sobe (a importacao e idempotente).
+    # O await_startup desiste se o no ainda nao existe: tenta por ate 2 minutos (60 x 2 s)
+    post_start:
+      - command:
+          - sh
+          - -c
+          - >-
+            for tentativa in $$(seq 1 60); do
+            rabbitmqctl -q await_startup 2>/dev/null
+            && exec rabbitmqctl -q import_definitions /etc/rabbitmq/definicoes.json;
+            sleep 2;
+            done;
+            exit 1
+    ports:
+      - "127.0.0.1:5672:5672"
+      - "127.0.0.1:15672:15672"
+    healthcheck:
+      # So fica saudavel com a topologia importada
+      test: ["CMD-SHELL", "rabbitmq-diagnostics -q check_port_connectivity && rabbitmqctl -q list_queues name | grep -qx inspecao.mensagens-mortas"]
+      interval: 10s
+      timeout: 30s
+      retries: 12
+      start_period: 20s
+    restart: unless-stopped
+
+  redis:
+    image: redis:8.6.10-alpine
+    # So cache (a listagem le do PostgreSQL se o Redis cair): sem gravacao em disco
+    command: ["redis-server", "--requirepass", "${SENHA_REDIS:?defina no .env}", "--save", "", "--appendonly", "no"]
+    environment:
+      REDISCLI_AUTH: ${SENHA_REDIS:?defina no .env}
+    ports:
+      - "127.0.0.1:6379:6379"
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -qx PONG"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  seaweedfs:
+    image: chrislusf/seaweedfs:4.57
+    # Modo de no unico para desenvolvimento; cria o bucket na subida e desliga o que nao usamos
+    command:
+      - mini
+      - -dir=/data
+      - -bucket=fiapx-arquivos
+      - -s3.autoCreateBucket=false
+      - -admin.ui=false
+      - -webdav=false
+      - -mq.broker=false
+    environment:
+      # Com credencial definida, a API S3 exige autenticacao desde a subida
+      AWS_ACCESS_KEY_ID: ${CHAVE_ACESSO_ARMAZENAMENTO:?defina no .env}
+      AWS_SECRET_ACCESS_KEY: ${CHAVE_SECRETA_ARMAZENAMENTO:?defina no .env}
+    volumes:
+      - dados-seaweedfs:/data
+    ports:
+      - "127.0.0.1:8333:8333"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8333/healthz"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+    restart: unless-stopped
+
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    # SMTP de teste (1025) e caixa de entrada web (8025); a verificacao de saude vem da imagem
+    ports:
+      - "127.0.0.1:1025:1025"
+      - "127.0.0.1:8025:8025"
+    restart: unless-stopped
+
+  autenticacao:
+    build:
+      context: ./backend
+      dockerfile: servicos/autenticacao/Dockerfile
+    image: fiapx/autenticacao:local
+    environment:
+      # Se o Jaeger parar, so o rastreamento se perde: por isso nenhum servico espera por ele
+      ENDERECO_RASTREAMENTO: http://jaeger:4318
+      ENDERECO_BANCO: postgres:5432
+      NOME_BANCO: fiapx
+      USUARIO_BANCO: usuario_autenticacao
+      SENHA_BANCO: ${SENHA_BANCO_AUTENTICACAO:?defina no .env}
+      CHAVE_PRIVADA_TOKEN: ${CHAVE_PRIVADA_TOKEN:?defina no .env}
+      ENDERECO_RABBITMQ: rabbitmq:5672
+      USUARIO_RABBITMQ: ${USUARIO_RABBITMQ:?defina no .env}
+      SENHA_RABBITMQ: ${SENHA_RABBITMQ:?defina no .env}
+      # Opcional no .env: endereco da pagina, usado no link do e-mail de senha nova (README)
+      ENDERECO_PUBLICO: ${ENDERECO_PUBLICO:-http://localhost:8080}
+    # Sem depender do RabbitMQ: so o pedido de senha nova usa a fila, e o login funciona sem ela
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/saude"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    # O encerramento gracioso espera ate 15 s; o padrao do compose (10 s) cortaria antes
+    stop_grace_period: 20s
+    restart: unless-stopped
+
+  videos:
+    build:
+      context: ./backend
+      dockerfile: servicos/videos/Dockerfile
+    image: fiapx/videos:local
+    environment:
+      ENDERECO_RASTREAMENTO: http://jaeger:4318
+      ENDERECO_BANCO: postgres:5432
+      NOME_BANCO: fiapx
+      USUARIO_BANCO: usuario_videos
+      SENHA_BANCO: ${SENHA_BANCO_VIDEOS:?defina no .env}
+      ENDERECO_RABBITMQ: rabbitmq:5672
+      USUARIO_RABBITMQ: ${USUARIO_RABBITMQ:?defina no .env}
+      SENHA_RABBITMQ: ${SENHA_RABBITMQ:?defina no .env}
+      ENDERECO_ARMAZENAMENTO: seaweedfs:8333
+      CHAVE_ACESSO_ARMAZENAMENTO: ${CHAVE_ACESSO_ARMAZENAMENTO:?defina no .env}
+      CHAVE_SECRETA_ARMAZENAMENTO: ${CHAVE_SECRETA_ARMAZENAMENTO:?defina no .env}
+      CHAVE_PUBLICA_TOKEN: ${CHAVE_PUBLICA_TOKEN:?defina no .env}
+      ENDERECO_REDIS: redis:6379
+      SENHA_REDIS: ${SENHA_REDIS:?defina no .env}
+      CHAVE_LINK_DOWNLOAD: ${CHAVE_LINK_DOWNLOAD:?defina no .env}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      seaweedfs:
+        condition: service_healthy
+      # So cache: o servico funciona sem ele, por isso nao espera o Redis ficar saudavel
+      redis:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/saude"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    stop_grace_period: 20s
+    restart: unless-stopped
+
+  # Sem porta publicada: consome a fila e atende so a saude e as metricas, dentro da rede do
+  # compose. Se perder o RabbitMQ de vez, encerra e o restart o sobe de novo.
+  # Para mais replicas: docker compose up -d --scale processador=3
+  processador:
+    build:
+      context: ./backend
+      dockerfile: servicos/processador/Dockerfile
+    image: fiapx/processador:local
+    environment:
+      ENDERECO_RASTREAMENTO: http://jaeger:4318
+      ENDERECO_RABBITMQ: rabbitmq:5672
+      USUARIO_RABBITMQ: ${USUARIO_RABBITMQ:?defina no .env}
+      SENHA_RABBITMQ: ${SENHA_RABBITMQ:?defina no .env}
+      ENDERECO_ARMAZENAMENTO: seaweedfs:8333
+      CHAVE_ACESSO_ARMAZENAMENTO: ${CHAVE_ACESSO_ARMAZENAMENTO:?defina no .env}
+      CHAVE_SECRETA_ARMAZENAMENTO: ${CHAVE_SECRETA_ARMAZENAMENTO:?defina no .env}
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      seaweedfs:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/saude"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    # No encerramento gracioso ele termina o video atual: ate 5 min de ffmpeg, mais o download do
+    # video e o envio do zip
+    stop_grace_period: 7m
+    restart: unless-stopped
+
+  # Sem porta publicada: consome a fila e atende so a saude e as metricas, dentro da rede do compose
+  notificacao:
+    build:
+      context: ./backend
+      dockerfile: servicos/notificacao/Dockerfile
+    image: fiapx/notificacao:local
+    environment:
+      ENDERECO_RASTREAMENTO: http://jaeger:4318
+      ENDERECO_BANCO: postgres:5432
+      NOME_BANCO: fiapx
+      USUARIO_BANCO: usuario_notificacao
+      SENHA_BANCO: ${SENHA_BANCO_NOTIFICACAO:?defina no .env}
+      ENDERECO_RABBITMQ: rabbitmq:5672
+      USUARIO_RABBITMQ: ${USUARIO_RABBITMQ:?defina no .env}
+      SENHA_RABBITMQ: ${SENHA_RABBITMQ:?defina no .env}
+      # Opcionais no .env, para usar um servidor SMTP real (README); sem elas, vale o Mailpit
+      ENDERECO_SMTP: ${ENDERECO_SMTP:-mailpit:1025}
+      # Fixo, fora do .env: so o Mailpit recebe e-mails sem TLS, e qualquer outro servidor precisa oferecer
+      ENDERECO_SMTP_SEM_TLS: mailpit:1025
+      USUARIO_SMTP: ${USUARIO_SMTP:-}
+      SENHA_SMTP: ${SENHA_SMTP:-}
+      REMETENTE_EMAIL: ${REMETENTE_EMAIL:-}
+      # Opcional no .env: endereco da pagina, usado no link do aviso de video pronto (README)
+      ENDERECO_PUBLICO: ${ENDERECO_PUBLICO:-http://localhost:8080}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+      # Sem o SMTP os pedidos sao repetidos por cerca de 27 min, por isso o servico nao espera o Mailpit ficar saudavel
+      mailpit:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/saude"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    # No encerramento gracioso ele termina o e-mail atual, que leva ate 30 s
+    stop_grace_period: 40s
+    restart: unless-stopped
+
+  # Unica entrada da aplicacao: entrega a pagina e encaminha a API (ADR 0008)
+  nginx:
+    image: fiapx/pagina:local
+    build:
+      context: .
+      dockerfile: infra/proxy/Dockerfile
+    ports:
+      - "127.0.0.1:8080:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  # Coleta as metricas dos servicos e das filas (RL12, ADR 0021). Sem senha: a porta so atende esta maquina
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      # O padrao, de 5 min, contaria replicas que ja nao existem quando ele reinicia junto com os
+      # servicos. Precisa ser maior que o scrape_interval
+      - --query.lookback-delta=30s
+    volumes:
+      - ./infra/monitoramento/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - dados-prometheus:/prometheus
+    ports:
+      - "127.0.0.1:9090:9090"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9090/-/healthy"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  # Mostra o painel do sistema, que vem do repositorio
+  grafana:
+    image: grafana/grafana:13.3.3
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${SENHA_GRAFANA:?defina no .env}
+      GF_DASHBOARDS_DEFAULT_HOME_DASHBOARD_PATH: /etc/grafana/paineis/visao-geral.json
+      # Sem estas opcoes, ele envia estatisticas de uso, procura atualizacoes e baixa plugins na subida
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+    volumes:
+      - ./infra/monitoramento/grafana/provisionamento:/etc/grafana/provisioning:ro
+      - ./infra/monitoramento/grafana/paineis:/etc/grafana/paineis:ro
+      - dados-grafana:/var/lib/grafana
+    ports:
+      - "127.0.0.1:3000:3000"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 24
+    restart: unless-stopped
+
+  # Mostra o caminho de cada video pelos servicos (RL21, ADR 0022). So em memoria: recriar o container
+  # apaga os rastros. Sem senha: a porta so atende esta maquina
+  jaeger:
+    image: cr.jaegertracing.io/jaegertracing/jaeger:2.23.0
+    # Guarda os 5000 rastros mais novos; o padrao, 100000, ocuparia memoria demais
+    command: ["--set=extensions.jaeger_storage.backends.some_storage.memory.max_traces=5000"]
+    ports:
+      - "127.0.0.1:16686:16686"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:13133/status"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+volumes:
+  dados-postgres:
+  dados-rabbitmq:
+  dados-seaweedfs:
+  dados-prometheus:
+  dados-grafana:

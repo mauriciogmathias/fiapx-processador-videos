@@ -1,0 +1,247 @@
+openapi: 3.1.0
+info:
+  title: FIAP X - Serviço de Autenticação
+  version: 1.0.0
+  description: |
+    Cadastro de usuários, login e senha nova. O cadastro e o login devolvem um token JWT
+    assinado com Ed25519, usado nas rotas do serviço de vídeos (RF06, RL01, RL02).
+    As rotas passam pelo nginx, que limita por IP as tentativas de login e de senha nova (RL18).
+servers:
+  - url: http://localhost:8080
+    description: nginx no ambiente local
+paths:
+  /api/autenticacao/cadastro:
+    post:
+      operationId: cadastrarUsuario
+      summary: Cadastra um novo usuário
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PedidoCadastro'
+      responses:
+        '201':
+          description: Usuário cadastrado e já autenticado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UsuarioCadastrado'
+        '400':
+          description: |
+            Campos inválidos. Códigos: `CORPO_INVALIDO`, `NOME_USUARIO_INVALIDO`,
+            `EMAIL_INVALIDO`, `SENHA_INVALIDA`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '409':
+          description: 'Já cadastrado. Códigos: `NOME_USUARIO_EM_USO`, `EMAIL_EM_USO`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+  /api/autenticacao/login:
+    post:
+      operationId: autenticarUsuario
+      summary: Faz login com nome de usuário e senha
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PedidoLogin'
+      responses:
+        '200':
+          description: Credenciais corretas
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TokenAcesso'
+        '400':
+          description: 'Corpo inválido. Código: `CORPO_INVALIDO`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '401':
+          description: |
+            Nome de usuário ou senha incorretos. Código: `CREDENCIAIS_INVALIDAS`.
+            A mensagem é a mesma nos dois casos.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '429':
+          $ref: '#/components/responses/TentativasDemais'
+  /api/autenticacao/recuperacao-senha:
+    post:
+      operationId: pedirRecuperacaoSenha
+      summary: Pede por e-mail um link para criar uma senha nova (RL20)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PedidoRecuperacaoSenha'
+      responses:
+        '202':
+          description: |
+            Pedido aceito, sem corpo. A resposta é a mesma quando não há conta com o
+            e-mail. O link vale 30 minutos e cancela o anterior.
+        '400':
+          description: 'Códigos: `CORPO_INVALIDO`, `EMAIL_INVALIDO`.'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '429':
+          $ref: '#/components/responses/TentativasDemais'
+        '503':
+          description: |
+            O e-mail não pode ser enviado agora. Código: `ENVIO_INDISPONIVEL`. Vale
+            tentar de novo. Só acontece quando há conta com o e-mail (ADR 0020).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+  /api/autenticacao/nova-senha:
+    post:
+      operationId: redefinirSenha
+      summary: Troca a senha com o código do link recebido por e-mail (RL20)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PedidoSenhaNova'
+      responses:
+        '204':
+          description: Senha trocada. O link deixa de valer; a página leva ao login.
+        '400':
+          description: |
+            Códigos: `CORPO_INVALIDO`, `SENHA_INVALIDA` (o link continua valendo) e
+            `LINK_SENHA_INVALIDO` (inexistente, vencido, já usado ou cancelado por
+            um pedido mais novo).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Erro'
+        '429':
+          $ref: '#/components/responses/TentativasDemais'
+components:
+  responses:
+    TentativasDemais:
+      description: |
+        Mais de 10 tentativas por minuto a partir do mesmo IP, com folga de 20
+        seguidas, somando login e as duas rotas de senha nova (RL18). Resposta do
+        nginx. Código: `MUITAS_TENTATIVAS`.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/Erro'
+  schemas:
+    PedidoCadastro:
+      type: object
+      additionalProperties: false
+      required: [nomeUsuario, email, senha]
+      properties:
+        nomeUsuario:
+          type: string
+          minLength: 3
+          maxLength: 30
+          pattern: '^[a-z0-9._-]+$'
+          description: Letras minúsculas, números, ponto, hífen e sublinhado. Único.
+          example: maria.silva
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          description: Único, sem diferenciar maiúsculas de minúsculas.
+          example: maria@exemplo.com
+        senha:
+          type: string
+          minLength: 8
+          maxLength: 128
+          description: Sem regras de composição (NIST SP 800-63B).
+          example: uma frase longa e facil de lembrar
+    UsuarioCadastrado:
+      description: O usuário e o mesmo token do login, para a página já entrar.
+      allOf:
+        - $ref: '#/components/schemas/TokenAcesso'
+        - type: object
+          required: [id, nomeUsuario, email]
+          properties:
+            id:
+              type: string
+              format: uuid
+              example: 0193f0d2-5c1e-7a3b-9d4f-2b6c8e1a7f30
+            nomeUsuario:
+              type: string
+              example: maria.silva
+            email:
+              type: string
+              example: maria@exemplo.com
+    PedidoLogin:
+      type: object
+      additionalProperties: false
+      required: [nomeUsuario, senha]
+      properties:
+        nomeUsuario:
+          type: string
+          maxLength: 30
+          example: maria.silva
+        senha:
+          type: string
+          maxLength: 128
+          example: uma frase longa e facil de lembrar
+    PedidoRecuperacaoSenha:
+      type: object
+      additionalProperties: false
+      required: [email]
+      properties:
+        email:
+          type: string
+          format: email
+          maxLength: 254
+          example: maria@exemplo.com
+    PedidoSenhaNova:
+      type: object
+      additionalProperties: false
+      required: [codigo, senha]
+      properties:
+        codigo:
+          type: string
+          description: O trecho do link depois de `#/nova-senha/`.
+          example: 6GK4JPWBVJXSBOPVPAH56CXOYL
+        senha:
+          type: string
+          minLength: 8
+          maxLength: 128
+          example: outra frase longa e facil de lembrar
+    TokenAcesso:
+      type: object
+      required: [token, tipo, expiraEm]
+      properties:
+        token:
+          type: string
+          description: JWT assinado com Ed25519. Formato das claims em docs/contratos/README.md.
+        tipo:
+          type: string
+          const: Bearer
+        expiraEm:
+          type: string
+          format: date-time
+          example: '2026-12-14T19:30:00Z'
+    Erro:
+      type: object
+      required: [codigo, mensagem]
+      properties:
+        codigo:
+          type: string
+          description: Código estável, para a página decidir o que fazer.
+          example: NOME_USUARIO_EM_USO
+        mensagem:
+          type: string
+          description: Texto pronto para mostrar ao usuário.
+          example: Este nome de usuário já está em uso.

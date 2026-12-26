@@ -1,0 +1,65 @@
+# So para o Prometheus: ninguem chama o servico de notificacao
+apiVersion: v1
+kind: Service
+metadata:
+  name: notificacao
+spec:
+  clusterIP: None
+  # Pelo mesmo motivo do processador
+  publishNotReadyAddresses: true
+  selector: {app: notificacao}
+  ports:
+    - port: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: notificacao
+spec:
+  selector:
+    matchLabels: {app: notificacao}
+  template:
+    metadata:
+      labels: {app: notificacao}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+      # No encerramento gracioso ele termina o e-mail atual, que leva ate 30 s
+      terminationGracePeriodSeconds: 40
+      initContainers:
+        - name: esperar-dependencias
+          image: fiapx/notificacao:local
+          command: [sh, -c, "until nc -z postgres 5432 && nc -z rabbitmq 5672; do sleep 1; done"]
+          securityContext: {allowPrivilegeEscalation: false}
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {memory: 64Mi}
+      containers:
+        - name: notificacao
+          image: fiapx/notificacao:local
+          securityContext: {allowPrivilegeEscalation: false}
+          env:
+            - {name: ENDERECO_RASTREAMENTO, value: "http://jaeger:4318"}
+            - {name: ENDERECO_BANCO, value: "postgres:5432"}
+            - {name: NOME_BANCO, value: fiapx}
+            - {name: USUARIO_BANCO, value: usuario_notificacao}
+            - name: SENHA_BANCO
+              valueFrom: {secretKeyRef: {name: segredos, key: SENHA_BANCO_NOTIFICACAO}}
+            - {name: ENDERECO_RABBITMQ, value: "rabbitmq:5672"}
+            - name: USUARIO_RABBITMQ
+              valueFrom: {secretKeyRef: {name: segredos, key: USUARIO_RABBITMQ}}
+            - name: SENHA_RABBITMQ
+              valueFrom: {secretKeyRef: {name: segredos, key: SENHA_RABBITMQ}}
+            - {name: ENDERECO_SMTP, value: "mailpit:1025"}
+            - {name: ENDERECO_SMTP_SEM_TLS, value: "mailpit:1025"}
+            - {name: ENDERECO_PUBLICO, value: "http://localhost:8080"}
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            httpGet: {path: /saude, port: 8080}
+            periodSeconds: 5
+            timeoutSeconds: 5
+          resources:
+            requests: {cpu: 50m, memory: 32Mi}
+            limits: {memory: 128Mi}

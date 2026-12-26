@@ -1,0 +1,37 @@
+name: Medicao do ffmpeg
+
+# Mede um video pesado de 10 min em 1080p numa maquina Linux x64 (ADR 0018). So roda quando muda algo que afeta o
+# tempo: a versao do ffmpeg, na imagem, ou os argumentos dele.
+on:
+  pull_request:
+    paths:
+      - backend/servicos/processador/Dockerfile
+      - backend/servicos/processador/internal/adaptadores/ferramentasvideo/**
+      - infra/testes/medir_ffmpeg.sh
+      - .github/workflows/medicao-ffmpeg.yaml
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    # Com bash explicito o GitHub liga o pipefail: uma falha antes do tee derruba o passo
+    shell: bash
+
+jobs:
+  medir:
+    name: Mede o ffmpeg com 1 CPU
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Baixa o codigo
+        uses: actions/checkout@v7.0.1
+
+      - name: Mede e mostra o resultado no resumo
+        run: |
+          {
+            echo '### Video de 10 min em 1080p, com 1 CPU'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          infra/testes/medir_ffmpeg.sh | tee -a "$GITHUB_STEP_SUMMARY"
+          echo '```' >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,4 @@
+# O contexto e a raiz do repositorio: so a pagina e o modelo do nginx entram no build
+*
+!frontend/pagina/
+!infra/proxy/default.conf.template

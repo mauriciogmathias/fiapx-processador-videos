@@ -1,0 +1,97 @@
+# So para o Prometheus achar cada replica: ninguem chama o processador
+apiVersion: v1
+kind: Service
+metadata:
+  name: processador
+spec:
+  clusterIP: None
+  # Sem o RabbitMQ a replica deixa de estar pronta, e as metricas dela precisam continuar visiveis
+  publishNotReadyAddresses: true
+  selector: {app: processador}
+  ports:
+    - port: 8080
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: processador
+spec:
+  # Sem replicas aqui: quem define e o ScaledObject, e aplicar o manifesto de novo desfaria a escala
+  selector:
+    matchLabels: {app: processador}
+  template:
+    metadata:
+      labels: {app: processador}
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+      # Ao reduzir, o Kubernetes pode escolher uma replica no meio de um video. Ela tem tempo de termina-lo:
+      # o processador limita cada video a 9 min (ADR 0018)
+      terminationGracePeriodSeconds: 600
+      initContainers:
+        - name: esperar-dependencias
+          image: fiapx/processador:local
+          command: [sh, -c, "until nc -z rabbitmq 5672 && nc -z seaweedfs 8333; do sleep 1; done"]
+          securityContext: {allowPrivilegeEscalation: false}
+          resources:
+            requests: {cpu: 10m, memory: 16Mi}
+            limits: {memory: 64Mi}
+      containers:
+        - name: processador
+          image: fiapx/processador:local
+          securityContext: {allowPrivilegeEscalation: false}
+          env:
+            - {name: ENDERECO_RASTREAMENTO, value: "http://jaeger:4318"}
+            - {name: ENDERECO_RABBITMQ, value: "rabbitmq:5672"}
+            - name: USUARIO_RABBITMQ
+              valueFrom: {secretKeyRef: {name: segredos, key: USUARIO_RABBITMQ}}
+            - name: SENHA_RABBITMQ
+              valueFrom: {secretKeyRef: {name: segredos, key: SENHA_RABBITMQ}}
+            - {name: ENDERECO_ARMAZENAMENTO, value: "seaweedfs:8333"}
+            - name: CHAVE_ACESSO_ARMAZENAMENTO
+              valueFrom: {secretKeyRef: {name: segredos, key: CHAVE_ACESSO_ARMAZENAMENTO}}
+            - name: CHAVE_SECRETA_ARMAZENAMENTO
+              valueFrom: {secretKeyRef: {name: segredos, key: CHAVE_SECRETA_ARMAZENAMENTO}}
+          ports:
+            - containerPort: 8080
+          readinessProbe:
+            httpGet: {path: /saude, port: 8080}
+            periodSeconds: 5
+            timeoutSeconds: 5
+          resources:
+            # O ffmpeg usa a quantidade de threads do limite de CPU (ADR 0018). A reserva e menor para as 3
+            # replicas caberem numa maquina com 4 CPUs
+            requests: {cpu: 500m, memory: 256Mi}
+            limits: {cpu: "2", memory: 1Gi}
+---
+# Escala pelo tamanho da fila (RL11, ADR 0023): cada replica trata um video por vez, entao a conta e uma
+# replica por video na fila ou em processamento
+apiVersion: keda.sh/v1alpha1
+kind: ScaledObject
+metadata:
+  name: processador
+spec:
+  scaleTargetRef:
+    name: processador
+  # Uma sempre no ar, para o primeiro video nao esperar um pod subir
+  minReplicaCount: 1
+  maxReplicaCount: 3
+  advanced:
+    horizontalPodAutoscalerConfig:
+      behavior:
+        scaleDown:
+          # O padrao, 5 min, seguraria replicas paradas; aqui reduzir nao interrompe nenhum video
+          stabilizationWindowSeconds: 60
+  triggers:
+    - type: rabbitmq
+      metadata:
+        # Pela API de gestao, a unica que tambem conta os videos em processamento
+        protocol: http
+        host: http://rabbitmq.fiapx.svc.cluster.local:15672/
+        # Lidas do container do processador
+        usernameFromEnv: USUARIO_RABBITMQ
+        passwordFromEnv: SENHA_RABBITMQ
+        queueName: processador.videos-enviados
+        mode: QueueLength
+        value: "1"
