@@ -1,7 +1,7 @@
 name: Infraestrutura
 
-# Sobe a infraestrutura do compose.yaml e roda as verificacoes de infra/testes sempre que
-# ela muda. O runner e Linux x64; as imagens fixadas tem versoes para amd64 e arm64.
+# Sobe o sistema no compose.yaml e no Kubernetes e roda as verificacoes de infra/testes sempre que
+# algo dele muda. O runner e Linux x64; as imagens fixadas tem versoes para amd64 e arm64.
 on:
   pull_request:
     paths:
@@ -53,10 +53,6 @@ jobs:
       - name: Valida o compose.yaml
         run: docker compose config --quiet
 
-      # Sem mostrar o resultado, que inclui os segredos
-      - name: Confere se os manifestos do Kubernetes sao validos
-        run: kubectl kustomize --load-restrictor LoadRestrictionsNone infra/kubernetes >/dev/null
-
       - name: Sobe a infraestrutura
         run: docker compose up --detach --wait --build
 
@@ -70,3 +66,39 @@ jobs:
       - name: Derruba a infraestrutura e apaga os volumes
         if: always()
         run: docker compose down --volumes
+
+  # Numa maquina so dele: o cluster e o compose usam a mesma porta, e a escala precisa das 4 CPUs
+  verificar-kubernetes:
+    name: Sobe o cluster e confere a escala automatica
+    runs-on: ubuntu-latest
+    # Folga para os prazos do script vencerem antes: se o job for cancelado, os logs da falha nao aparecem
+    timeout-minutes: 25
+    steps:
+      - name: Baixa o codigo
+        uses: actions/checkout@v7.0.1
+
+      - name: Instala o Go do go.mod
+        uses: actions/setup-go@v7.1.0
+        with:
+          go-version-file: backend/compartilhado/go.mod
+          cache-dependency-path: backend/compartilhado/go.sum
+
+      - name: Cria o .env com segredos e chaves do token
+        run: infra/criar_arquivo_env.sh
+
+      # O kind e o kubectl ja vem na maquina do GitHub
+      - name: Sobe o sistema no cluster
+        run: infra/subir_kubernetes.sh
+
+      - name: Confere a escala automatica
+        run: infra/testes/verificar_escala.sh
+
+      - name: Mostra os pods, os eventos e os logs em caso de falha
+        if: failure()
+        run: |
+          kubectl get pods --all-namespaces --output wide
+          kubectl get events --namespace fiapx --sort-by .lastTimestamp
+          for pod in $(kubectl get pods --namespace fiapx --output name); do
+            kubectl logs --namespace fiapx "$pod" --all-containers --prefix --tail 100 || true
+          done
+          kubectl logs --namespace keda deployment/keda-operator --tail 100
