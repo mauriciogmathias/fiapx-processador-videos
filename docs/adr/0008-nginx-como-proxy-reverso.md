@@ -19,7 +19,7 @@ O sistema precisa de um ponto de entrada único que sirva a página, encaminhe c
 - limitar por IP as tentativas de login e de senha nova (`limit_req`, obrigatório pelo [ADR 0016](0016-controles-de-seguranca.md)): 10 por minuto, com folga de 20 seguidas;
 - consultar o DNS de novo a cada 2 s (`resolve`), porque um serviço recriado muda de endereço; o mesmo prazo vale depois de uma falha do DNS (`resolver_timeout`).
 
-A página e a configuração vão dentro da imagem (`infra/proxy/Dockerfile`), que roda sem root. O compose usa essa mesma imagem, para testar o que é publicado. No Kubernetes, será um Deployment comum, com os endereços dos serviços ajustados ao DNS de lá.
+A página e a configuração vão dentro da imagem (`infra/proxy/Dockerfile`), que roda sem root. O compose usa essa mesma imagem, para testar o que é publicado. No Kubernetes, é um Deployment comum, com os nomes completos dos serviços em `ENDERECO_AUTENTICACAO` e `ENDERECO_VIDEOS`, porque o nginx consulta o DNS sem usar os domínios de busca do pod. Lá os serviços não têm IP próprio (*headless*): o nome devolve o endereço de cada réplica, e o nginx distribui os pedidos entre elas. O nginx fica com uma réplica só, porque o limite de tentativas é contado por processo. Uma diferença para o compose: com o banco fora, as APIs saem do DNS, e a resposta é um `502` do próprio nginx, em HTML, que a página já trata.
 
 ## Alternativas consideradas
 

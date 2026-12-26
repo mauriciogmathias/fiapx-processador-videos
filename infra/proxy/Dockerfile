@@ -10,6 +10,8 @@ COPY infra/proxy/default.conf.template /etc/nginx/templates/default.conf.templat
 COPY frontend/pagina/ /usr/share/nginx/html/
 # A imagem oficial descobre o DNS do container e o coloca em NGINX_LOCAL_RESOLVERS, que o modelo usa
 ENV NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1
+# Os nomes do compose; o Kubernetes os troca pelos nomes completos do DNS do cluster
+ENV ENDERECO_AUTENTICACAO=autenticacao:8080 ENDERECO_VIDEOS=videos:8080
 # Uid e gid do usuario nginx: o Kubernetes so confirma o runAsNonRoot com um USER numerico
 USER 101:101
 EXPOSE 8080

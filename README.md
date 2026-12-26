@@ -12,7 +12,7 @@ Este projeto é a evolução de um protótipo monolítico, reconstruído com mic
 - **Mensageria:** RabbitMQ 4.4 com o protocolo AMQP 1.0, desacoplando o recebimento do processamento.
 - **Dados:** PostgreSQL (persistência), Redis (cache) e SeaweedFS (armazenamento de objetos compatível com S3, para os vídeos e os arquivos `.zip`).
 - **Interface:** página web em HTML, CSS e JavaScript.
-- **Infraestrutura:** Docker Compose para desenvolvimento e Kubernetes (kind) para demonstração da escala automática.
+- **Infraestrutura:** Docker Compose para desenvolvimento e Kubernetes (kind) com KEDA para demonstração da escala automática.
 - **Monitoramento:** Prometheus e Grafana para as métricas, OpenTelemetry e Jaeger para o caminho de cada vídeo.
 - **CI/CD:** GitHub Actions.
 
@@ -24,7 +24,7 @@ As decisões de projeto, com as alternativas avaliadas, estão nos [ADRs](docs/a
 |---|---|
 | [`backend/`](backend) | Tudo o que é Go: os quatro serviços em `servicos/`, o módulo `compartilhado/` e a configuração do lint |
 | [`frontend/`](frontend) | A página web, em HTML, CSS e JavaScript puros (`pagina/`), e os testes dela (`testes/`) |
-| [`infra/`](infra) | O que serve às duas partes: criação do banco, filas do RabbitMQ, monitoramento, script do `.env` e verificações |
+| [`infra/`](infra) | O que serve às duas partes: criação do banco, filas do RabbitMQ, monitoramento, manifestos do Kubernetes, script do `.env` e verificações |
 | [`docs/`](docs) | Arquitetura, decisões e contratos |
 
 ## Como executar
@@ -64,6 +64,32 @@ Depois de mudar a página ou o nginx, construa a imagem de novo: `docker compose
 
 Para parar: `docker compose down`. Para apagar também os dados: `docker compose down --volumes`.
 
+### Kubernetes, com escala automática
+
+O mesmo sistema num cluster local, em que o número de processadores acompanha o tamanho da fila, de 1 a 3 ([ADR 0023](docs/adr/0023-escala-automatica-com-keda.md)). Além do Docker, precisa do [kind](https://kind.sigs.k8s.io/) 0.32 ou superior, do `kubectl` e de um Docker com pelo menos 4 CPUs (o ideal são 6) e 5 GB de memória.
+
+```sh
+infra/criar_arquivo_env.sh           # se o .env ainda não existir
+docker compose stop                  # os dois usam a porta 8080; os dados do compose ficam guardados
+infra/subir_kubernetes.sh            # cria o cluster, instala o KEDA, constrói as imagens e sobe tudo
+infra/testes/verificar_escala.sh     # opcional: envia 6 vídeos e confere a escala até 3 réplicas e de volta a 1
+```
+
+A página fica em http://localhost:8080. Só ela é acessível de fora do cluster; os outros componentes precisam de um redirecionamento, que dura enquanto o comando estiver rodando:
+
+| Componente | Comando | Endereço |
+|---|---|---|
+| E-mails (Mailpit) | `kubectl --context kind-fiapx --namespace fiapx port-forward service/mailpit 8025` | http://127.0.0.1:8025 |
+| Grafana | `kubectl --context kind-fiapx --namespace fiapx port-forward service/grafana 3000` | http://127.0.0.1:3000 |
+| Jaeger | `kubectl --context kind-fiapx --namespace fiapx port-forward service/jaeger 16686` | http://127.0.0.1:16686 |
+
+Para ver a escala acontecendo: `kubectl --context kind-fiapx --namespace fiapx get pods --selector app=processador --watch`.
+
+Depois de mudar o código ou os manifestos, rode o `infra/subir_kubernetes.sh` de novo. Para apagar o cluster, com os dados dele: `kind delete cluster --name fiapx`. Para voltar ao compose depois disso: `docker compose start`.
+
+- **Se alguma senha do `.env` mudar**, apague o cluster antes de rodar o script: os volumes guardam as senhas antigas, e os serviços não conseguiriam conectar.
+- **No cluster, os e-mails ficam sempre no Mailpit**, com links para `http://localhost:8080`. As variáveis opcionais do SMTP e do `ENDERECO_PUBLICO`, descritas abaixo, só valem no compose.
+
 ### Variáveis de ambiente (`.env`)
 
 O `.env` fica só na sua máquina e nunca vai para o Git; o modelo versionado é o `.env.example`. O `infra/criar_arquivo_env.sh` cria o `.env` com segredos aleatórios e o par de chaves do token. O mesmo arquivo serve para o compose e para os testes.
@@ -87,6 +113,7 @@ O `.env` fica só na sua máquina e nunca vai para o Git; o modelo versionado é
 
   ```sh
   docker compose down --volumes
+  kind delete cluster --name fiapx   # só se você usa o Kubernetes local
   rm .env
   infra/criar_arquivo_env.sh
   docker compose up --detach --wait --build

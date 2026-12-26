@@ -1,0 +1,80 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: rabbitmq
+spec:
+  clusterIP: None
+  selector: {app: rabbitmq}
+  ports:
+    - {name: amqp, port: 5672}
+    - {name: gestao, port: 15672}
+    - {name: metricas, port: 15692}
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: rabbitmq
+spec:
+  serviceName: rabbitmq
+  selector:
+    matchLabels: {app: rabbitmq}
+  template:
+    metadata:
+      labels: {app: rabbitmq}
+    spec:
+      automountServiceAccountToken: false
+      # O usuario rabbitmq da imagem: um comando como root criaria o cookie do Erlang com o dono errado
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+        # Refazer as permissoes a cada subida abriria o cookie ao grupo, e o broker o recusaria
+        fsGroupChangePolicy: OnRootMismatch
+      containers:
+        - name: rabbitmq
+          image: rabbitmq:4.4.1-management
+          env:
+            - name: RABBITMQ_DEFAULT_USER
+              valueFrom: {secretKeyRef: {name: segredos, key: USUARIO_RABBITMQ}}
+            - name: RABBITMQ_DEFAULT_PASS
+              valueFrom: {secretKeyRef: {name: segredos, key: SENHA_RABBITMQ}}
+          ports:
+            - {name: amqp, containerPort: 5672}
+            - {name: gestao, containerPort: 15672}
+            - {name: metricas, containerPort: 15692}
+          lifecycle:
+            postStart:
+              # Como no compose.yaml: importa a topologia depois que o broker sobe, por ate 2 minutos
+              exec:
+                command:
+                  - sh
+                  - -c
+                  - >-
+                    for tentativa in $(seq 1 60); do
+                    rabbitmqctl -q await_startup 2>/dev/null
+                    && exec rabbitmqctl -q import_definitions /etc/rabbitmq/definicoes.json;
+                    sleep 2;
+                    done;
+                    exit 1
+          # As sondas so comecam depois do postStart, entao a porta aberta ja garante a topologia
+          readinessProbe:
+            tcpSocket: {port: amqp}
+            periodSeconds: 5
+          resources:
+            requests: {cpu: 200m, memory: 256Mi}
+            limits: {memory: 1Gi}
+          volumeMounts:
+            - {name: dados, mountPath: /var/lib/rabbitmq}
+            - {name: definicoes, mountPath: /etc/rabbitmq/definicoes.json, subPath: definicoes.json}
+      volumes:
+        - name: definicoes
+          configMap:
+            name: definicoes-rabbitmq
+  volumeClaimTemplates:
+    - metadata:
+        name: dados
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests: {storage: 1Gi}

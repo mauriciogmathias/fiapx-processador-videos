@@ -1,0 +1,57 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: seaweedfs
+spec:
+  clusterIP: None
+  selector: {app: seaweedfs}
+  ports:
+    - port: 8333
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: seaweedfs
+spec:
+  serviceName: seaweedfs
+  selector:
+    matchLabels: {app: seaweedfs}
+  template:
+    metadata:
+      labels: {app: seaweedfs}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: seaweedfs
+          image: chrislusf/seaweedfs:4.57
+          # As mesmas opcoes do compose.yaml
+          args:
+            - mini
+            - -dir=/data
+            - -bucket=fiapx-arquivos
+            - -s3.autoCreateBucket=false
+            - -admin.ui=false
+            - -webdav=false
+            - -mq.broker=false
+          env:
+            - name: AWS_ACCESS_KEY_ID
+              valueFrom: {secretKeyRef: {name: segredos, key: CHAVE_ACESSO_ARMAZENAMENTO}}
+            - name: AWS_SECRET_ACCESS_KEY
+              valueFrom: {secretKeyRef: {name: segredos, key: CHAVE_SECRETA_ARMAZENAMENTO}}
+          ports:
+            - containerPort: 8333
+          readinessProbe:
+            httpGet: {path: /healthz, port: 8333}
+            periodSeconds: 5
+          resources:
+            requests: {cpu: 100m, memory: 256Mi}
+            limits: {memory: 1Gi}
+          volumeMounts:
+            - {name: dados, mountPath: /data}
+  volumeClaimTemplates:
+    - metadata:
+        name: dados
+      spec:
+        accessModes: [ReadWriteOnce]
+        resources:
+          requests: {storage: 10Gi}
