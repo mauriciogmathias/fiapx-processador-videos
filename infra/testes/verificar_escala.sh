@@ -46,8 +46,9 @@ enviar_videos() {
 }
 
 contar_videos_com_status() {
+    local status_procurado="$1"
     curl --fail --silent --header "Authorization: Bearer $token" "$endereco_api/videos" |
-        python3 -c 'import json, sys; print(sum(video["status"] == sys.argv[1] for video in json.load(sys.stdin)["videos"]))' "$1"
+        python3 -c 'import json, sys; print(sum(video["status"] == sys.argv[1] for video in json.load(sys.stdin)["videos"]))' "$status_procurado"
 }
 
 # Devolve o total e as prontas: um pod que nao cabe na maquina entra no total sem processar nada
@@ -57,7 +58,8 @@ contar_replicas() {
 }
 
 mostrar_situacao() {
-    echo "$((SECONDS - inicio)) s: $1 replicas prontas, $2 de $quantidade_videos videos concluidos"
+    local replicas_prontas="$1" videos_concluidos="$2"
+    echo "$((SECONDS - inicio)) s: $replicas_prontas replicas prontas, $videos_concluidos de $quantidade_videos videos concluidos"
 }
 
 acompanhar_ate_voltar_a_uma_replica() {
