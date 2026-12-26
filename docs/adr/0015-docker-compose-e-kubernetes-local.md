@@ -22,5 +22,5 @@ O PDF recomenda "Docker + Kubernetes ou Docker Compose" e pede um vídeo mostran
 ## Consequências
 
 - Custo zero, e o avaliador reproduz tudo localmente.
-- Duas formas de executar para manter em sincronia: o Compose e os manifestos do Kubernetes. Os arquivos de banco, fila e monitoramento são os mesmos nos dois; só a definição dos containers se repete.
+- Duas formas de executar para manter em sincronia: o Compose e os manifestos do Kubernetes. Os arquivos de banco, fila e monitoramento são os mesmos nos dois; só a definição dos containers se repete. O CI sobe as duas a cada mudança no código, na página ou na infraestrutura e, no cluster, confere também a escala automática.
 - O ingress-nginx não é usado ([ADR 0008](0008-nginx-como-proxy-reverso.md)).
