@@ -10,7 +10,7 @@ const orientacao = document.querySelector('[data-orientacao]');
 const areaEnvio = document.querySelector('[data-area-envio]');
 const regiaoAviso = document.querySelector('[data-aviso-lista]');
 
-const ESTADOS_ANUNCIADOS = ['recusado', 'conexao-caiu', 'recebido', 'concluido', 'erro'];
+const ESTADOS_ANUNCIADOS = new Set(['recusado', 'conexao-caiu', 'recebido', 'concluido', 'erro']);
 
 let itens;
 const linhas = new Map();
@@ -37,7 +37,7 @@ export function desenharItem(item) {
   const linha = linhas.get(item.chave);
   if (!linha) return;
   const mudanca = atualizarLinha(linha, item);
-  if (mudanca && ESTADOS_ANUNCIADOS.includes(mudanca.estado)) {
+  if (mudanca && ESTADOS_ANUNCIADOS.has(mudanca.estado)) {
     anunciar(`${mudanca.nome}: ${mudanca.titulo}. ${mudanca.detalhe}`);
   }
   desenharOrientacao();

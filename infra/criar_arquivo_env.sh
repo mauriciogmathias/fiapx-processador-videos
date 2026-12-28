@@ -9,7 +9,8 @@ arquivo_exemplo="$pasta_raiz/.env.example"
 arquivo_env="$pasta_raiz/.env"
 
 variavel_existe_no_env() {
-    [ -e "$arquivo_env" ] && grep -q "^$1=" "$arquivo_env"
+    variavel_procurada=$1
+    [ -e "$arquivo_env" ] && grep -q "^$variavel_procurada=" "$arquivo_env"
 }
 
 # O LibreSSL do macOS nao gera chaves Ed25519; por isso o par vem de um programa em Go.

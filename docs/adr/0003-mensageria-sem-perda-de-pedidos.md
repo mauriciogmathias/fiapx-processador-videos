@@ -24,7 +24,9 @@ O PDF exige que, em picos, nenhuma requisição se perca (RF05). No projeto base
 
 ## Consequências
 
-- Um pedido aceito sobrevive à queda de qualquer serviço e do próprio broker.
+- Um pedido aceito sobrevive à queda de qualquer serviço e do próprio broker. Conferido em 27/12/2026 com o `infra/testes/verificar_carga.sh`: num pico de 200 vídeos, 50 enviados ao mesmo tempo, com o serviço de vídeos, o RabbitMQ e o processador derrubados por 10 s cada, todos terminaram em `CONCLUIDO`, com um único e-mail cada.
+- O serviço de vídeos recebe 4 envios por vez. Os demais recebem `503` com `Retry-After`, e a página os repete sozinha: o pico espera em vez de derrubar o serviço.
+- Se o serviço de vídeos cair depois de gravar o vídeo e antes de responder, a repetição do envio cria um segundo vídeo. Nada se perde: os dois são processados.
 - A entrega é "pelo menos uma vez": mensagens podem chegar repetidas, por isso todo consumidor é idempotente ([ADR 0004](0004-maquina-de-estados-e-idempotencia.md)).
 - Um vídeo que derruba o processador vai para as mensagens mortas e termina em `ERRO`, em vez de ficar preso em `PROCESSANDO`.
 - A topologia de filas (principal, novas tentativas e mensagens mortas) faz parte dos scripts de criação de recursos.

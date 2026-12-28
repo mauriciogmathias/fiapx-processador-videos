@@ -1,6 +1,11 @@
 # Configuracao do golangci-lint v2 para todos os modulos Go do backend (ADR 0014).
 version: "2"
 
+run:
+  # O teste de carga so compila com esta tag
+  build-tags:
+    - carga
+
 linters:
   default: none
   enable:
