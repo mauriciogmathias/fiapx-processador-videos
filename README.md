@@ -159,6 +159,16 @@ docker run --rm --volume "$PWD/frontend:/frontend:ro" --workdir /frontend node:2
 
 Para medir o ffmpeg com um vídeo pesado de 10 minutos e 1 CPU, o que leva de 3 a 5 minutos, conforme a máquina: `infra/testes/medir_ffmpeg.sh`.
 
+#### Teste de carga
+
+Com o ambiente do compose no ar, envia 200 vídeos de 1 minuto, 50 ao mesmo tempo, e confere que nenhum se perde (RF05): todos terminam em `CONCLUIDO`, com o `.zip` completo e um único e-mail, e nada sobra nas filas. Uma segunda rodada repete o pico derrubando o serviço de vídeos, o RabbitMQ e o processador:
+
+```sh
+infra/testes/verificar_carga.sh
+```
+
+Leva uns 5 minutos e deixa cerca de 1 GB de arquivos no SeaweedFS, que a retenção apaga em 7 dias. Não rode junto com outros testes, porque as quedas os fariam falhar.
+
 ### Imagens publicadas
 
 Cada merge na `main` roda todas as verificações e publica as imagens no GitHub Container Registry, para Linux x64 e arm64:
