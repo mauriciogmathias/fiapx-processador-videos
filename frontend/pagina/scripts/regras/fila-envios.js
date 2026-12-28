@@ -22,6 +22,12 @@ function criarItemDeEnvio(arquivo) {
   };
 }
 
+function interromper(item) {
+  clearTimeout(item.envio.repetirEm);
+  item.envio.controle?.abort();
+  item.envio.estado = 'cancelado';
+}
+
 /*
  * Envia os arquivos escolhidos, dois por vez, e decide o que fazer em cada falha.
  * "aoAcrescentar" e "aoMudar" avisam a tela, "aoReceber" diz que o servidor aceitou um video e
@@ -107,12 +113,6 @@ export function criarFilaEnvios({ itens, servico, aoAcrescentar, aoMudar, aoRece
   function esperarConexao() {
     semConexao = true;
     enviosProntos().forEach((item) => mudarEnvio(item, { motivo: textosPagina.continuaComConexao }));
-  }
-
-  function interromper(item) {
-    clearTimeout(item.envio.repetirEm);
-    item.envio.controle?.abort();
-    item.envio.estado = 'cancelado';
   }
 
   function continuar() {

@@ -58,7 +58,7 @@ type Atributos map[string]string
 // devolvida envia os ultimos trechos e deve rodar no fim do servico.
 func Iniciar(contexto context.Context, enderecoColetor string, nomeServico string, registrador *slog.Logger) (encerrar func(), erro error) {
 	if enderecoColetor == "" {
-		return func() {}, nil
+		return func() { /* Desligado: nao ha trechos a enviar */ }, nil
 	}
 	exportador, erro := otlptracehttp.New(contexto, otlptracehttp.WithEndpointURL(enderecoColetor+caminhoEnvio))
 	if erro != nil {

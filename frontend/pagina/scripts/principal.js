@@ -19,7 +19,7 @@ import {
 import { mostrarTela, telaAtual } from './tela/telas.js';
 
 const INTERVALO_DA_LISTA = 5000;
-const telasDeEntrada = ['entrar', 'criar-conta', 'esqueci-senha'];
+const telasDeEntrada = new Set(['entrar', 'criar-conta', 'esqueci-senha']);
 
 const itens = criarItens();
 const fila = criarFilaEnvios({
@@ -36,7 +36,7 @@ let tratandoSessao = false;
 let proximaAtualizacao = 0;
 let buscando = false;
 
-const codigoDoLink = () => location.hash.match(/^#\/nova-senha\/(.+)$/)?.[1];
+const codigoDoLink = () => /^#\/nova-senha\/(.+)$/.exec(location.hash)?.[1];
 
 function seguirEndereco() {
   if (codigoDoLink() && itens.enviosPendentes().length === 0) {
@@ -49,7 +49,7 @@ function seguirEndereco() {
     return;
   }
   const tela = location.hash.replace('#/', '');
-  mostrarTela(telasDeEntrada.includes(tela) ? tela : 'entrar');
+  mostrarTela(telasDeEntrada.has(tela) ? tela : 'entrar');
 }
 
 function mudarEndereco(endereco) {

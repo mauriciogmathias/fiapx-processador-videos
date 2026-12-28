@@ -101,7 +101,7 @@ func TestAplicarMigracoesNoBanco(t *testing.T) {
 		if quantidade := contarLinhas(t, banco, "SELECT count(*) FROM migracoes_aplicadas"); quantidade != 0 {
 			t.Fatalf("a migracao com erro foi registrada: %d", quantidade)
 		}
-		if quantidade := contarLinhas(t, banco, "SELECT count(*) FROM pg_tables WHERE tablename = 'exemplos' AND schemaname = current_schema()"); quantidade != 0 {
+		if contarLinhas(t, banco, "SELECT count(*) FROM pg_tables WHERE tablename = 'exemplos' AND schemaname = current_schema()") != 0 {
 			t.Fatal("a tabela da migracao com erro ficou criada")
 		}
 	})
