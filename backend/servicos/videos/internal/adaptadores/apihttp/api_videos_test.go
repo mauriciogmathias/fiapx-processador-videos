@@ -76,7 +76,9 @@ func (receptor *receptorTeste) Executar(contexto context.Context, pedido casosde
 		return dominio.Video{}, receptor.erroDevolvido
 	}
 	identificador := uuid.MustParse("0193f0d2-5c1e-7a3b-9d4f-2b6c8e1a7f31")
-	return dominio.NovoVideoRecebido(identificador, pedido.Dono, pedido.NomeArquivo, int64(len(conteudo)), "videos/x.mp4", momentoTeste), nil
+	video := dominio.NovoVideoRecebido(identificador, pedido.Dono, pedido.NomeArquivo, int64(len(conteudo)), "videos/x.mp4", momentoTeste)
+	video.CodigoEnvio = pedido.CodigoEnvio
+	return video, nil
 }
 
 type listadorTeste struct {
@@ -248,12 +250,29 @@ func TestEnviarVideo(t *testing.T) {
 		if receptor.pedidoRecebido.Dono != donoEsperado || receptor.pedidoRecebido.NomeArquivo != nomeArquivoTeste || receptor.conteudoRecebido != conteudoVideoTeste {
 			t.Fatalf("pedido inesperado: %+v conteudo=%q", receptor.pedidoRecebido, receptor.conteudoRecebido)
 		}
-		esperado := `{"id":"0193f0d2-5c1e-7a3b-9d4f-2b6c8e1a7f31","nomeArquivo":"aula 01.mp4","tamanhoBytes":17,"status":"RECEBIDO",` +
+		esperado := `{"id":"0193f0d2-5c1e-7a3b-9d4f-2b6c8e1a7f31","codigoEnvio":null,"nomeArquivo":"aula 01.mp4","tamanhoBytes":17,"status":"RECEBIDO",` +
 			`"quantidadeFrames":null,"mensagemErro":null,"recebidoEm":"2026-12-20T15:00:00Z","atualizadoEm":"2026-12-20T15:00:00Z",` +
 			`"disponivelAte":null,"arquivoExpirado":false}`
 		if gravador.Body.String() != esperado {
 			t.Fatalf("corpo inesperado:\n%s\nesperava:\n%s", gravador.Body.String(), esperado)
 		}
+	})
+
+	t.Run("deve passar o codigo do envio e devolve-lo no video", func(t *testing.T) {
+		receptor := &receptorTeste{}
+		requisicao := montarEnvio(t, parteFormulario{campo: campoArquivo, nomeArquivo: nomeArquivoTeste, conteudo: conteudoVideoTeste})
+		codigoEnvio := uuid.New()
+		requisicao.Header.Set(cabecalhoCodigoEnvio, codigoEnvio.String())
+		gravador := executar(montarApi(receptor, &listadorTeste{}, 1), requisicao)
+		if receptor.pedidoRecebido.CodigoEnvio != codigoEnvio || !strings.Contains(gravador.Body.String(), `"codigoEnvio":"`+codigoEnvio.String()+`"`) {
+			t.Fatalf("esperava o codigo %s: pedido %+v, resposta %s", codigoEnvio, receptor.pedidoRecebido, gravador.Body.String())
+		}
+	})
+
+	t.Run("deve recusar com CODIGO_ENVIO_INVALIDO um codigo que nao e um UUID", func(t *testing.T) {
+		requisicao := montarEnvio(t, parteFormulario{campo: campoArquivo, nomeArquivo: nomeArquivoTeste, conteudo: conteudoVideoTeste})
+		requisicao.Header.Set(cabecalhoCodigoEnvio, "qualquer coisa")
+		conferirErro(t, executar(montarApi(&receptorTeste{}, &listadorTeste{}, 1), requisicao), http.StatusBadRequest, codigoCodigoEnvioInvalido)
 	})
 
 	casosArquivoAusente := []struct {
@@ -371,9 +390,9 @@ func TestListarVideos(t *testing.T) {
 
 		gravador := executar(montarApi(&receptorTeste{}, listador, 1), requisicaoListagem())
 		esperado := `{"videos":[` +
-			`{"id":"0193f0d2-5c1e-7a3b-9d4f-2b6c8e1a7f32","nomeArquivo":"a.mp4","tamanhoBytes":10,"status":"CONCLUIDO","quantidadeFrames":245,` +
+			`{"id":"0193f0d2-5c1e-7a3b-9d4f-2b6c8e1a7f32","codigoEnvio":null,"nomeArquivo":"a.mp4","tamanhoBytes":10,"status":"CONCLUIDO","quantidadeFrames":245,` +
 			`"mensagemErro":null,"recebidoEm":"2026-12-20T15:00:00Z","atualizadoEm":"2026-12-20T16:00:00Z","disponivelAte":"2026-12-27T16:00:00Z","arquivoExpirado":false},` +
-			`{"id":"0193f0d2-5c1e-7a3b-9d4f-2b6c8e1a7f33","nomeArquivo":"b.avi","tamanhoBytes":20,"status":"ERRO","quantidadeFrames":null,` +
+			`{"id":"0193f0d2-5c1e-7a3b-9d4f-2b6c8e1a7f33","codigoEnvio":null,"nomeArquivo":"b.avi","tamanhoBytes":20,"status":"ERRO","quantidadeFrames":null,` +
 			`"mensagemErro":"` + dominio.MotivoVideoIlegivel.Mensagem() + `","recebidoEm":"2026-12-20T15:00:00Z","atualizadoEm":"2026-12-20T15:01:00Z",` +
 			`"disponivelAte":"2026-12-27T15:01:00Z","arquivoExpirado":true}]}`
 		if gravador.Code != http.StatusOK || gravador.Body.String() != esperado || listador.usuarioConsultado != identidadeTeste.IdentificadorUsuario {

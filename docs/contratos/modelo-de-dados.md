@@ -51,6 +51,7 @@ erDiagram
     videos {
         uuid id PK "UUID v7"
         uuid id_usuario "referencia logica, vinda do token"
+        uuid codigo_envio "da pagina, unico por usuario; opcional"
         text nome_usuario "para a notificacao"
         text email_usuario "para a notificacao"
         text nome_arquivo "so para exibicao"
@@ -83,6 +84,7 @@ erDiagram
 | `disponivelAte` da API | Derivado: `finalizado_em` + prazo de retenção |
 | `arquivoExpirado` da API | Derivado: `arquivos_expirados_em` preenchido |
 | Índice `(id_usuario, recebido_em DESC)` | Listagem do usuário |
+| Índice único `(id_usuario, codigo_envio)` | Um só vídeo quando o envio é repetido ([ADR 0003](../adr/0003-mensageria-sem-perda-de-pedidos.md)). Aceita vários vídeos sem código |
 | Índice parcial em `finalizado_em`, onde `arquivos_expirados_em` é nulo | Busca da limpeza periódica |
 | Índice parcial em `criado_em`, onde `publicado_em` é nulo | Busca do publicador da outbox |
 | `contexto_rastro` | Posição no rastro de quando o evento foi gravado, para a publicação continuar nele ([ADR 0022](../adr/0022-rastreamento-com-opentelemetry-e-jaeger.md)) |

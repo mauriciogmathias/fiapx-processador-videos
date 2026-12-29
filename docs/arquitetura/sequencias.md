@@ -95,7 +95,7 @@ sequenceDiagram
 
     U->>P: seleciona um ou mais vídeos
     loop para cada vídeo, mostrando o progresso do envio
-        P->>N: envia o vídeo com o token
+        P->>N: envia o vídeo com o token e o código do envio
         N->>V: repassa em streaming, sem gravar em disco
         V->>V: valida o token, a extensão, o tamanho e a assinatura do arquivo
         alt token inválido ou expirado
@@ -121,6 +121,7 @@ sequenceDiagram
 ```
 
 - O vídeo só é aceito (`202`) depois de gravado no armazenamento e registrado no banco. A partir daí, o pedido sobrevive à queda de qualquer serviço.
+- Se a conexão cair, a página repete o envio com o mesmo código. Se o vídeo já tinha chegado, o serviço devolve o que existe, sem criar outro ([ADR 0003](../adr/0003-mensageria-sem-perda-de-pedidos.md)).
 - Se o serviço cair entre gravar no banco e publicar, o evento continua pendente na outbox e é publicado quando o serviço voltar.
 - Se o armazenamento gravar e a transação falhar, sobra um objeto órfão, apagado pela limpeza periódica (fluxo 6).
 - O nginx recusa sozinho arquivos acima do limite de tamanho, antes de chegar ao serviço.

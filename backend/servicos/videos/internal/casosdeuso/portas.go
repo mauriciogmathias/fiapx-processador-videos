@@ -26,8 +26,11 @@ type EventoSaida struct {
 type AlteracaoVideo func(video *dominio.Video) (alterado bool, eventosGerados []EventoSaida, erro error)
 
 type RepositorioVideos interface {
-	// RegistrarRecebido grava o video e o evento na mesma transacao.
+	// RegistrarRecebido grava o video e o evento na mesma transacao; devolve dominio.ErroEnvioRepetido,
+	// sem gravar nada, se o dono ja tem um video com o mesmo codigo de envio.
 	RegistrarRecebido(contexto context.Context, video dominio.Video, evento EventoSaida) error
+	// BuscarPorCodigoEnvio devolve dominio.ErroVideoNaoEncontrado se o usuario nao tem video com o codigo.
+	BuscarPorCodigoEnvio(contexto context.Context, identificadorUsuario uuid.UUID, codigoEnvio uuid.UUID) (dominio.Video, error)
 	// ListarDoUsuario devolve do mais recente para o mais antigo.
 	ListarDoUsuario(contexto context.Context, identificadorUsuario uuid.UUID) ([]dominio.Video, error)
 	// AlterarVideo trava o video ate o fim da alteracao, para eventos simultaneos do mesmo video

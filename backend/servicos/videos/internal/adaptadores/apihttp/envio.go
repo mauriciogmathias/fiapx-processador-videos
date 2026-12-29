@@ -6,6 +6,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"strconv"
+	"uuid"
 
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/rastreamento"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/servicos/videos/internal/casosdeuso"
@@ -14,6 +15,8 @@ import (
 
 const (
 	campoArquivo = "arquivo"
+	// Opcional e igual em toda repeticao do mesmo envio
+	cabecalhoCodigoEnvio = "Codigo-Envio"
 	// Cabe as fronteiras e os cabecalhos das partes do multipart, que nao contam no tamanho do video.
 	margemCorpoMultipartBytes = 1 << 20
 	segundosAteNovoEnvio      = 5
@@ -21,12 +24,14 @@ const (
 )
 
 const (
-	codigoArquivoAusente     = "ARQUIVO_AUSENTE"
-	mensagemArquivoAusente   = "Selecione um vídeo para enviar."
-	codigoArquivoMuitoGrande = "ARQUIVO_MUITO_GRANDE"
-	codigoFormatoNaoAceito   = "FORMATO_NAO_ACEITO"
-	codigoServicoSaturado    = "SERVICO_SATURADO"
-	mensagemServicoSaturado  = "Muitos envios ao mesmo tempo. O envio será repetido em instantes."
+	codigoArquivoAusente        = "ARQUIVO_AUSENTE"
+	mensagemArquivoAusente      = "Selecione um vídeo para enviar."
+	codigoArquivoMuitoGrande    = "ARQUIVO_MUITO_GRANDE"
+	codigoFormatoNaoAceito      = "FORMATO_NAO_ACEITO"
+	codigoCodigoEnvioInvalido   = "CODIGO_ENVIO_INVALIDO"
+	mensagemCodigoEnvioInvalido = "O código do envio é inválido."
+	codigoServicoSaturado       = "SERVICO_SATURADO"
+	mensagemServicoSaturado     = "Muitos envios ao mesmo tempo. O envio será repetido em instantes."
 )
 
 var erroArquivoAusente = errors.New("a requisicao nao tem o campo arquivo")
@@ -41,6 +46,11 @@ func (api *ApiVideos) enviar(escritorResposta http.ResponseWriter, requisicao *h
 	}
 	defer api.liberarVagaEnvio()
 
+	codigoEnvio, erro := lerCodigoEnvio(requisicao)
+	if erro != nil {
+		api.escritor.EscreverErro(escritorResposta, http.StatusBadRequest, codigoCodigoEnvioInvalido, mensagemCodigoEnvioInvalido)
+		return
+	}
 	requisicao.Body = http.MaxBytesReader(escritorResposta, requisicao.Body, api.configuracao.TamanhoMaximoVideoBytes+margemCorpoMultipartBytes)
 	parteArquivo, erro := encontrarParteArquivo(requisicao)
 	if erro != nil {
@@ -49,6 +59,7 @@ func (api *ApiVideos) enviar(escritorResposta http.ResponseWriter, requisicao *h
 	}
 	video, erro := api.casosDeUso.ReceberVideo.Executar(requisicao.Context(), casosdeuso.PedidoEnvio{
 		Dono:        lerDono(requisicao),
+		CodigoEnvio: codigoEnvio,
 		NomeArquivo: parteArquivo.FileName(),
 		Conteudo:    parteArquivo,
 	})
@@ -58,6 +69,14 @@ func (api *ApiVideos) enviar(escritorResposta http.ResponseWriter, requisicao *h
 	}
 	rastreamento.AnotarTrechoAtual(requisicao.Context(), rastreamento.Atributos{rastreamento.AtributoVideo: video.Identificador.String()})
 	api.escritor.EscreverJson(escritorResposta, http.StatusAccepted, api.montarVideoResposta(video))
+}
+
+func lerCodigoEnvio(requisicao *http.Request) (uuid.UUID, error) {
+	codigo := requisicao.Header.Get(cabecalhoCodigoEnvio)
+	if codigo == "" {
+		return uuid.UUID{}, nil
+	}
+	return uuid.Parse(codigo)
 }
 
 func (api *ApiVideos) ocuparVagaEnvio() bool {

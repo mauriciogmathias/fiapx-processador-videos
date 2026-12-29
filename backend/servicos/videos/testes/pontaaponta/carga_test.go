@@ -122,7 +122,10 @@ func (ambiente ambientePontaAPonta) conferirPico(t *testing.T, quedas []queda) *
 		calcularTempoPassado(inicio), len(placar.aceitos), placar.adiados, placar.recusas)
 
 	donos := ambiente.aguardarTodosConcluidos(t, tokens, placar)
-	t.Logf("%s: %d videos concluidos, %d deles gravados sem o usuario receber a resposta", calcularTempoPassado(inicio), len(donos), len(donos)-len(placar.aceitos))
+	if len(donos) != quantidadeVideosPico {
+		t.Errorf("a repeticao dos envios criou videos a mais: %d no lugar de %d", len(donos), quantidadeVideosPico)
+	}
+	t.Logf("%s: %d videos concluidos", calcularTempoPassado(inicio), len(donos))
 	for identificador, token := range donos {
 		link := lerLink(t, ambiente.pedirLink(t, token, identificador))
 		conferirZipInteiro(t, identificador, ambiente.baixar(t, link.Url).corpo)
@@ -159,8 +162,10 @@ func (ambiente ambientePontaAPonta) enviarPico(tokens []string, placar *placarEn
 
 func (ambiente ambientePontaAPonta) enviarAteSerAceito(token string, nomeArquivo string, placar *placarEnvios) {
 	limite := time.Now().Add(tempoMaximoPorEnvio)
+	// O mesmo em toda repeticao, como a pagina faz
+	codigoEnvio := uuid.New()
 	for time.Now().Before(limite) {
-		requisicao, erro := ambiente.montarEnvio(token, nomeArquivo, videoUmMinuto)
+		requisicao, erro := ambiente.montarEnvio(token, codigoEnvio, nomeArquivo, videoUmMinuto)
 		if erro != nil {
 			placar.registrarDesistencia(erro)
 			return
@@ -209,8 +214,7 @@ func (placar *placarEnvios) contarAceitos() int {
 	return len(placar.aceitos)
 }
 
-// aguardarTodosConcluidos devolve o token do dono de cada video listado. A listagem pode ter videos a
-// mais que os aceitos: numa queda, o servico pode gravar o envio e cair antes de responder.
+// aguardarTodosConcluidos devolve o token do dono de cada video listado.
 func (ambiente ambientePontaAPonta) aguardarTodosConcluidos(t *testing.T, tokens []string, placar *placarEnvios) map[uuid.UUID]string {
 	t.Helper()
 	donos := map[uuid.UUID]string{}

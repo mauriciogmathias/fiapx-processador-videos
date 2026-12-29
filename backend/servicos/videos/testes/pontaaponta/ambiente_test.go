@@ -178,14 +178,14 @@ func (ambiente ambientePontaAPonta) enviarJson(t *testing.T, url string, corpo s
 
 func (ambiente ambientePontaAPonta) enviarVideo(t *testing.T, token string, nomeArquivo string, conteudo []byte) respostaHttp {
 	t.Helper()
-	requisicao, erro := ambiente.montarEnvio(token, nomeArquivo, conteudo)
+	requisicao, erro := ambiente.montarEnvio(token, uuid.New(), nomeArquivo, conteudo)
 	if erro != nil {
 		t.Fatalf("montar o envio: %v", erro)
 	}
 	return ambiente.enviarRequisicao(t, requisicao)
 }
 
-func (ambiente ambientePontaAPonta) montarEnvio(token string, nomeArquivo string, conteudo []byte) (*http.Request, error) {
+func (ambiente ambientePontaAPonta) montarEnvio(token string, codigoEnvio uuid.UUID, nomeArquivo string, conteudo []byte) (*http.Request, error) {
 	var corpo bytes.Buffer
 	escritorFormulario := multipart.NewWriter(&corpo)
 	parte, erro := escritorFormulario.CreateFormFile("arquivo", nomeArquivo)
@@ -204,6 +204,7 @@ func (ambiente ambientePontaAPonta) montarEnvio(token string, nomeArquivo string
 	}
 	requisicao.Header.Set("Content-Type", escritorFormulario.FormDataContentType())
 	requisicao.Header.Set("Authorization", "Bearer "+token)
+	requisicao.Header.Set("Codigo-Envio", codigoEnvio.String())
 	return requisicao, nil
 }
 
