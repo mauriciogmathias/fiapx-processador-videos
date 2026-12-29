@@ -1,5 +1,5 @@
 // Package cachelistagem guarda no Redis a listagem de videos de cada usuario, a consulta mais
-// frequente por causa do polling da pagina (DP04). O cache e opcional: se o Redis falhar, a
+// frequente por causa do polling da pagina (ADR 0011). O cache e opcional: se o Redis falhar, a
 // listagem vem direto do PostgreSQL (RT01).
 package cachelistagem
 

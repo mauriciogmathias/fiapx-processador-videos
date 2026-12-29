@@ -73,7 +73,7 @@ func (casoDeUso *AtualizarStatusVideo) apagarVideoOriginal(contexto context.Cont
 }
 
 // MarcarErro pede a notificacao, pela outbox, so quando a transicao para ERRO e confirmada:
-// falhas repetidas ou atrasadas nao geram outro e-mail (DP01, RF08).
+// falhas repetidas ou atrasadas nao geram outro e-mail (ADR 0010, RF08).
 func (casoDeUso *AtualizarStatusVideo) MarcarErro(contexto context.Context, identificadorVideo uuid.UUID, motivo dominio.MotivoErro) error {
 	agora := casoDeUso.obterAgora().UTC()
 	return casoDeUso.repositorio.AlterarVideo(contexto, identificadorVideo, func(video *dominio.Video) (bool, []EventoSaida, error) {

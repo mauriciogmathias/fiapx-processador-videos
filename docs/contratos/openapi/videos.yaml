@@ -104,7 +104,8 @@ paths:
       summary: Lista os vídeos do usuário com o status de cada um
       description: |
         Do mais recente para o mais antigo. A página consulta a cada 5 segundos
-        só enquanto houver vídeo em `RECEBIDO` ou `PROCESSANDO` (DP04).
+        só enquanto houver vídeo em `RECEBIDO` ou `PROCESSANDO`, ou um envio
+        que ainda não terminou (ADR 0011).
       responses:
         '200':
           description: Vídeos do usuário
@@ -125,7 +126,7 @@ paths:
       operationId: gerarLinkDownload
       summary: Gera um link temporário para baixar o zip
       description: |
-        O link vale por 5 minutos e só para este vídeo (DP02). A página abre a
+        O link vale por 5 minutos e só para este vídeo (ADR 0009). A página abre a
         URL devolvida, e o navegador baixa o zip sem precisar do token de acesso.
       parameters:
         - $ref: '#/components/parameters/IdVideo'

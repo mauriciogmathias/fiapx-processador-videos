@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Teste de carga (RF05): envia um pico de 200 videos, 50 ao mesmo tempo, e confere que nenhum se perde. Na
 # segunda rodada, derruba o servico de videos, o RabbitMQ e o processador no meio do pico. Precisa do ambiente
-# do compose no ar e leva uns 5 minutos. Nao rode junto com outros testes: as quedas os fariam falhar.
+# do compose no ar. Nao rode junto com outros testes: as quedas os fariam falhar.
 set -euo pipefail
 
 cd "$(dirname "$0")/../../backend/servicos/videos"

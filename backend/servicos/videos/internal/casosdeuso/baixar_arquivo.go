@@ -16,7 +16,7 @@ type ArquivoDownload struct {
 }
 
 // BaixarArquivo atende o link temporario: a autorizacao vem so do token de download, que vale
-// para um unico video (DP02). O zip e lido do armazenamento em streaming.
+// para um unico video (ADR 0009). O zip e lido do armazenamento em streaming.
 type BaixarArquivo struct {
 	repositorio   RepositorioVideos
 	armazenamento ArmazenamentoObjetos

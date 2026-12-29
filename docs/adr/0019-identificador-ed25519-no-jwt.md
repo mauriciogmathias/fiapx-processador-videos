@@ -6,7 +6,7 @@
 
 ## Contexto
 
-Os ADRs 0007 e 0016 definiram que o token é assinado com Ed25519 e que o validador aceita só o algoritmo `EdDSA`. A RFC 9864, de outubro de 2025, marcou o identificador `EdDSA` como **obsoleto** (*deprecated*), porque ele não diz qual curva foi usada, e registrou o identificador `Ed25519` para substituí-lo em implementações novas.
+Os ADRs 0007 e 0016 definiam, até a revisão deles, que o token é assinado com Ed25519 e que o validador aceita só o algoritmo `EdDSA`. A RFC 9864, de outubro de 2025, marcou o identificador `EdDSA` como **obsoleto** (*deprecated*), porque ele não diz qual curva foi usada, e registrou o identificador `Ed25519` para substituí-lo em implementações novas.
 
 ## Decisão
 

@@ -1,7 +1,7 @@
 # ADR 0022 — Rastreamento entre os serviços com OpenTelemetry e Jaeger
 
 - **Status:** aceita em 23/12/2026
-- **Atende:** RL21; ajuda a acompanhar RF01 (vários vídeos ao mesmo tempo), RF05 (não perder pedidos) e RF08 (aviso de erro)
+- **Atende:** RL21; ajuda a acompanhar RF04 (vários vídeos ao mesmo tempo), RF05 (não perder pedidos) e RF08 (aviso de erro)
 
 ## Contexto
 

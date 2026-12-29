@@ -1,7 +1,7 @@
 # ADR 0021 — Métricas com Prometheus e Grafana
 
 - **Status:** aceita em 23/12/2026
-- **Atende:** RL12; ajuda a acompanhar RF01 (vários vídeos ao mesmo tempo), RF05 (não perder pedidos) e RF08 (aviso de erro)
+- **Atende:** RL12; ajuda a acompanhar RF04 (vários vídeos ao mesmo tempo), RF05 (não perder pedidos) e RF08 (aviso de erro)
 
 ## Contexto
 

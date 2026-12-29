@@ -27,7 +27,7 @@ var (
 )
 
 // Dono e o usuario que enviou o video, sempre vindo do token. O e-mail e o nome ficam gravados
-// para o pedido de notificacao (DP01).
+// para o pedido de notificacao (ADR 0010).
 type Dono struct {
 	IdentificadorUsuario uuid.UUID
 	NomeUsuario          string

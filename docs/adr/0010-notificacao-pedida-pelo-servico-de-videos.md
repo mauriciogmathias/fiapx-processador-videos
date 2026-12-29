@@ -1,7 +1,7 @@
 # ADR 0010 — Notificação pedida pelo serviço de vídeos
 
 - **Status:** aceita em 14/12/2026; revisada em 22/12/2026, para avisar também quando o vídeo fica pronto (RL19)
-- **Atende:** RF08, RL10, RL16, RL19 (DP01)
+- **Atende:** RF08, RL10, RL16, RL19
 
 ## Contexto
 

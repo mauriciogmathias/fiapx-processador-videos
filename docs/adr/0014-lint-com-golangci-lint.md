@@ -1,7 +1,7 @@
 # ADR 0014 — Lint com golangci-lint
 
 - **Status:** aceita em 14/12/2026
-- **Atende:** RT04, RC03 (DP07)
+- **Atende:** RT04, RC03
 
 ## Contexto
 

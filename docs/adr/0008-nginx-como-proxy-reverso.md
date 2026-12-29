@@ -1,7 +1,7 @@
 # ADR 0008 — nginx como proxy reverso
 
 - **Status:** aceita em 14/12/2026; revisada em 22/12/2026, com os números do limite de tentativas, a nova consulta ao DNS e os logs sem o token; e em 23/12/2026, com a página dentro da imagem
-- **Atende:** RF05, RT02, RL08, RL18 (DP05)
+- **Atende:** RF05, RT02, RL08, RL18
 - **Complementada por:** [ADR 0016](0016-controles-de-seguranca.md), que torna obrigatório o limite de tentativas de login e define os cabeçalhos de segurança
 
 ## Contexto

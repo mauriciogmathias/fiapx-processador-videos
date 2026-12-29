@@ -232,7 +232,7 @@ sequenceDiagram
     participant B as PostgreSQL
     participant S as Armazenamento S3
 
-    loop a cada 5 s, enquanto houver vídeo em andamento e a aba estiver visível
+    loop a cada 5 s, com vídeo em andamento e a aba visível, ou com um envio pendente
         P->>N: pede a lista de vídeos com o token
         N->>V: repassa
         V->>C: busca a listagem do usuário

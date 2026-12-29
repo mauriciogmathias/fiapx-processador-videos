@@ -1,7 +1,7 @@
 # ADR 0012 — Banco por serviço e migrações em SQL puro
 
 - **Status:** aceita em 14/12/2026
-- **Atende:** RT01, RC02, entregável "script de criação do banco" (DP06)
+- **Atende:** RT01, RC02, entregável "script de criação do banco"
 
 ## Contexto
 
@@ -17,7 +17,7 @@ Microsserviços não devem compartilhar tabelas. O PDF pede o script de criaçã
 
 - **Ferramenta externa (golang-migrate, goose):** mais uma dependência para um problema pequeno.
 - **Scripts de inicialização do container do PostgreSQL:** só rodam com o banco vazio e não acompanham as mudanças.
-- **Um PostgreSQL por serviço:** isolamento maior, mas quatro bancos para operar num ambiente local.
+- **Um PostgreSQL por serviço:** isolamento maior, mas três bancos para operar num ambiente local.
 
 ## Consequências
 

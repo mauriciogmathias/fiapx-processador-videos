@@ -1,6 +1,6 @@
 # ADR 0004 — Máquina de estados só para a frente e idempotência por serviço
 
-- **Status:** aceita em 14/12/2026
+- **Status:** aceita em 14/12/2026; revisada em 28/12/2026, com o nome do armazenamento atual
 - **Atende:** RF05, RF07, RL06, RL16
 
 ## Contexto
@@ -12,7 +12,7 @@ Com entrega "pelo menos uma vez" ([ADR 0003](0003-mensageria-sem-perda-de-pedido
 - O domínio do serviço de vídeos tem uma **máquina de estados** `RECEBIDO → PROCESSANDO → CONCLUIDO | ERRO` que só anda para a frente. `CONCLUIDO` e `ERRO` são finais. Ela aceita pular o `PROCESSANDO` quando esse evento chega depois do resultado. Os eventos levam o número da tentativa, e um evento atrasado é descartado.
 - **Idempotência por serviço:**
   - o serviço de vídeos ignora transições repetidas;
-  - o processador, se o zip daquele vídeo já existe no MinIO, só republica o resultado;
+  - o processador, se o zip daquele vídeo já existe no armazenamento, só republica o resultado;
   - o serviço de notificação registra as notificações enviadas e não envia de novo.
 - O identificador de cada vídeo é um **UUID v7**, no lugar do timestamp do projeto base.
 

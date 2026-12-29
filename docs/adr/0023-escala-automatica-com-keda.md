@@ -1,7 +1,7 @@
 # ADR 0023 — Escala automática do processador com KEDA
 
 - **Status:** aceita em 23/12/2026
-- **Atende:** RF04, RF05, RT02, RL11 (DP08)
+- **Atende:** RF04, RF05, RT02, RL11
 
 ## Contexto
 
