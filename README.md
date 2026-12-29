@@ -183,7 +183,7 @@ A tag `latest` é a última versão da `main`, e a `sha-<commit>` aponta sempre 
 
 ### Endereço da página nos e-mails
 
-Os links dos e-mails de senha nova e de vídeo pronto apontam para `http://localhost:8080`. Se a página estiver em outro endereço, acrescente `ENDERECO_PUBLICO` ao `.env`, por exemplo `ENDERECO_PUBLICO=https://fiapx.example`, e rode `docker compose up --detach autenticacao notificacao`. Como é opcional, ela fica fora do `.env.example`.
+Os links dos e-mails apontam para `http://localhost:8080`. Se a página estiver em outro endereço, acrescente `ENDERECO_PUBLICO` ao `.env`, por exemplo `ENDERECO_PUBLICO=https://fiapx.example`, e rode `docker compose up --detach autenticacao notificacao`. Como é opcional, ela fica fora do `.env.example`.
 
 ### E-mail por um servidor SMTP real
 
