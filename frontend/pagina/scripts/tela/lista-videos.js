@@ -70,7 +70,9 @@ export function removerItem(chave) {
   linhas.delete(chave);
   linha.remove();
   desenharMoldura();
-  const destino = vizinha?.querySelector('button') ?? document.querySelector('[data-acao="escolher-videos"]');
+  /* A linha, e nao o botao dela: um segundo Enter cancelaria tambem o video vizinho. */
+  if (vizinha) vizinha.tabIndex = -1;
+  const destino = vizinha ?? document.querySelector('[data-acao="escolher-videos"]');
   destino.focus({ preventScroll: true });
 }
 

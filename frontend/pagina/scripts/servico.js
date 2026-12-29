@@ -37,7 +37,8 @@ export class ErroServico extends Error {
   }
 }
 
-const lerSessao = () => JSON.parse(sessionStorage.getItem(CHAVE_SESSAO));
+/* Uma sessao que nao da para ler vale como nenhuma, e a pagina abre em Entrar. */
+const lerSessao = () => lerJson(sessionStorage.getItem(CHAVE_SESSAO));
 
 function guardarSessao(nomeUsuario, token) {
   sessionStorage.setItem(CHAVE_SESSAO, JSON.stringify({ nomeUsuario, token }));

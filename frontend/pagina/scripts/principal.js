@@ -6,7 +6,7 @@ import { abrirSeletor, iniciarAreaEnvio } from './tela/area-envio.js';
 import { estaOcupado, liberar, ocupar } from './tela/botoes.js';
 import { iniciarCampos } from './tela/campos.js';
 import { confirmarSaida, iniciarDialogos, pedirSenhaDeNovo } from './tela/dialogos.js';
-import { avisarEmEntrar, iniciarEntrada, limparEntradas } from './tela/entrada.js';
+import { avisarEmEntrar, esvaziarEntradas, iniciarEntrada, limparEntradas } from './tela/entrada.js';
 import {
   avisarFalha,
   desenharItem,
@@ -99,7 +99,7 @@ function encerrarSessao() {
   sessao = null;
   servico.sair();
   esvaziarLista();
-  limparEntradas();
+  esvaziarEntradas();
   mudarEndereco('#/entrar');
 }
 
@@ -179,10 +179,10 @@ iniciarAreaEnvio({
   },
 });
 document.querySelector('[data-acao="sair"]').addEventListener('click', sair);
-document.querySelectorAll('.formulario-caminhos a').forEach((caminho) => {
-  caminho.addEventListener('click', limparEntradas);
+window.addEventListener('hashchange', () => {
+  limparEntradas();
+  seguirEndereco();
 });
-window.addEventListener('hashchange', seguirEndereco);
 window.addEventListener('beforeunload', (evento) => {
   if (itens.quantidadeNaoEnviados()) evento.preventDefault();
 });

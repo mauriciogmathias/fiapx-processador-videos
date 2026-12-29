@@ -63,6 +63,11 @@ describe('comunicacao com a API', () => {
     assert.equal(servico.retomarSessao(), null);
   });
 
+  test('deve tratar como nenhuma a sessao guardada que nao da para ler', () => {
+    sessionStorage.setItem('fiapx.sessao', 'lixo');
+    assert.equal(servico.retomarSessao(), null);
+  });
+
   test('deve mandar o token ao listar os videos', async () => {
     await entrarCom('token-1');
     chamada.mock.mockImplementation(async () => responder(200, { videos: [{ id: '1' }] }));
