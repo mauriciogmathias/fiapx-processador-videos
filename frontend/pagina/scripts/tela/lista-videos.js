@@ -25,7 +25,7 @@ export function iniciarLista({ itens: itensDaPagina, aoAgir }) {
 }
 
 function desenharOrientacao() {
-  const pendentes = itens.enviosPendentes().length;
+  const pendentes = itens.quantidadeNaoEnviados();
   const livre = pendentes === 0 && itens.temVideoEmAndamento();
   orientacao.hidden = !pendentes && !livre;
   orientacao.classList.toggle('orientacao-livre', livre);

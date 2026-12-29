@@ -126,7 +126,7 @@ export async function listarVideos() {
 }
 
 /* XMLHttpRequest, porque fetch não informa o progresso do envio. */
-export function enviarVideo({ arquivo, aoAvancar, sinal }) {
+export function enviarVideo({ codigo, arquivo, aoAvancar, sinal }) {
   return new Promise((resolver, rejeitar) => {
     const formulario = new FormData();
     formulario.append('arquivo', arquivo);
@@ -134,12 +134,13 @@ export function enviarVideo({ arquivo, aoAvancar, sinal }) {
     const envio = new XMLHttpRequest();
     envio.open('POST', '/api/videos');
     envio.setRequestHeader('Authorization', `Bearer ${token}`);
+    envio.setRequestHeader('Codigo-Envio', codigo);
     /* O total enviado inclui o formulário em volta do arquivo. */
     envio.upload.addEventListener('progress', ({ loaded }) => aoAvancar(Math.min(loaded, arquivo.size)));
     envio.addEventListener('load', () => {
       const conteudo = lerJson(envio.responseText);
       if (envio.status === 202) resolver(conteudo);
-      else if (sessaoFoiTrocada(conteudo, token)) resolver(enviarVideo({ arquivo, aoAvancar, sinal }));
+      else if (sessaoFoiTrocada(conteudo, token)) resolver(enviarVideo({ codigo, arquivo, aoAvancar, sinal }));
       else rejeitar(traduzirErro(conteudo));
     });
     envio.addEventListener('error', () => rejeitar(new ErroServico('conexao')));

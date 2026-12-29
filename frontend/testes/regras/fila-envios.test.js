@@ -12,9 +12,9 @@ function criarServicoControlado() {
   const chamadas = [];
   return {
     chamadas,
-    enviarVideo({ arquivo, aoAvancar, sinal }) {
+    enviarVideo({ codigo, arquivo, aoAvancar, sinal }) {
       return new Promise((resolver, rejeitar) => {
-        chamadas.push({ nome: arquivo.name, aoAvancar, sinal, concluir: resolver, falhar: rejeitar });
+        chamadas.push({ codigo, nome: arquivo.name, aoAvancar, sinal, concluir: resolver, falhar: rejeitar });
         sinal.addEventListener('abort', () => rejeitar(sinal.reason));
       });
     },
@@ -167,11 +167,56 @@ describe('fila de envios', () => {
   test('deve segurar o resto da fila enquanto nao ha conexao', async () => {
     fila.acrescentar(['um.mp4', 'dois.mp4', 'tres.mp4'].map((nome) => criarArquivo(nome)));
     await falhar(0, criarFalha('conexao'));
-    assert.equal(itemDe('um.mp4').envio.motivo, textosPagina.conexaoCaiu);
+    assert.equal(itemDe('um.mp4').envio.motivo, textosPagina.continuaComConexao);
     assert.equal(itemDe('tres.mp4').envio.motivo, textosPagina.continuaComConexao);
     assert.equal(servico.chamadas.length, 2);
     fila.avisarConexao();
-    assert.equal(nomesEnviados().at(-1), 'tres.mp4');
+    assert.deepEqual(nomesEnviados(), ['um.mp4', 'dois.mp4', 'um.mp4']);
+  });
+
+  const derrubarConexao = async (indice) => {
+    await falhar(indice, criarFalha('conexao'));
+    fila.avisarConexao();
+  };
+
+  test('deve retomar sozinho, com o mesmo codigo, o envio que caiu', async () => {
+    fila.acrescentar([criarArquivo('aula.mp4')]);
+    await derrubarConexao(0);
+    const [primeira, segunda] = servico.chamadas;
+    assert.match(primeira.codigo, /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/);
+    assert.equal(segunda.codigo, primeira.codigo);
+    await concluir(1);
+    assert.equal(itemDe('aula.mp4').video.id, 'aula.mp4');
+  });
+
+  test('deve desistir na quarta queda e recomecar a contagem ao tentar de novo', async () => {
+    fila.acrescentar([criarArquivo('aula.mp4')]);
+    for (const indice of [0, 1, 2]) await derrubarConexao(indice);
+    assert.equal(servico.chamadas.length, 4);
+    await derrubarConexao(3);
+    assert.equal(itemDe('aula.mp4').envio.estado, 'conexao-caiu');
+    assert.equal(itemDe('aula.mp4').envio.motivo, textosPagina.conexaoCaiu);
+    assert.equal(itens.quantidadeNaoEnviados(), 1);
+    fila.tentarDeNovo(itemDe('aula.mp4'));
+    await derrubarConexao(4);
+    assert.equal(servico.chamadas.length, 6);
+  });
+
+  test('deve continuar, depois de entrar de novo, o envio que caiu com a sessao terminada', async () => {
+    fila.acrescentar(['um.mp4', 'dois.mp4'].map((nome) => criarArquivo(nome)));
+    await falhar(0, criarFalha('sessao'));
+    await falhar(1, criarFalha('conexao'));
+    assert.equal(itemDe('dois.mp4').envio.motivo, textosPagina.continuaAoEntrar);
+    fila.continuar();
+    assert.deepEqual(nomesEnviados().slice(2).sort(), ['dois.mp4', 'um.mp4']);
+  });
+
+  test('nao deve repetir o envio que a lista mostrou como recebido durante a espera', async () => {
+    fila.acrescentar([criarArquivo('aula.mp4')]);
+    await falhar(0, criarFalha('servidor'));
+    itens.juntarVideos([{ id: '1', codigoEnvio: servico.chamadas[0].codigo, recebidoEm: '2026-12-01', status: 'RECEBIDO' }]);
+    mock.timers.runAll();
+    assert.equal(servico.chamadas.length, 1);
   });
 
   test('deve parar a fila quando a sessao termina e continuar depois de entrar', async () => {
@@ -198,6 +243,23 @@ describe('fila de envios', () => {
     await falhar(0, criarFalha('conexao'));
     fila.pausar();
     assert.equal(itemDe('aula.mp4').envio.estado, 'aguardando-envio');
+  });
+
+  test('deve recomecar a contagem de quedas ao pausar', async () => {
+    fila.acrescentar([criarArquivo('aula.mp4')]);
+    for (const indice of [0, 1, 2, 3]) await derrubarConexao(indice);
+    fila.pausar();
+    fila.continuar();
+    await derrubarConexao(4);
+    assert.equal(servico.chamadas.length, 6);
+  });
+
+  test('deve manter a contagem de falhas quando o servidor cheio aparece no meio', async () => {
+    fila.acrescentar([criarArquivo('aula.mp4')]);
+    await falhar(0, criarFalha('servidor'));
+    mock.timers.runAll();
+    await falhar(1, criarFalha('cheio'));
+    assert.equal(itemDe('aula.mp4').envio.repeticoes, 1);
   });
 
   test('deve reenviar quando a pessoa pede para tentar de novo', async () => {

@@ -39,7 +39,7 @@ let buscando = false;
 const codigoDoLink = () => /^#\/nova-senha\/(.+)$/.exec(location.hash)?.[1];
 
 function seguirEndereco() {
-  if (codigoDoLink() && itens.enviosPendentes().length === 0) {
+  if (codigoDoLink() && itens.quantidadeNaoEnviados() === 0) {
     limparEntradas();
     mostrarTela('senha-nova');
     return;
@@ -62,7 +62,7 @@ async function atualizarLista() {
   if (!sessao || buscando || tratandoSessao) return;
   buscando = true;
   const sessaoDaBusca = sessao;
-  let repetir = false;
+  let falhou = false;
   try {
     const videos = await servico.listarVideos();
     if (sessao === sessaoDaBusca) receberVideos(videos);
@@ -72,12 +72,12 @@ async function atualizarLista() {
       void terminarSessao();
     } else {
       avisarFalha(erro.message);
-      repetir = true;
+      falhou = true;
     }
   } finally {
     buscando = false;
   }
-  if (sessao && (repetir || !itens.estaoCarregados() || itens.temVideoEmAndamento() || itens.enviosPendentes().length)) {
+  if (sessao && itens.precisamDeConsulta({ falhou, abaEscondida: document.hidden })) {
     clearTimeout(proximaAtualizacao);
     proximaAtualizacao = setTimeout(atualizarLista, INTERVALO_DA_LISTA);
   }
@@ -125,7 +125,7 @@ async function terminarSessao() {
 }
 
 async function sair() {
-  const quantidade = itens.enviosPendentes().length;
+  const quantidade = itens.quantidadeNaoEnviados();
   if (quantidade && !(await confirmarSaida(quantidade))) return;
   encerrarSessao();
 }
@@ -184,7 +184,7 @@ document.querySelectorAll('.formulario-caminhos a').forEach((caminho) => {
 });
 window.addEventListener('hashchange', seguirEndereco);
 window.addEventListener('beforeunload', (evento) => {
-  if (itens.enviosPendentes().length) evento.preventDefault();
+  if (itens.quantidadeNaoEnviados()) evento.preventDefault();
 });
 document.addEventListener('visibilitychange', () => {
   if (!document.hidden) void atualizarLista();
