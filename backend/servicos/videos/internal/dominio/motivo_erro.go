@@ -2,7 +2,7 @@ package dominio
 
 import "errors"
 
-// MotivoErro e o codigoMotivo dos eventos (docs/contratos/eventos.md). A mensagem mostrada ao
+// MotivoErro e o codigoMotivo dos eventos (docs/eventos.md). A mensagem mostrada ao
 // usuario sai daqui, nunca da saida do ffmpeg (RL16).
 type MotivoErro string
 

@@ -29,7 +29,7 @@ type ResultadoRetencao struct {
 	EventosOutboxApagados int64
 }
 
-// AplicarRetencao e a limpeza periodica (ADR 0013, fluxo 6 de docs/arquitetura/sequencias.md): uma
+// AplicarRetencao e a limpeza periodica (ADR 0013, fluxo 6 de docs/fluxos.md): uma
 // replica por vez apaga os arquivos vencidos, os originais que ficaram para tras, os objetos
 // orfaos e os eventos ja publicados da outbox. Os passos sao independentes: a falha de um nao
 // impede os outros, e o que falhar e tentado de novo no proximo ciclo.

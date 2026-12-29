@@ -1,5 +1,5 @@
 // Package apihttp expoe o cadastro, o login e a recuperacao de senha conforme
-// docs/contratos/openapi/autenticacao.yaml, alem da rota interna GET /saude.
+// docs/api-autenticacao.yaml, alem da rota interna GET /saude.
 package apihttp
 
 import (

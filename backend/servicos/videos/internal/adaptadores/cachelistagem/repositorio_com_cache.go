@@ -14,7 +14,7 @@ import (
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/servicos/videos/internal/dominio"
 )
 
-// Chaves de docs/contratos/modelo-de-dados.md: videos:listagem:<idUsuario>:versao guarda a versao
+// Chaves de docs/banco-de-dados.md: videos:listagem:<idUsuario>:versao guarda a versao
 // atual, e videos:listagem:<idUsuario>:<versao> guarda a listagem daquela versao.
 const (
 	prefixoChave = "videos:listagem:"

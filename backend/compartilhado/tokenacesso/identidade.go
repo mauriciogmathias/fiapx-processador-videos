@@ -1,5 +1,5 @@
 // Package tokenacesso emite e valida o token de acesso (JWT assinado com Ed25519) descrito
-// em docs/contratos/README.md e nos ADRs 0007, 0016 e 0019. O JWT e escrito a mao, com a
+// em docs/api.md e nos ADRs 0007, 0016 e 0019. O JWT e escrito a mao, com a
 // biblioteca padrao, para aceitar somente o algoritmo Ed25519.
 package tokenacesso
 

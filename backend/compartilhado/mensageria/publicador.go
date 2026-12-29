@@ -31,7 +31,7 @@ type Mensagem struct {
 }
 
 // Publicador so considera publicada a mensagem aceita pelo broker (accepted); released e
-// rejected sao falhas, e quem publica tenta de novo (docs/contratos/eventos.md).
+// rejected sao falhas, e quem publica tenta de novo (docs/eventos.md).
 type Publicador struct {
 	publicador *rabbitmqamqp.Publisher
 	exchange   string

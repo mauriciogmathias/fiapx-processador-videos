@@ -12,7 +12,7 @@ import (
 )
 
 // Resposta diz ao broker o que fazer com a mensagem, conforme a tabela de
-// docs/contratos/eventos.md.
+// docs/eventos.md.
 type Resposta int
 
 const (

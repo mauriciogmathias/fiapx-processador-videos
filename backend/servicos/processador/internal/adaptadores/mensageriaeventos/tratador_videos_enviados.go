@@ -1,5 +1,5 @@
 // Package mensageriaeventos liga o processador a fila: recebe o video.enviado, publica os eventos
-// de status e responde ao broker conforme a tabela de docs/contratos/eventos.md.
+// de status e responde ao broker conforme a tabela de docs/eventos.md.
 package mensageriaeventos
 
 import (

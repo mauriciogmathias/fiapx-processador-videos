@@ -1,5 +1,5 @@
 // Package apihttp expoe o envio, a listagem e o download dos videos conforme
-// docs/contratos/openapi/videos.yaml, alem da rota interna GET /saude. Toda rota exige o token,
+// docs/api-videos.yaml, alem da rota interna GET /saude. Toda rota exige o token,
 // menos as publicas listadas aqui.
 package apihttp
 

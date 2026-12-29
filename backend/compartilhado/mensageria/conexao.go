@@ -15,7 +15,7 @@ import (
 
 var ErroConexaoIndisponivel = errors.New("a conexao com o RabbitMQ nao esta aberta")
 
-// ExchangeEventos recebe todos os eventos (docs/contratos/eventos.md).
+// ExchangeEventos recebe todos os eventos (docs/eventos.md).
 const ExchangeEventos = "fiapx.eventos"
 
 // A reconexao dobra a espera a cada tentativa, ate o teto de 1 minuto do cliente: 30 tentativas

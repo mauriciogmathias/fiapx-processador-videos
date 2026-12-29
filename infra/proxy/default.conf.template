@@ -37,7 +37,7 @@ server {
     add_header X-Content-Type-Options nosniff always;
     add_header Cache-Control $politica_cache always;
 
-    # Os erros do proprio nginx usam o corpo de erro dos servicos (docs/contratos/README.md)
+    # Os erros do proprio nginx usam o corpo de erro dos servicos (docs/api.md)
     error_page 413 @muito_grande;
     error_page 429 @tentativas_demais;
 

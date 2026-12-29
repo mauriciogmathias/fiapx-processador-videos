@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Verifica a infraestrutura local subida pelo compose.yaml: isolamento do banco por servico
-# (ADR 0012), topologia do RabbitMQ igual ao contrato (docs/contratos/eventos.md), bucket e
+# (ADR 0012), topologia do RabbitMQ igual ao contrato (docs/eventos.md), bucket e
 # autenticacao do armazenamento, senha do Redis, SMTP de teste, coleta das metricas, painel do
 # Grafana, rastreamento e persistencia dos dados depois de recriar os containers (RF05). Roda localmente e no CI.
 # Atencao: recria os containers da infraestrutura (docker compose down e up, sem apagar volumes).
