@@ -187,12 +187,15 @@ services:
 
   # Sem porta publicada: consome a fila e atende so a saude e as metricas, dentro da rede do
   # compose. Se perder o RabbitMQ de vez, encerra e o restart o sobe de novo.
-  # Para mais replicas: docker compose up -d --scale processador=3
+  # Duas replicas, cada uma com um video por vez, para processar mais de um ao mesmo tempo (RF04). Para
+  # outra quantidade: docker compose up -d --scale processador=3
   processador:
     build:
       context: ./backend
       dockerfile: servicos/processador/Dockerfile
     image: fiapx/processador:local
+    deploy:
+      replicas: 2
     environment:
       ENDERECO_RASTREAMENTO: http://jaeger:4318
       ENDERECO_RABBITMQ: rabbitmq:5672
