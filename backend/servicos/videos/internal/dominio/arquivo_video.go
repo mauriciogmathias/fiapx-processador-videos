@@ -17,7 +17,9 @@ const TamanhoCabecalhoAssinatura = 16
 const TamanhoMaximoNomeArquivo = 255
 
 var (
-	ErroFormatoNaoAceito   = errors.New("formato de video nao aceito")
+	ErroFormatoNaoAceito = errors.New("formato de video nao aceito")
+	// ErroConteudoInesperado indica um arquivo vazio ou cujo conteudo nao e o da extensao.
+	ErroConteudoInesperado = errors.New("o conteudo do arquivo nao e o do formato informado")
 	ErroArquivoMuitoGrande = errors.New("arquivo acima do tamanho maximo")
 )
 
@@ -86,7 +88,7 @@ func ValidarAssinatura(extensao string, cabecalho []byte) error {
 			return nil
 		}
 	}
-	return ErroFormatoNaoAceito
+	return ErroConteudoInesperado
 }
 
 // ExtrairIdentificadorDaChaveVideo faz o caminho inverso de MontarChaveObjetoVideo, para a

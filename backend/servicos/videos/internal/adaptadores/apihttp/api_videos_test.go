@@ -275,6 +275,14 @@ func TestEnviarVideo(t *testing.T) {
 		conferirErro(t, executar(montarApi(&receptorTeste{}, &listadorTeste{}, 1), requisicao), http.StatusBadRequest, codigoCodigoEnvioInvalido)
 	})
 
+	t.Run("deve devolver as aspas do nome, que o navegador manda como %22, sem mexer no resto", func(t *testing.T) {
+		receptor := &receptorTeste{}
+		executar(montarApi(receptor, &listadorTeste{}, 1), montarEnvio(t, parteFormulario{campo: campoArquivo, nomeArquivo: "férias %22duplas%22 50%2e.mp4", conteudo: conteudoVideoTeste}))
+		if receptor.pedidoRecebido.NomeArquivo != `férias "duplas" 50%2e.mp4` {
+			t.Fatalf("nome inesperado: %q", receptor.pedidoRecebido.NomeArquivo)
+		}
+	})
+
 	casosArquivoAusente := []struct {
 		nome       string
 		requisicao func(t *testing.T) *http.Request
@@ -311,6 +319,8 @@ func TestEnviarVideo(t *testing.T) {
 	}{
 		{"deve responder 415 ao formato nao aceito", dominio.ErroFormatoNaoAceito, http.StatusUnsupportedMediaType, codigoFormatoNaoAceito,
 			"Envie um vídeo .mp4, .avi, .mov, .mkv, .wmv, .flv ou .webm."},
+		{"deve responder 415, com outro texto, ao arquivo vazio ou que nao e um video", dominio.ErroConteudoInesperado, http.StatusUnsupportedMediaType, codigoFormatoNaoAceito,
+			"O arquivo está vazio, danificado ou não é um vídeo do formato indicado no nome."},
 		{"deve responder 413 ao arquivo acima do limite", dominio.ErroArquivoMuitoGrande, http.StatusRequestEntityTooLarge, codigoArquivoMuitoGrande,
 			"O vídeo excede o limite de 2 MB."},
 		{"deve responder 500 sem detalhes a uma falha de infraestrutura", errors.New("banco fora do ar"), http.StatusInternalServerError, respostahttp.CodigoErroInterno,

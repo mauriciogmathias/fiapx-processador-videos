@@ -144,8 +144,8 @@ func TestReceberVideo(t *testing.T) {
 		erroEsperado error
 	}{
 		{"deve recusar extensao nao aceita sem gravar nada", "documento.pdf", conteudoMp4ComTamanho(40), dominio.ErroFormatoNaoAceito},
-		{"deve recusar arquivo cujo conteudo nao e o da extensao", "aula.mp4", []byte("%PDF-1.7 documento renomeado"), dominio.ErroFormatoNaoAceito},
-		{"deve recusar arquivo vazio", "aula.mp4", nil, dominio.ErroFormatoNaoAceito},
+		{"deve recusar arquivo cujo conteudo nao e o da extensao", "aula.mp4", []byte("%PDF-1.7 documento renomeado"), dominio.ErroConteudoInesperado},
+		{"deve recusar arquivo vazio", "aula.mp4", nil, dominio.ErroConteudoInesperado},
 	}
 	for _, caso := range casosRecusados {
 		t.Run(caso.nome, func(t *testing.T) {
@@ -191,7 +191,7 @@ func TestReceberVideo(t *testing.T) {
 	t.Run("deve falhar quando a leitura do inicio do arquivo falha", func(t *testing.T) {
 		cenario := novoCenarioEnvio()
 		_, erro := cenario.enviar("aula.mp4", leitorComFalha{})
-		if erro == nil || errors.Is(erro, dominio.ErroFormatoNaoAceito) || cenario.armazenamento.chamadasGravacao != 0 {
+		if erro == nil || errors.Is(erro, dominio.ErroConteudoInesperado) || cenario.armazenamento.chamadasGravacao != 0 {
 			t.Fatalf("esperava a falha de leitura, recebeu %v", erro)
 		}
 	})

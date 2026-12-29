@@ -15,10 +15,11 @@ const (
 
 var ErroMotivoDesconhecido = errors.New("motivo de erro desconhecido")
 
+// A duracao e a DURACAO_MAXIMA_VIDEO padrao do processador: mudou la, mude aqui.
 var mensagensMotivos = map[MotivoErro]string{
 	MotivoVideoIlegivel:       "O arquivo enviado não pôde ser lido como vídeo.",
 	MotivoFormatoNaoPermitido: "O formato real do arquivo não é um dos formatos de vídeo aceitos.",
-	MotivoDuracaoExcedida:     "O vídeo passa da duração máxima permitida.",
+	MotivoDuracaoExcedida:     "O vídeo passa do limite de 10 minutos.",
 	MotivoFalhaProcessamento:  "Não foi possível processar o vídeo. Tente enviá-lo de novo.",
 }
 

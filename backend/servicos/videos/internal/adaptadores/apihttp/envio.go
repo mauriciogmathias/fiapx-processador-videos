@@ -6,6 +6,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"strconv"
+	"strings"
 	"uuid"
 
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/rastreamento"
@@ -28,6 +29,7 @@ const (
 	mensagemArquivoAusente      = "Selecione um vídeo para enviar."
 	codigoArquivoMuitoGrande    = "ARQUIVO_MUITO_GRANDE"
 	codigoFormatoNaoAceito      = "FORMATO_NAO_ACEITO"
+	mensagemConteudoInesperado  = "O arquivo está vazio, danificado ou não é um vídeo do formato indicado no nome."
 	codigoCodigoEnvioInvalido   = "CODIGO_ENVIO_INVALIDO"
 	mensagemCodigoEnvioInvalido = "O código do envio é inválido."
 	codigoServicoSaturado       = "SERVICO_SATURADO"
@@ -60,7 +62,7 @@ func (api *ApiVideos) enviar(escritorResposta http.ResponseWriter, requisicao *h
 	video, erro := api.casosDeUso.ReceberVideo.Executar(requisicao.Context(), casosdeuso.PedidoEnvio{
 		Dono:        lerDono(requisicao),
 		CodigoEnvio: codigoEnvio,
-		NomeArquivo: parteArquivo.FileName(),
+		NomeArquivo: lerNomeArquivo(parteArquivo),
 		Conteudo:    parteArquivo,
 	})
 	if erro != nil {
@@ -77,6 +79,12 @@ func lerCodigoEnvio(requisicao *http.Request) (uuid.UUID, error) {
 		return uuid.UUID{}, nil
 	}
 	return uuid.Parse(codigo)
+}
+
+// lerNomeArquivo desfaz a troca das aspas por %22 que todo navegador faz no formulario. O resto do nome
+// vem como e: um arquivo chamado "50%2e.mp4" nao pode mudar.
+func lerNomeArquivo(parteArquivo *multipart.Part) string {
+	return strings.ReplaceAll(parteArquivo.FileName(), "%22", `"`)
 }
 
 func (api *ApiVideos) ocuparVagaEnvio() bool {
@@ -118,6 +126,8 @@ func (api *ApiVideos) escreverErroEnvio(escritorResposta http.ResponseWriter, re
 			fmt.Sprintf("O vídeo excede o limite de %d MB.", api.configuracao.TamanhoMaximoVideoBytes/bytesPorMegabyte))
 	case errors.Is(erro, dominio.ErroFormatoNaoAceito):
 		api.escritor.EscreverErro(escritorResposta, http.StatusUnsupportedMediaType, codigoFormatoNaoAceito, mensagemFormatoNaoAceito)
+	case errors.Is(erro, dominio.ErroConteudoInesperado):
+		api.escritor.EscreverErro(escritorResposta, http.StatusUnsupportedMediaType, codigoFormatoNaoAceito, mensagemConteudoInesperado)
 	case errors.Is(erro, erroArquivoAusente):
 		api.escritor.EscreverErro(escritorResposta, http.StatusBadRequest, codigoArquivoAusente, mensagemArquivoAusente)
 	default:
