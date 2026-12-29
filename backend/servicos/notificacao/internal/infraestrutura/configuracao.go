@@ -27,7 +27,7 @@ type Configuracao struct {
 	PortaHttp  string
 	// EnderecoRastreamento vazio desliga o rastreamento.
 	EnderecoRastreamento string
-	// EnderecoPublico e o da pagina, usado no link do aviso de video pronto (RL19).
+	// EnderecoPublico e o da pagina, usado no link dos avisos de video (RF08, RL19).
 	EnderecoPublico string
 }
 

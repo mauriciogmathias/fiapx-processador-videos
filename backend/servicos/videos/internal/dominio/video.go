@@ -20,6 +20,8 @@ const (
 
 var (
 	ErroVideoNaoEncontrado = errors.New("video nao encontrado")
+	// ErroEnvioRepetido indica que o usuario ja tem um video com o mesmo codigo de envio.
+	ErroEnvioRepetido = errors.New("envio repetido")
 	// ErroResultadoInvalido indica um evento de conclusao sem o zip ou sem frames.
 	ErroResultadoInvalido = errors.New("resultado do processamento invalido")
 )
@@ -33,8 +35,10 @@ type Dono struct {
 }
 
 type Video struct {
-	Identificador    uuid.UUID
-	Dono             Dono
+	Identificador uuid.UUID
+	Dono          Dono
+	// CodigoEnvio vem de quem envia e e o mesmo quando o envio e repetido; zerado se nao veio.
+	CodigoEnvio      uuid.UUID
 	NomeArquivo      string
 	TamanhoBytes     int64
 	ChaveObjetoVideo string

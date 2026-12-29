@@ -51,7 +51,7 @@ func montarCenario() (*EnviarNotificacao, *registroEmMemoria, *enviadorTeste) {
 
 func montarNotificacao() dominio.NotificacaoVideo {
 	return dominio.NotificacaoVideo{
-		IdentificadorVideo: uuid.NewV7(), EmailDestinatario: "maria@exemplo.com", NomeUsuario: "maria", NomeArquivo: "aula.mp4", Status: dominio.StatusErro, MensagemErro: "falhou",
+		IdentificadorVideo: uuid.NewV7(), EmailDestinatario: "maria@exemplo.com", NomeUsuario: "maria", NomeArquivo: "aula.mp4", Status: dominio.StatusErro, MensagemErro: "falhou", LinkPagina: "http://localhost:8080/#/videos",
 	}
 }
 

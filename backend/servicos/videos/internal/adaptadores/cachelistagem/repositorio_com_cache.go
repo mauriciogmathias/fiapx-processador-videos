@@ -143,6 +143,10 @@ func (repositorioComCache *RepositorioComCache) BuscarPorIdentificador(contexto 
 	return repositorioComCache.repositorio.BuscarPorIdentificador(contexto, identificadorVideo)
 }
 
+func (repositorioComCache *RepositorioComCache) BuscarPorCodigoEnvio(contexto context.Context, identificadorUsuario uuid.UUID, codigoEnvio uuid.UUID) (dominio.Video, error) {
+	return repositorioComCache.repositorio.BuscarPorCodigoEnvio(contexto, identificadorUsuario, codigoEnvio)
+}
+
 // invalidar nao falha a gravacao, que ja foi confirmada no banco: sem o Redis, a listagem antiga
 // vale no maximo ate o fim da validade. A chave da versao nao expira: e um numero por usuario, e
 // o Redis nao grava em disco.

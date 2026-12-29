@@ -28,7 +28,7 @@ type NotificacaoVideo struct {
 	// QuantidadeFrames e DisponivelAte so existem em CONCLUIDO.
 	QuantidadeFrames int
 	DisponivelAte    time.Time
-	// LinkPagina leva a lista de videos, onde fica o botao de baixar; so o aviso de CONCLUIDO o mostra.
+	// LinkPagina leva a pagina de videos, onde a pessoa baixa o zip ou envia outro video.
 	LinkPagina string
 	// MensagemErro so existe em ERRO.
 	MensagemErro string
@@ -39,8 +39,8 @@ func (notificacao NotificacaoVideo) Validar() error {
 	if notificacao.IdentificadorVideo == uuid.Nil() {
 		return fmt.Errorf("%w: sem o video", ErroNotificacaoInvalida)
 	}
-	if notificacao.NomeUsuario == "" || notificacao.NomeArquivo == "" {
-		return fmt.Errorf("%w: nome do usuario e nome do arquivo sao obrigatorios", ErroNotificacaoInvalida)
+	if notificacao.NomeUsuario == "" || notificacao.NomeArquivo == "" || notificacao.LinkPagina == "" {
+		return fmt.Errorf("%w: nome do usuario, nome do arquivo e link da pagina sao obrigatorios", ErroNotificacaoInvalida)
 	}
 	if erro := notificacao.validarResultado(); erro != nil {
 		return erro
@@ -51,8 +51,8 @@ func (notificacao NotificacaoVideo) Validar() error {
 func (notificacao NotificacaoVideo) validarResultado() error {
 	switch notificacao.Status {
 	case StatusConcluido:
-		if notificacao.QuantidadeFrames <= 0 || notificacao.DisponivelAte.IsZero() || notificacao.LinkPagina == "" {
-			return fmt.Errorf("%w: quantidade de frames, prazo e link da pagina sao obrigatorios em %s", ErroNotificacaoInvalida, StatusConcluido)
+		if notificacao.QuantidadeFrames <= 0 || notificacao.DisponivelAte.IsZero() {
+			return fmt.Errorf("%w: quantidade de frames e prazo sao obrigatorios em %s", ErroNotificacaoInvalida, StatusConcluido)
 		}
 	case StatusErro:
 		if notificacao.MensagemErro == "" {
@@ -91,5 +91,8 @@ Ele fica disponível até %s.`,
 	}
 	return fmt.Sprintf(`Não foi possível processar o vídeo "%s".
 
-Motivo: %s`, notificacao.NomeArquivo, notificacao.MensagemErro)
+Motivo: %s
+
+Para enviar outro vídeo, acesse:
+%s`, notificacao.NomeArquivo, notificacao.MensagemErro, notificacao.LinkPagina)
 }

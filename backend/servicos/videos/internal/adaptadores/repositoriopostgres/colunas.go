@@ -21,13 +21,15 @@ func escanearVideo(linha leitorLinha) (dominio.Video, error) {
 		identificadorTexto, identificadorUsuario string
 		status                                   string
 		chaveObjetoZip, codigoMotivoErro         sql.NullString
+		codigoEnvio                              sql.NullString
 		quantidadeFrames                         sql.NullInt64
 		finalizadoEm, videoOriginalApagadoEm     sql.NullTime
 		arquivosExpiradosEm                      sql.NullTime
 	)
 	erro := linha.Scan(&identificadorTexto, &identificadorUsuario, &video.Dono.NomeUsuario, &video.Dono.Email, &video.NomeArquivo,
 		&video.TamanhoBytes, &video.ChaveObjetoVideo, &chaveObjetoZip, &status, &quantidadeFrames, &codigoMotivoErro,
-		&video.RecebidoEm, &video.AtualizadoEm, &finalizadoEm, &videoOriginalApagadoEm, &arquivosExpiradosEm)
+		&video.RecebidoEm, &video.AtualizadoEm, &finalizadoEm, &videoOriginalApagadoEm, &arquivosExpiradosEm,
+		&codigoEnvio)
 	if erro != nil {
 		return dominio.Video{}, fmt.Errorf("ler video: %w", erro)
 	}
@@ -36,6 +38,11 @@ func escanearVideo(linha leitorLinha) (dominio.Video, error) {
 	}
 	if video.Dono.IdentificadorUsuario, erro = uuid.Parse(identificadorUsuario); erro != nil {
 		return dominio.Video{}, fmt.Errorf("ler identificador do usuario: %w", erro)
+	}
+	if codigoEnvio.Valid {
+		if video.CodigoEnvio, erro = uuid.Parse(codigoEnvio.String); erro != nil {
+			return dominio.Video{}, fmt.Errorf("ler codigo do envio: %w", erro)
+		}
 	}
 	video.Status = dominio.Status(status)
 	video.ChaveObjetoZip = chaveObjetoZip.String
@@ -58,6 +65,10 @@ func dataOuZero(data sql.NullTime) time.Time {
 
 func textoOuNulo(texto string) sql.NullString {
 	return sql.NullString{String: texto, Valid: texto != ""}
+}
+
+func identificadorOuNulo(identificador uuid.UUID) sql.NullString {
+	return sql.NullString{String: identificador.String(), Valid: identificador != uuid.UUID{}}
 }
 
 func inteiroOuNulo(inteiro int) sql.NullInt64 {

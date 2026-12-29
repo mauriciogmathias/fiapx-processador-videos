@@ -24,6 +24,12 @@ export function limparEntradas() {
   document.querySelectorAll('[data-regiao-aviso]').forEach(limparAviso);
 }
 
+/* Ao sair, nada do que foi digitado fica para a proxima pessoa. */
+export function esvaziarEntradas() {
+  document.querySelectorAll('form[data-tela]').forEach((formulario) => formulario.reset());
+  limparEntradas();
+}
+
 function aoEnviar(tela, textoOcupado, funcao) {
   const formulario = formularioDe(tela);
   const botao = formulario.querySelector('[type="submit"]');
@@ -45,7 +51,8 @@ export function iniciarEntrada({ servico, aoEntrar, aoTrocarSenha, codigoDoLink 
   const nome = campo('entrar-nome');
   const senha = campo('entrar-senha');
   aoEnviar('entrar', 'Entrando…', async (ocuparBotao) => {
-    const nomeUsuario = nome.value.trim();
+    /* Todo nome de usuario e minusculo, e o teclado do celular comeca com maiuscula. */
+    const nomeUsuario = nome.value.trim().toLowerCase();
     const temErro = mostrarErros([
       [nome, conferirPreenchido(nomeUsuario, textosConferencia.nomeVazio)],
       [senha, conferirPreenchido(senha.value, textosConferencia.senhaVazia)],

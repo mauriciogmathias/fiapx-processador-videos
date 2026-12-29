@@ -61,8 +61,27 @@ describe('itens da lista', () => {
   });
 
   test('nao deve repetir o video que o servidor lista antes de responder ao envio', () => {
+    itens.acrescentarNoTopo([criarEnvio('codigo', 'enviando')]);
+    const { atualizados, acrescentados } = itens.juntarVideos([criarVideo('video', '2026-12-01', { codigoEnvio: 'codigo' })]);
+    assert.deepEqual([atualizados, acrescentados], [[], []]);
+    assert.equal(itens.buscar('codigo').envio.estado, 'enviando');
+  });
+
+  test('deve trocar pelo video o envio que chegou ao servidor sem a pagina receber a resposta', () => {
+    for (const estado of ['aguardando-envio', 'conexao-caiu']) {
+      itens.esvaziar();
+      itens.acrescentarNoTopo([criarEnvio('codigo', estado)]);
+      const item = itens.buscar('codigo');
+      const { atualizados, acrescentados } = itens.juntarVideos([criarVideo('video', '2026-12-01', { codigoEnvio: 'codigo' })]);
+      assert.deepEqual([atualizados, acrescentados], [[item], []], estado);
+      assert.equal(item.envio, undefined);
+      assert.equal(item.video.id, 'video');
+    }
+  });
+
+  test('deve mostrar os dois videos quando ha outro com o mesmo nome e tamanho', () => {
     itens.acrescentarNoTopo([criarEnvio('aula', 'enviando')]);
-    assert.deepEqual(itens.juntarVideos([criarVideo('aula', '2026-12-01')]).acrescentados, []);
+    assert.equal(itens.juntarVideos([criarVideo('aula', '2026-12-01', { codigoEnvio: 'outro' })]).acrescentados.length, 1);
   });
 
   test('deve reconhecer os envios pendentes, os que falharam e os videos em andamento', () => {
@@ -72,12 +91,30 @@ describe('itens da lista', () => {
     const chaves = (lista) => lista.map(({ chave }) => chave);
     assert.deepEqual(chaves(itens.enviosPendentes()), ['aguardando-envio', 'enviando']);
     assert.deepEqual(chaves(itens.enviosQueFalharam()), ['conexao-caiu']);
+    assert.equal(itens.quantidadeNaoEnviados(), 3);
     assert.equal(itens.temVideoEmAndamento(), false);
     const andamentos = { RECEBIDO: true, PROCESSANDO: true, CONCLUIDO: false, ERRO: false };
     for (const [status, emAndamento] of Object.entries(andamentos)) {
       itens.juntarVideos([criarVideo('video', '2026-12-01', { status })]);
       assert.equal(itens.temVideoEmAndamento(), emAndamento, status);
     }
+  });
+
+  test('deve consultar a lista so enquanto algo pode mudar', () => {
+    const precisa = (mudancas) => itens.precisamDeConsulta({ falhou: false, abaEscondida: false, ...mudancas });
+    assert.equal(precisa(), true, 'antes da primeira resposta');
+    itens.juntarVideos([criarVideo('video', '2026-12-01', { status: 'CONCLUIDO' })]);
+    assert.equal(precisa(), false, 'com tudo concluido');
+    assert.equal(precisa({ falhou: true }), true, 'depois de uma falha');
+    itens.juntarVideos([criarVideo('outro', '2026-12-02')]);
+    assert.equal(precisa(), true, 'com video em andamento');
+  });
+
+  test('deve consultar com a aba escondida so quando ha envio pendente', () => {
+    itens.juntarVideos([criarVideo('video', '2026-12-01')]);
+    assert.equal(itens.precisamDeConsulta({ falhou: true, abaEscondida: true }), false);
+    itens.acrescentarNoTopo([criarEnvio('codigo', 'aguardando-envio')]);
+    assert.equal(itens.precisamDeConsulta({ falhou: false, abaEscondida: true }), true);
   });
 
   test('deve remover um item e esvaziar a lista', () => {

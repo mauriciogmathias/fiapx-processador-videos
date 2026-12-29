@@ -86,8 +86,8 @@ func TestValidarAssinatura(t *testing.T) {
 	}
 	for _, caso := range casosRecusados {
 		t.Run(caso.nome, func(t *testing.T) {
-			if erro := ValidarAssinatura(caso.extensao, caso.cabecalho); !errors.Is(erro, ErroFormatoNaoAceito) {
-				t.Fatalf("esperava ErroFormatoNaoAceito, recebeu %v", erro)
+			if erro := ValidarAssinatura(caso.extensao, caso.cabecalho); !errors.Is(erro, ErroConteudoInesperado) {
+				t.Fatalf("esperava ErroConteudoInesperado, recebeu %v", erro)
 			}
 		})
 	}
