@@ -13,6 +13,14 @@ variavel_existe_no_env() {
     [ -e "$arquivo_env" ] && grep -q "^$variavel_procurada=" "$arquivo_env"
 }
 
+# Conferido antes de escrever: uma falha no meio deixaria o .env com segredos vazios.
+exigir_openssl() {
+    if ! command -v openssl >/dev/null 2>&1; then
+        echo "Instale o openssl para gerar os segredos do .env." >&2
+        exit 1
+    fi
+}
+
 # O LibreSSL do macOS nao gera chaves Ed25519; por isso o par vem de um programa em Go.
 gerar_par_chaves_token() {
     if ! command -v go >/dev/null 2>&1; then
@@ -107,6 +115,7 @@ acrescentar_variaveis_ausentes() {
 }
 
 umask 077
+exigir_openssl
 recusar_variaveis_vazias
 preparar_chaves_token
 if [ -e "$arquivo_env" ]; then
