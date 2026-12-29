@@ -1,3 +1,7 @@
+<kbd>[⬅ Voltar ao README](../../README.md)</kbd>
+
+[Requisitos](../requisitos.md) · [Arquitetura](../arquitetura.md) · [Fluxos](../fluxos.md) · [API](../api.md) · [Eventos](../eventos.md) · [Banco de dados](../banco-de-dados.md) · [Decisões](README.md)
+
 # ADR 0015 — Docker Compose e Kubernetes local com kind
 
 - **Status:** aceita em 14/12/2026; revisada em 23/12/2026, com o fluxo de publicação das imagens e os manifestos do Kubernetes
@@ -24,3 +28,7 @@ O PDF recomenda "Docker + Kubernetes ou Docker Compose" e pede um vídeo mostran
 - Custo zero, e o avaliador reproduz tudo localmente.
 - Duas formas de executar para manter em sincronia: o Compose e os manifestos do Kubernetes. Os arquivos de banco, fila e monitoramento são os mesmos nos dois; só a definição dos containers se repete. O CI sobe as duas a cada mudança no código, na página ou na infraestrutura e, no cluster, confere também a escala automática.
 - O ingress-nginx não é usado ([ADR 0008](0008-nginx-como-proxy-reverso.md)).
+
+---
+
+<kbd>[⬅ Todas as decisões](README.md)</kbd> <kbd>[⬅ Voltar ao README](../../README.md)</kbd>

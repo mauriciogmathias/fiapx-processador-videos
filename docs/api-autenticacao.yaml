@@ -225,7 +225,7 @@ components:
       properties:
         token:
           type: string
-          description: JWT assinado com Ed25519. Formato das claims em docs/contratos/README.md.
+          description: JWT assinado com Ed25519. Formato das claims em docs/api.md.
         tipo:
           type: string
           const: Bearer

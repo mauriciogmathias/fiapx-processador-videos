@@ -1,3 +1,7 @@
+<kbd>[⬅ Voltar ao README](../../README.md)</kbd>
+
+[Requisitos](../requisitos.md) · [Arquitetura](../arquitetura.md) · [Fluxos](../fluxos.md) · [API](../api.md) · [Eventos](../eventos.md) · [Banco de dados](../banco-de-dados.md) · [Decisões](README.md)
+
 # ADR 0007 — Token JWT assinado com Ed25519
 
 - **Status:** aceita em 14/12/2026; revisada em 28/12/2026, com o identificador `Ed25519`
@@ -28,3 +32,7 @@ Token JWT assinado com **Ed25519** (`crypto/ed25519`, biblioteca padrão):
 - Um serviço comprometido não consegue se passar por outro usuário.
 - Protege contra o ataque de troca de algoritmo e contra `alg: none`.
 - O token não pode ser revogado antes de expirar: "sair" só descarta o token no navegador.
+
+---
+
+<kbd>[⬅ Todas as decisões](README.md)</kbd> <kbd>[⬅ Voltar ao README](../../README.md)</kbd>

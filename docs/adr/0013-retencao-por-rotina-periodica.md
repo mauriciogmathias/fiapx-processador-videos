@@ -1,3 +1,7 @@
+<kbd>[⬅ Voltar ao README](../../README.md)</kbd>
+
+[Requisitos](../requisitos.md) · [Arquitetura](../arquitetura.md) · [Fluxos](../fluxos.md) · [API](../api.md) · [Eventos](../eventos.md) · [Banco de dados](../banco-de-dados.md) · [Decisões](README.md)
+
 # ADR 0013 — Retenção por rotina periódica
 
 - **Status:** aceita em 14/12/2026; revisada em 28/12/2026, com o nome do armazenamento atual
@@ -26,3 +30,7 @@ O status continua `CONCLUIDO` ou `ERRO`; o download de um zip expirado responde 
 - O banco e o armazenamento ficam coerentes.
 - O ciclo de vida do status (RL06) não muda.
 - Falhas pontuais ao apagar arquivos são corrigidas no ciclo seguinte.
+
+---
+
+<kbd>[⬅ Todas as decisões](README.md)</kbd> <kbd>[⬅ Voltar ao README](../../README.md)</kbd>

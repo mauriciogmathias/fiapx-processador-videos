@@ -1,3 +1,7 @@
+<kbd>[⬅ Voltar ao README](../../README.md)</kbd>
+
+[Requisitos](../requisitos.md) · [Arquitetura](../arquitetura.md) · [Fluxos](../fluxos.md) · [API](../api.md) · [Eventos](../eventos.md) · [Banco de dados](../banco-de-dados.md) · [Decisões](README.md)
+
 # ADR 0002 — Interface web em HTML, CSS e JavaScript puros
 
 - **Status:** aceita em 14/12/2026; revisada em 23/12/2026, com o visual da FIAP e da POSTECH, a fonte Montserrat e as regras separadas da tela e testadas
@@ -23,3 +27,7 @@ Uma página web simples, em HTML, CSS e JavaScript puros (módulos ES), servida 
 - A fonte dos sites da FIAP (Gotham) é paga. No lugar dela vai a Montserrat, de licença livre (SIL OFL 1.1), guardada em `frontend/pagina/fontes/` para a página não depender de outro servidor. Os desenhos da página são próprios.
 - As regras da página ficam separadas do desenho da tela (`frontend/pagina/scripts/regras/` e `tela/`), e são testadas com o executor de testes do Node, sem instalar pacotes. O Node só roda os testes; a página não depende dele.
 - Componentes reutilizáveis precisam ser organizados à mão, pelo design system.
+
+---
+
+<kbd>[⬅ Todas as decisões](README.md)</kbd> <kbd>[⬅ Voltar ao README](../../README.md)</kbd>

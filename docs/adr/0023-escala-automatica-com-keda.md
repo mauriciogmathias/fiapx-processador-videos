@@ -1,3 +1,7 @@
+<kbd>[⬅ Voltar ao README](../../README.md)</kbd>
+
+[Requisitos](../requisitos.md) · [Arquitetura](../arquitetura.md) · [Fluxos](../fluxos.md) · [API](../api.md) · [Eventos](../eventos.md) · [Banco de dados](../banco-de-dados.md) · [Decisões](README.md)
+
 # ADR 0023 — Escala automática do processador com KEDA
 
 - **Status:** aceita em 23/12/2026
@@ -28,3 +32,7 @@ O processador é a parte pesada do sistema: cada réplica trata um vídeo por ve
 - Se o KEDA ou a API de gestão pararem, as réplicas ficam como estão e os vídeos seguem sendo processados.
 - A versão do Kubernetes precisa ficar na faixa testada pelo KEDA: a 2.21 vai da 1.34 à 1.36.
 - Medido em 23/12/2026 com o `infra/testes/verificar_escala.sh`: com 6 vídeos de 3 min enviados juntos, o processador foi de 1 direto para 3 réplicas entre 11 e 26 s, e voltou a 1 cerca de 1 min depois do último vídeo. Uma réplica desligada no meio de um vídeo de 434 MB terminou o trabalho na primeira tentativa.
+
+---
+
+<kbd>[⬅ Todas as decisões](README.md)</kbd> <kbd>[⬅ Voltar ao README](../../README.md)</kbd>

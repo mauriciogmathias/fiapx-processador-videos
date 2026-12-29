@@ -1,3 +1,7 @@
+<kbd>[⬅ Voltar ao README](../../README.md)</kbd>
+
+[Requisitos](../requisitos.md) · [Arquitetura](../arquitetura.md) · [Fluxos](../fluxos.md) · [API](../api.md) · [Eventos](../eventos.md) · [Banco de dados](../banco-de-dados.md) · [Decisões](README.md)
+
 # ADR 0020 — Recuperação de senha por link no e-mail
 
 - **Status:** aceita em 22/12/2026
@@ -31,3 +35,7 @@ O acesso é protegido por usuário e senha (RF06). Quem esquece a senha perde o 
 - A fila guarda o link até a notificação consumir o pedido. Se todas as tentativas de envio falharem, ele fica em `inspecao.mensagens-mortas` e vence poucos minutos depois. A validade é maior que os cerca de 27 minutos de novas tentativas, para um e-mail atrasado ainda chegar com o link valendo. Se o servidor SMTP travar em vez de recusar, a duração das tentativas se soma às esperas, e a última pode sair com o link já vencido: a pessoa pede outro.
 - **Limitações aceitas:** o e-mail do cadastro não é verificado, então quem digitou o endereço de outra pessoa dá a ela o poder de trocar a senha; uma sessão já aberta continua valendo até o token expirar (60 minutos); com conta, a resposta demora um pouco mais, o que ainda permite descobrir pelo tempo se o e-mail tem cadastro (o cadastro também informa isso, com `EMAIL_EM_USO`); pelo mesmo motivo, foi aceito que, com a fila fora do ar, o e-mail com conta receba `503` e o sem conta, `202`.
 - As duas rotas dividem com o login o limite de tentativas por IP do nginx (RL18).
+
+---
+
+<kbd>[⬅ Todas as decisões](README.md)</kbd> <kbd>[⬅ Voltar ao README](../../README.md)</kbd>

@@ -1,3 +1,7 @@
+<kbd>[⬅ Voltar ao README](../../README.md)</kbd>
+
+[Requisitos](../requisitos.md) · [Arquitetura](../arquitetura.md) · [Fluxos](../fluxos.md) · [API](../api.md) · [Eventos](../eventos.md) · [Banco de dados](../banco-de-dados.md) · [Decisões](README.md)
+
 # ADR 0021 — Métricas com Prometheus e Grafana
 
 - **Status:** aceita em 23/12/2026
@@ -31,3 +35,7 @@ O enunciado sugere o monitoramento com Prometheus e Grafana. Sem ele, só os log
 - Os contadores em memória recomeçam do zero quando o serviço reinicia. As consultas com `rate` e `increase` já levam isso em conta.
 - Não há alertas automáticos: o painel precisa ser olhado.
 - **Limitação aceita:** o Prometheus não pede senha. A porta dele só atende esta máquina, e as métricas não têm dados pessoais.
+
+---
+
+<kbd>[⬅ Todas as decisões](README.md)</kbd> <kbd>[⬅ Voltar ao README](../../README.md)</kbd>

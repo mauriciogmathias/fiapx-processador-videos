@@ -1,3 +1,7 @@
+<kbd>[⬅ Voltar ao README](../../README.md)</kbd>
+
+[Requisitos](../requisitos.md) · [Arquitetura](../arquitetura.md) · [Fluxos](../fluxos.md) · [API](../api.md) · [Eventos](../eventos.md) · [Banco de dados](../banco-de-dados.md) · [Decisões](README.md)
+
 # ADR 0012 — Banco por serviço e migrações em SQL puro
 
 - **Status:** aceita em 14/12/2026
@@ -24,3 +28,7 @@ Microsserviços não devem compartilhar tabelas. O PDF pede o script de criaçã
 - A regra "serviços não acessam o banco uns dos outros" passa a ser garantida pelo banco, não só por convenção.
 - Os arquivos SQL formam o entregável do script de criação do banco.
 - Uma migração já integrada à `develop` nunca é alterada: mudanças viram uma nova migração.
+
+---
+
+<kbd>[⬅ Todas as decisões](README.md)</kbd> <kbd>[⬅ Voltar ao README](../../README.md)</kbd>

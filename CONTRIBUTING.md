@@ -1,3 +1,5 @@
+<kbd>[⬅ Voltar ao README](README.md)</kbd>
+
 # Como contribuir
 
 Convenções do time para todo código, teste, commit e Pull Request deste repositório. Elas são conferidas na revisão de cada PR.
@@ -8,6 +10,7 @@ Convenções do time para todo código, teste, commit e Pull Request deste repos
 - Os requisitos do PDF têm os identificadores RF (funcionais), RT (técnicos) e RC (conceitos do desafio). Os requisitos levantados pelo grupo têm o identificador RL.
 - O PDF apresenta os seus requisitos como "alguns dos pré-requisitos esperados", e espera que o grupo faça o levantamento de requisitos. **Levantar** um requisito (identificar o que um requisito do PDF exige na prática) é esperado. **Inventar** um requisito (sem ligação com o PDF, ou apresentado como se fosse do PDF) não é.
 - Todo requisito levantado ou decisão técnica nova precisa: citar o requisito do PDF de origem; ser discutido com o grupo antes de entrar; e ser registrado na descrição do PR, e também num [ADR](docs/adr/README.md) quando for uma decisão de arquitetura.
+- Mudou uma rota, um evento, uma tabela, uma métrica ou um limite? Atualize o documento em `docs/` no mesmo PR. As rotas aparecem em três lugares: no README, no [`docs/api.md`](docs/api.md) e no contrato em YAML.
 
 ## Go
 
@@ -152,3 +155,7 @@ As regras abaixo são a forma de escrever o código, não funcionalidades à par
 - Nunca faça `push --force` nem reescreva o histórico da `main`.
 - Antes de abrir um PR: o código compila, `gofmt`, `go vet` e `golangci-lint` passam, e os testes passam.
 - Na revisão do PR, confira também as convenções deste arquivo (nomes, camadas, testes, dependências), porque nem todas são verificadas pelas ferramentas.
+
+---
+
+<kbd>[⬅ Voltar ao README](README.md)</kbd>

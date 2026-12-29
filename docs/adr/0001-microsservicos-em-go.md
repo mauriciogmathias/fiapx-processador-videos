@@ -1,3 +1,7 @@
+<kbd>[⬅ Voltar ao README](../../README.md)</kbd>
+
+[Requisitos](../requisitos.md) · [Arquitetura](../arquitetura.md) · [Fluxos](../fluxos.md) · [API](../api.md) · [Eventos](../eventos.md) · [Banco de dados](../banco-de-dados.md) · [Decisões](README.md)
+
 # ADR 0001 — Microsserviços em Go, priorizando a biblioteca padrão
 
 - **Status:** aceita em 14/12/2026
@@ -21,3 +25,7 @@ Quatro serviços em Go (autenticação, vídeos, processador e notificação), n
 - O processador escala sozinho, sem levar junto a API.
 - Menos dependências para atualizar e auditar, com o custo de escrever à mão partes simples (JWT, cliente Redis, métricas).
 - Cada serviço é testado de forma isolada; o domínio não depende de banco, fila nem HTTP.
+
+---
+
+<kbd>[⬅ Todas as decisões](README.md)</kbd> <kbd>[⬅ Voltar ao README](../../README.md)</kbd>

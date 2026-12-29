@@ -1,3 +1,7 @@
+<kbd>[⬅ Voltar ao README](../../README.md)</kbd>
+
+[Requisitos](../requisitos.md) · [Arquitetura](../arquitetura.md) · [Fluxos](../fluxos.md) · [API](../api.md) · [Eventos](../eventos.md) · [Banco de dados](../banco-de-dados.md) · [Decisões](README.md)
+
 # ADR 0017 — Armazenamento de objetos com SeaweedFS
 
 - **Status:** aceita em 14/12/2026
@@ -30,3 +34,7 @@ Os serviços acessam o armazenamento só pela API S3, atrás de uma interface do
 - Como o acesso é só pela API S3, trocar o servidor não muda o código dos serviços.
 - O ADR 0005 fica como registro da escolha anterior. Os outros já citam só o armazenamento de objetos.
 - No `compose.yaml`, o SeaweedFS roda no modo de nó único para desenvolvimento (`weed mini`), que cria o bucket na subida. A credencial vem de variáveis de ambiente e, por estar definida desde a subida, a API S3 nunca fica aberta sem autenticação.
+
+---
+
+<kbd>[⬅ Todas as decisões](README.md)</kbd> <kbd>[⬅ Voltar ao README](../../README.md)</kbd>

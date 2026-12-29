@@ -1,3 +1,7 @@
+<kbd>[⬅ Voltar ao README](../../README.md)</kbd>
+
+[Requisitos](../requisitos.md) · [Arquitetura](../arquitetura.md) · [Fluxos](../fluxos.md) · [API](../api.md) · [Eventos](../eventos.md) · [Banco de dados](../banco-de-dados.md) · [Decisões](README.md)
+
 # ADR 0003 — RabbitMQ com filas quorum, outbox e confirmação de publicação
 
 - **Status:** aceita em 14/12/2026; revisada em 28/12/2026, com o código único do envio; novas tentativas e devolução de mensagens substituídas pelo [ADR 0018](0018-amqp-1-0-e-espera-embutida-nas-novas-tentativas.md)
@@ -31,3 +35,7 @@ O PDF exige que, em picos, nenhuma requisição se perca (RF05). No projeto base
 - A entrega é "pelo menos uma vez": mensagens podem chegar repetidas, por isso todo consumidor é idempotente ([ADR 0004](0004-maquina-de-estados-e-idempotencia.md)).
 - Um vídeo que derruba o processador vai para as mensagens mortas e termina em `ERRO`, em vez de ficar preso em `PROCESSANDO`.
 - A topologia de filas (principal, novas tentativas e mensagens mortas) faz parte dos scripts de criação de recursos.
+
+---
+
+<kbd>[⬅ Todas as decisões](README.md)</kbd> <kbd>[⬅ Voltar ao README](../../README.md)</kbd>

@@ -1,8 +1,23 @@
-# Diagramas C4
+<kbd>[⬅ Voltar ao README](../README.md)</kbd>
 
-Modelo C4 em três níveis: contexto (o sistema e quem o usa), containers (as partes que rodam) e componentes (o interior de cada serviço). As decisões citadas estão em [`../adr/`](../adr/README.md).
+[Requisitos](requisitos.md) · **Arquitetura** · [Fluxos](fluxos.md) · [API](api.md) · [Eventos](eventos.md) · [Banco de dados](banco-de-dados.md) · [Decisões](adr/README.md)
 
-## Nível 1 — Contexto
+# Arquitetura
+
+Como o sistema é por fora e por dentro, em três níveis do modelo C4: contexto, containers e componentes.
+
+- [Em um parágrafo](#em-um-parágrafo)
+- [Quem usa o sistema](#quem-usa-o-sistema)
+- [As partes que rodam](#as-partes-que-rodam)
+- [Por dentro de cada serviço](#por-dentro-de-cada-serviço)
+- [Onde ele roda](#onde-ele-roda)
+- [Métricas](#métricas)
+
+## Em um parágrafo
+
+O usuário envia vídeos pela página web. O **serviço de vídeos** grava cada vídeo no armazenamento de objetos (SeaweedFS), registra o status `RECEBIDO` e publica um evento pela outbox. Uma das réplicas do **processador** consome o evento, extrai 1 frame por segundo com o ffmpeg, grava o zip e publica o resultado. O serviço de vídeos atualiza o status para `CONCLUIDO` ou `ERRO` e pede ao **serviço de notificação** que avise o dono por e-mail. O **serviço de autenticação** cadastra os usuários, emite o token que o serviço de vídeos valida e pede o e-mail com o link de senha nova.
+
+## Quem usa o sistema
 
 ```mermaid
 flowchart TB
@@ -23,7 +38,7 @@ flowchart TB
 | Equipe de operação | Acompanha vídeos por status, tempo de processamento, tamanho da fila, erros e o caminho de cada vídeo pelos serviços | RL12, RL21 |
 | Servidor SMTP | Entrega os e-mails de vídeo pronto, de erro e de senha nova. Na demonstração, o Mailpit captura e exibe as mensagens | RF08, RL10, RL19, RL20 |
 
-## Nível 2 — Containers
+## As partes que rodam
 
 ```mermaid
 flowchart TB
@@ -78,22 +93,22 @@ flowchart TB
 | Container | Responsabilidade | Tecnologia | Réplicas |
 |---|---|---|---|
 | Página web | Cadastro, login, envio com progresso, lista de status e download | HTML, CSS e JavaScript puros, servidos pelo nginx | — |
-| nginx | Ponto de entrada único: serve a página, encaminha as rotas, aplica limite de tamanho, timeouts, `Content-Security-Policy` e limite de tentativas de login | nginx, imagem oficial ([ADR 0008](../adr/0008-nginx-como-proxy-reverso.md)) | 1 |
-| Serviço de Autenticação | Cadastro, login, emissão do token assinado e link de senha nova | Go, PBKDF2, Ed25519 | 2 ou mais |
-| Serviço de Vídeos | Recebe os vídeos, guarda o status, aplica a máquina de estados, publica eventos pela outbox, gera os links de download, pede a notificação do resultado e faz a limpeza periódica | Go | 2 ou mais |
+| nginx | Ponto de entrada único: serve a página, encaminha as rotas, aplica limite de tamanho, timeouts, `Content-Security-Policy` e limite de tentativas de login | nginx, imagem oficial ([ADR 0008](adr/0008-nginx-como-proxy-reverso.md)) | 1 |
+| Serviço de Autenticação | Cadastro, login, emissão do token assinado e link de senha nova | Go, PBKDF2, Ed25519 | 1 no compose; 2 no Kubernetes |
+| Serviço de Vídeos | Recebe os vídeos, guarda o status, aplica a máquina de estados, publica eventos pela outbox, gera os links de download, pede a notificação do resultado e faz a limpeza periódica | Go | 1 no compose; 2 no Kubernetes |
 | Processador | Consome os vídeos da fila, confere com o `ffprobe`, extrai os frames com o `ffmpeg`, gera o zip e publica o resultado | Go + ffmpeg | 2 no compose; de 1 a 3 no Kubernetes, com escala automática |
-| Serviço de Notificação | Envia os e-mails, cada um uma única vez: vídeo pronto, erro no vídeo e link de senha nova | Go, `net/smtp` | 1 ou mais |
+| Serviço de Notificação | Envia os e-mails, cada um uma única vez: vídeo pronto, erro no vídeo e link de senha nova | Go, `net/smtp` | 1 |
 | PostgreSQL | Usuários, vídeos, outbox e notificações enviadas, cada serviço no próprio schema e com o próprio usuário de banco | PostgreSQL | 1 |
 | Redis | Cache da listagem de status | Redis | 1 |
-| RabbitMQ | Filas duráveis entre os serviços, com espera antes de cada nova tentativa e fila de mensagens mortas | RabbitMQ 4.4, filas quorum, protocolo AMQP 1.0 ([ADR 0018](../adr/0018-amqp-1-0-e-espera-embutida-nas-novas-tentativas.md)) | 1 |
-| Armazenamento de objetos | Vídeos originais e zips, compartilhados entre as réplicas | SeaweedFS, acessado pela API S3 ([ADR 0017](../adr/0017-armazenamento-de-objetos-seaweedfs.md)) | 1 |
+| RabbitMQ | Filas duráveis entre os serviços, com espera antes de cada nova tentativa e fila de mensagens mortas | RabbitMQ 4.4, filas quorum, protocolo AMQP 1.0 ([ADR 0018](adr/0018-amqp-1-0-e-espera-embutida-nas-novas-tentativas.md)) | 1 |
+| Armazenamento de objetos | Vídeos originais e zips, compartilhados entre as réplicas | SeaweedFS, acessado pela API S3 ([ADR 0017](adr/0017-armazenamento-de-objetos-seaweedfs.md)) | 1 |
 | Prometheus e Grafana | Coleta das métricas de cada serviço e painéis | Prometheus, Grafana | 1 |
-| Jaeger | Recebe os rastros dos serviços e mostra a linha do tempo de cada vídeo | Jaeger, protocolo OTLP ([ADR 0022](../adr/0022-rastreamento-com-opentelemetry-e-jaeger.md)) | 1 |
-| KEDA | Lê o tamanho da fila e ajusta as réplicas do processador; só no Kubernetes | KEDA ([ADR 0023](../adr/0023-escala-automatica-com-keda.md)) | 1 |
+| Jaeger | Recebe os rastros dos serviços e mostra a linha do tempo de cada vídeo | Jaeger, protocolo OTLP ([ADR 0022](adr/0022-rastreamento-com-opentelemetry-e-jaeger.md)) | 1 |
+| KEDA | Lê o tamanho da fila e ajusta as réplicas do processador; só no Kubernetes | KEDA ([ADR 0023](adr/0023-escala-automatica-com-keda.md)) | 1 |
 
 O processador não tem banco nem dados do usuário: recebe só o identificador do vídeo e a localização do arquivo, o que permite escalá-lo livremente.
 
-## Nível 3 — Componentes
+## Por dentro de cada serviço
 
 Todos os serviços seguem a mesma Clean Architecture: os adaptadores de entrada chamam os casos de uso; os casos de uso aplicam as regras do domínio e definem as interfaces de que precisam (na autenticação, as dos repositórios ficam no domínio); os adaptadores de saída implementam essas interfaces com a tecnologia concreta. As dependências apontam sempre para dentro.
 
@@ -216,3 +231,35 @@ flowchart LR
 ```
 
 Em todos os serviços, a pasta `cmd/` só monta as dependências e inicia o serviço, e cada serviço expõe uma rota de métricas para o Prometheus. Os adaptadores também descrevem o seu trabalho em trechos de rastro, enviados ao Jaeger.
+
+## Onde ele roda
+
+| Ambiente | Uso | Como roda |
+|---|---|---|
+| Docker Compose | Desenvolvimento do dia a dia | `compose.yaml` na raiz, todos os containers numa máquina, com dois processadores |
+| Kubernetes local (kind) | Demonstração e entrega | Manifestos em `infra/kubernetes/`, com escala automática do processador |
+
+Detalhes em [ADR 0015](adr/0015-docker-compose-e-kubernetes-local.md).
+
+## Métricas
+
+Cada serviço entrega as suas métricas em `GET /metricas`, no formato de texto 0.0.4 do Prometheus, só na rede interna ([ADR 0021](adr/0021-metricas-com-prometheus-e-grafana.md)). O Prometheus coleta a cada 10 segundos, e o painel do Grafana (`infra/monitoramento/grafana/paineis/visao-geral.json`) usa estes nomes: mudar um deles exige mudar o painel no mesmo PR.
+
+| Métrica | Tipo | Serviço | Rótulos | Mostra |
+|---|---|---|---|---|
+| `fiapx_videos` | medidor | vídeos | `status`: os quatro status do vídeo | Vídeos guardados em cada status, lidos do banco |
+| `fiapx_eventos_pendentes` | medidor | vídeos | nenhum | Eventos da outbox que o RabbitMQ ainda não aceitou (RF05) |
+| `fiapx_processamento_duracao_segundos` | histograma | processador | `resultado`: `concluido`, `recusado`, `sem_original` ou `falha_temporaria` | Duração e quantidade de tentativas de processar um vídeo |
+| `fiapx_processamentos_em_andamento` | medidor | processador | nenhum | Vídeos em processamento agora |
+| `fiapx_notificacoes_total` | contador | notificação | `tipo`: `notificacao.solicitada` ou `senha-nova.solicitada`; `resultado`: `enviada`, `repetida`, `invalida` ou `falha_temporaria` | Pedidos de e-mail tratados (RF08) |
+| `fiapx_http_requisicao_duracao_segundos` | histograma | autenticação e vídeos | `rota`: padrão da rota, como `GET /api/videos/{idVideo}`; `status`: código HTTP | Duração e quantidade de requisições. Cada combinação só aparece depois da primeira ocorrência |
+| `fiapx_http_respostas_total` | contador | autenticação e vídeos | `classe`: `2xx`, `3xx`, `4xx` ou `5xx` | Respostas por tipo. Começa em zero, então mostra até a primeira falha |
+
+- **Vídeos e eventos pendentes** vêm do banco, então todas as réplicas mostram os mesmos números. Nas consultas, use `max`, e não `sum`. Com o banco fora do ar, elas somem da coleta e as outras continuam.
+- **Rótulos** têm sempre um conjunto pequeno de valores. Identificador de vídeo, nome de usuário, e-mail e nome de arquivo nunca aparecem em uma métrica.
+- **Rota `nao identificada`:** pedidos recusados antes de chegar a uma rota, como os sem token válido. Uma rota que não existe aparece como `/`.
+- **Filas:** o próprio RabbitMQ informa o tamanho e os consumidores de cada uma, como `rabbitmq_detailed_queue_messages{queue="processador.videos-enviados"}`.
+
+---
+
+<kbd>[⬅ Voltar ao README](../README.md)</kbd>

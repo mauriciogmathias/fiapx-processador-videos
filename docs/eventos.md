@@ -1,8 +1,25 @@
+<kbd>[⬅ Voltar ao README](../README.md)</kbd>
+
+[Requisitos](requisitos.md) · [Arquitetura](arquitetura.md) · [Fluxos](fluxos.md) · [API](api.md) · **Eventos** · [Banco de dados](banco-de-dados.md) · [Decisões](adr/README.md)
+
 # Eventos e topologia do RabbitMQ
 
-Como os serviços conversam pela fila: exchanges, filas e o formato de cada mensagem. Decisões em [ADR 0003](../adr/0003-mensageria-sem-perda-de-pedidos.md), [ADR 0004](../adr/0004-maquina-de-estados-e-idempotencia.md), [ADR 0010](../adr/0010-notificacao-pedida-pelo-servico-de-videos.md) e [ADR 0018](../adr/0018-amqp-1-0-e-espera-embutida-nas-novas-tentativas.md).
+Como os serviços conversam pela fila: exchanges, filas e o formato de cada mensagem. Decisões em [ADR 0003](adr/0003-mensageria-sem-perda-de-pedidos.md), [ADR 0004](adr/0004-maquina-de-estados-e-idempotencia.md), [ADR 0010](adr/0010-notificacao-pedida-pelo-servico-de-videos.md) e [ADR 0018](adr/0018-amqp-1-0-e-espera-embutida-nas-novas-tentativas.md).
 
-Os serviços usam o protocolo **AMQP 1.0**, com o cliente oficial `rabbitmq-amqp-go-client`, num RabbitMQ da série **4.4**. A topologia abaixo está em [`infra/mensageria/definicoes.json`](../../infra/mensageria/definicoes.json), importado pelo próprio container logo depois que o broker sobe (carregá-lo pela configuração impediria a criação do usuário da aplicação, que vem das variáveis de ambiente); os serviços não declaram filas.
+Os serviços usam o protocolo **AMQP 1.0**, com o cliente oficial `rabbitmq-amqp-go-client`, num RabbitMQ da série **4.4**. A topologia abaixo está em [`infra/mensageria/definicoes.json`](../infra/mensageria/definicoes.json), importado pelo próprio container logo depois que o broker sobe (carregá-lo pela configuração impediria a criação do usuário da aplicação, que vem das variáveis de ambiente); os serviços não declaram filas.
+
+- [Topologia](#topologia)
+- [Publicação](#publicação)
+- [Envelope](#envelope)
+- [Mensagens](#mensagens)
+  - [`video.enviado`](#videoenviado)
+  - [`video.processando`](#videoprocessando)
+  - [`video.processado`](#videoprocessado)
+  - [`video.falhou`](#videofalhou)
+  - [`notificacao.solicitada`](#notificacaosolicitada)
+  - [`senha-nova.solicitada`](#senha-novasolicitada)
+  - [Mensagem morta de `video.enviado`](#mensagem-morta-de-videoenviado)
+- [Como cada consumidor responde a uma mensagem](#como-cada-consumidor-responde-a-uma-mensagem)
 
 ## Topologia
 
@@ -35,7 +52,7 @@ flowchart LR
 | `videos.mensagens-mortas` | Fila quorum | `video.enviado` morto; o serviço de vídeos marca o vídeo como `ERRO` |
 | `inspecao.mensagens-mortas` | Fila quorum | `#` (todas); guardadas para inspeção, ninguém consome |
 
-Na criação, cada fila recebe só o tipo `quorum` (replicada e durável), que não pode mudar depois. As outras regras ficam numa *policy* por fila, com o mesmo nome dela, no mesmo arquivo: assim um limite muda com a fila em uso, sem apagá-la nem perder mensagens ([ADR 0018](../adr/0018-amqp-1-0-e-espera-embutida-nas-novas-tentativas.md)).
+Na criação, cada fila recebe só o tipo `quorum` (replicada e durável), que não pode mudar depois. As outras regras ficam numa *policy* por fila, com o mesmo nome dela, no mesmo arquivo: assim um limite muda com a fila em uso, sem apagá-la nem perder mensagens ([ADR 0018](adr/0018-amqp-1-0-e-espera-embutida-nas-novas-tentativas.md)).
 
 Nunca defina essas regras também como argumento da fila (`x-...`): com os dois definidos, o argumento pode anular a policy (no `delivery-limit`, por exemplo, vale o menor valor).
 
@@ -75,7 +92,7 @@ Isso atualiza as policies e cria o que falta. Uma fila que já existe mantém os
 
 - Toda mensagem é publicada no exchange `fiapx.eventos` com a chave de roteamento igual ao `tipo` do envelope, usando o endereço AMQP 1.0 `/exchanges/fiapx.eventos/<tipo>`.
 - A mensagem é durável, tem `message-id` igual ao `idEvento` e `content-type` igual a `application/json`.
-- A propriedade de aplicação `traceparent`, no formato do W3C Trace Context, continua o rastro do vídeo no serviço que consome ([ADR 0022](../adr/0022-rastreamento-com-opentelemetry-e-jaeger.md)). É opcional: sem ela, a mensagem é tratada do mesmo jeito, num rastro novo.
+- A propriedade de aplicação `traceparent`, no formato do W3C Trace Context, continua o rastro do vídeo no serviço que consome ([ADR 0022](adr/0022-rastreamento-com-opentelemetry-e-jaeger.md)). É opcional: sem ela, a mensagem é tratada do mesmo jeito, num rastro novo.
 - Só o resultado `accepted` do broker conta como publicada. `released` (não chegou a nenhuma fila) e `rejected` são falhas: o serviço de vídeos mantém o evento pendente na outbox, e o processador devolve a mensagem de entrada marcando falha.
 
 ## Envelope
@@ -165,7 +182,7 @@ Ao atualizar, o serviço de notificação sobe **antes** do serviço de vídeos:
 
 ### `senha-nova.solicitada`
 
-Publicada pelo serviço de autenticação quando alguém pede uma senha nova e existe conta com o e-mail (RL20). Sai direto para a fila, sem outbox: a outbox guardaria o link em texto no banco. Se a publicação falhar, a rota responde `503` e a pessoa pede de novo ([ADR 0020](../adr/0020-recuperacao-de-senha-por-link.md)).
+Publicada pelo serviço de autenticação quando alguém pede uma senha nova e existe conta com o e-mail (RL20). Sai direto para a fila, sem outbox: a outbox guardaria o link em texto no banco. Se a publicação falhar, a rota responde `503` e a pessoa pede de novo ([ADR 0020](adr/0020-recuperacao-de-senha-por-link.md)).
 
 | Campo | Tipo | Descrição |
 |---|---|---|
@@ -196,3 +213,7 @@ Uma falha permanente **não** passa por aqui: depois que o broker aceita o `vide
 - O processador e o serviço de notificação consomem uma mensagem por vez (crédito de 1 no link).
 - O serviço de notificação trata cada pedido em até 30 s, dos quais até 20 s de SMTP. Pedido sem um campo obrigatório ou com e-mail inválido é descartado; qualquer falha do SMTP, até uma recusa definitiva, é repetida até o limite e depois fica em `inspecao.mensagens-mortas`.
 - O serviço de vídeos aplica a máquina de estados: descarta eventos que fariam o status voltar e aceita pular o `PROCESSANDO`.
+
+---
+
+<kbd>[⬅ Voltar ao README](../README.md)</kbd>

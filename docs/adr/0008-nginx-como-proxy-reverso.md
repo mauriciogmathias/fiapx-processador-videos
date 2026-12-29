@@ -1,3 +1,7 @@
+<kbd>[⬅ Voltar ao README](../../README.md)</kbd>
+
+[Requisitos](../requisitos.md) · [Arquitetura](../arquitetura.md) · [Fluxos](../fluxos.md) · [API](../api.md) · [Eventos](../eventos.md) · [Banco de dados](../banco-de-dados.md) · [Decisões](README.md)
+
 # ADR 0008 — nginx como proxy reverso
 
 - **Status:** aceita em 14/12/2026; revisada em 22/12/2026, com os números do limite de tentativas, a nova consulta ao DNS e os logs sem o token; e em 23/12/2026, com a página dentro da imagem
@@ -36,3 +40,7 @@ A página e a configuração vão dentro da imagem (`infra/proxy/Dockerfile`), q
 - O log de acesso não guarda a consulta da URL, onde vai o token de download. O de erro guardaria, então nessas rotas ele fica desligado na prática (nível `emerg`).
 - Cada serviço valida o próprio token ([ADR 0007](0007-token-jwt-ed25519.md)).
 - As métricas do nginx no Prometheus precisariam de um exportador à parte, fora do escopo obrigatório.
+
+---
+
+<kbd>[⬅ Todas as decisões](README.md)</kbd> <kbd>[⬅ Voltar ao README](../../README.md)</kbd>

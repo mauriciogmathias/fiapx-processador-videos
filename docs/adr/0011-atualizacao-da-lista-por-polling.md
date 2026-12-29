@@ -1,3 +1,7 @@
+<kbd>[⬅ Voltar ao README](../../README.md)</kbd>
+
+[Requisitos](../requisitos.md) · [Arquitetura](../arquitetura.md) · [Fluxos](../fluxos.md) · [API](../api.md) · [Eventos](../eventos.md) · [Banco de dados](../banco-de-dados.md) · [Decisões](README.md)
+
 # ADR 0011 — Atualização da lista por polling
 
 - **Status:** aceita em 14/12/2026; revisada em 28/12/2026, com a consulta durante um envio pendente
@@ -21,3 +25,7 @@ A página consulta a lista a cada 5 segundos, **só enquanto houver vídeo em `R
 - Nenhum código extra no servidor, e funciona com qualquer número de réplicas.
 - O status aparece com até 5 segundos de atraso, aceitável para um processamento que leva minutos.
 - Sem vídeo em andamento nem envio pendente, a página não faz consulta nenhuma.
+
+---
+
+<kbd>[⬅ Todas as decisões](README.md)</kbd> <kbd>[⬅ Voltar ao README](../../README.md)</kbd>

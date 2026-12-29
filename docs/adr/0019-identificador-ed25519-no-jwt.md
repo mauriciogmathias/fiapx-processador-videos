@@ -1,3 +1,7 @@
+<kbd>[⬅ Voltar ao README](../../README.md)</kbd>
+
+[Requisitos](../requisitos.md) · [Arquitetura](../arquitetura.md) · [Fluxos](../fluxos.md) · [API](../api.md) · [Eventos](../eventos.md) · [Banco de dados](../banco-de-dados.md) · [Decisões](README.md)
+
 # ADR 0019 — Identificador `Ed25519` no cabeçalho do JWT
 
 - **Status:** aceita em 14/12/2026
@@ -20,3 +24,7 @@ O cabeçalho do token passa a ser `{"alg": "Ed25519", "typ": "JWT"}`, e o valida
 
 - Como o JWT é escrito à mão, nenhuma biblioteca precisa suportar o identificador novo.
 - O resto do ADR 0007 continua valendo: chave privada só na autenticação, validade de 60 minutos e sem refresh token.
+
+---
+
+<kbd>[⬅ Todas as decisões](README.md)</kbd> <kbd>[⬅ Voltar ao README](../../README.md)</kbd>

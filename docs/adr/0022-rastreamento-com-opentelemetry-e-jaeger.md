@@ -1,3 +1,7 @@
+<kbd>[⬅ Voltar ao README](../../README.md)</kbd>
+
+[Requisitos](../requisitos.md) · [Arquitetura](../arquitetura.md) · [Fluxos](../fluxos.md) · [API](../api.md) · [Eventos](../eventos.md) · [Banco de dados](../banco-de-dados.md) · [Decisões](README.md)
+
 # ADR 0022 — Rastreamento entre os serviços com OpenTelemetry e Jaeger
 
 - **Status:** aceita em 23/12/2026
@@ -36,3 +40,7 @@ Um vídeo passa por três serviços e quatro mensagens entre o envio e o e-mail.
 - Com o RabbitMQ fora do ar, cada nova tentativa de publicar, uma por segundo, aparece no rastro do vídeo. O rastro fica longo, mas o vídeo segue quando a fila volta.
 - **Limitação aceita:** recriar o container do Jaeger apaga os rastros, e a documentação dele não recomenda a memória para produção. Em produção, ele precisa de um banco próprio.
 - **Limitação aceita:** o Jaeger não pede senha. A porta dele só atende esta máquina, e os rastros não têm dados pessoais.
+
+---
+
+<kbd>[⬅ Todas as decisões](README.md)</kbd> <kbd>[⬅ Voltar ao README](../../README.md)</kbd>

@@ -1,3 +1,7 @@
+<kbd>[⬅ Voltar ao README](../../README.md)</kbd>
+
+[Requisitos](../requisitos.md) · [Arquitetura](../arquitetura.md) · [Fluxos](../fluxos.md) · [API](../api.md) · [Eventos](../eventos.md) · [Banco de dados](../banco-de-dados.md) · [Decisões](README.md)
+
 # ADR 0016 — Controles de segurança da aplicação
 
 - **Status:** aceita em 14/12/2026; revisada em 23/12/2026, com o TLS obrigatório no envio de e-mails e o registro da comunicação interna sem TLS; e em 28/12/2026, com os controles que já existem no código
@@ -57,3 +61,7 @@ O objetivo é cobrir os riscos reais com o menor custo: quase todos os controles
 
 - Os testes de segurança são os próprios testes unitários e de integração: token adulterado, expirado ou com `alg: none`; usuário B tentando ver ou baixar o vídeo do A; nome de arquivo malicioso; extensão falsa.
 - **Limitações aceitas e documentadas:** o sistema roda só com HTTP em `localhost` (um ambiente real usaria TLS no nginx); a comunicação dos serviços com o banco, as filas, o cache e o armazenamento não usa TLS, porque fica na rede interna do ambiente local (um ambiente real usaria); cadastro aberto e e-mail não verificado; token sem revogação antes de expirar.
+
+---
+
+<kbd>[⬅ Todas as decisões](README.md)</kbd> <kbd>[⬅ Voltar ao README](../../README.md)</kbd>

@@ -1,6 +1,17 @@
-# Modelo de dados
+<kbd>[⬅ Voltar ao README](../README.md)</kbd>
 
-Tabelas de cada serviço, chaves do cache e organização dos arquivos no armazenamento de objetos. Decisões em [ADR 0012](../adr/0012-banco-por-servico-e-migracoes-sql.md), [ADR 0013](../adr/0013-retencao-por-rotina-periodica.md) e [ADR 0017](../adr/0017-armazenamento-de-objetos-seaweedfs.md). As migrações em SQL, escritas na implementação, seguem este modelo e formam o entregável "script de criação do banco" (PDF, p. 4).
+[Requisitos](requisitos.md) · [Arquitetura](arquitetura.md) · [Fluxos](fluxos.md) · [API](api.md) · [Eventos](eventos.md) · **Banco de dados** · [Decisões](adr/README.md)
+
+# Banco de dados
+
+Tabelas de cada serviço, chaves do cache e organização dos arquivos no armazenamento de objetos. Decisões em [ADR 0012](adr/0012-banco-por-servico-e-migracoes-sql.md), [ADR 0013](adr/0013-retencao-por-rotina-periodica.md) e [ADR 0017](adr/0017-armazenamento-de-objetos-seaweedfs.md). As tabelas são criadas pelas migrações em SQL de cada serviço, que formam o entregável "script de criação do banco" (PDF, p. 4).
+
+- [Organização do PostgreSQL](#organização-do-postgresql)
+- [Schema `autenticacao`](#schema-autenticacao)
+- [Schema `videos`](#schema-videos)
+- [Schema `notificacao`](#schema-notificacao)
+- [Cache no Redis](#cache-no-redis)
+- [Arquivos no armazenamento de objetos](#arquivos-no-armazenamento-de-objetos)
 
 ## Organização do PostgreSQL
 
@@ -10,7 +21,7 @@ Tabelas de cada serviço, chaves do cache e organização dos arquivos no armaze
 | `videos` | `usuario_videos` | Serviço de vídeos |
 | `notificacao` | `usuario_notificacao` | Serviço de notificação |
 
-Cada usuário de banco só tem permissão no próprio schema. Os schemas e os usuários são criados por [`infra/banco_de_dados/criar_schemas_e_usuarios.sh`](../../infra/banco_de_dados/criar_schemas_e_usuarios.sh) na primeira subida do PostgreSQL; as tabelas, pelas migrações de cada serviço. O processador não tem banco. Não há chave estrangeira entre schemas: o `id_usuario` guardado pelo serviço de vídeos é uma referência lógica, vinda do token.
+Cada usuário de banco só tem permissão no próprio schema. Os schemas e os usuários são criados por [`infra/banco_de_dados/criar_schemas_e_usuarios.sh`](../infra/banco_de_dados/criar_schemas_e_usuarios.sh) na primeira subida do PostgreSQL; as tabelas, pelas migrações de cada serviço. O processador não tem banco. Não há chave estrangeira entre schemas: o `id_usuario` guardado pelo serviço de vídeos é uma referência lógica, vinda do token.
 
 Cada schema tem a sua tabela de controle das migrações, `migracoes_aplicadas` (`versao` inteiro como chave, `nome` e `aplicada_em`).
 
@@ -40,9 +51,9 @@ erDiagram
 |---|---|
 | `nome_usuario` | Único |
 | `email` | Único por `lower(email)` |
-| `hash_senha` | Texto no formato `pbkdf2-sha256$600000$<salt em base64>$<hash em base64>`, para permitir trocar os parâmetros no futuro ([ADR 0006](../adr/0006-hash-de-senha-pbkdf2.md)) |
+| `hash_senha` | Texto no formato `pbkdf2-sha256$600000$<salt em base64>$<hash em base64>`, para permitir trocar os parâmetros no futuro ([ADR 0006](adr/0006-hash-de-senha-pbkdf2.md)) |
 
-A tabela `recuperacoes_senha` guarda no máximo um pedido por usuário (RL20): pedir de novo substitui o link anterior, e usar o link apaga a linha no mesmo comando que troca a senha. O código em si nunca é gravado, só o hash ([ADR 0020](../adr/0020-recuperacao-de-senha-por-link.md)).
+A tabela `recuperacoes_senha` guarda no máximo um pedido por usuário (RL20): pedir de novo substitui o link anterior, e usar o link apaga a linha no mesmo comando que troca a senha. O código em si nunca é gravado, só o hash ([ADR 0020](adr/0020-recuperacao-de-senha-por-link.md)).
 
 ## Schema `videos`
 
@@ -84,10 +95,10 @@ erDiagram
 | `disponivelAte` da API | Derivado: `finalizado_em` + prazo de retenção |
 | `arquivoExpirado` da API | Derivado: `arquivos_expirados_em` preenchido |
 | Índice `(id_usuario, recebido_em DESC)` | Listagem do usuário |
-| Índice único `(id_usuario, codigo_envio)` | Um só vídeo quando o envio é repetido ([ADR 0003](../adr/0003-mensageria-sem-perda-de-pedidos.md)). Aceita vários vídeos sem código |
+| Índice único `(id_usuario, codigo_envio)` | Um só vídeo quando o envio é repetido ([ADR 0003](adr/0003-mensageria-sem-perda-de-pedidos.md)). Aceita vários vídeos sem código |
 | Índice parcial em `finalizado_em`, onde `arquivos_expirados_em` é nulo | Busca da limpeza periódica |
 | Índice parcial em `criado_em`, onde `publicado_em` é nulo | Busca do publicador da outbox |
-| `contexto_rastro` | Posição no rastro de quando o evento foi gravado, para a publicação continuar nele ([ADR 0022](../adr/0022-rastreamento-com-opentelemetry-e-jaeger.md)) |
+| `contexto_rastro` | Posição no rastro de quando o evento foi gravado, para a publicação continuar nele ([ADR 0022](adr/0022-rastreamento-com-opentelemetry-e-jaeger.md)) |
 | Linhas da outbox já publicadas | Apagadas pela limpeza periódica depois do prazo de retenção, para a tabela não crescer sem limite |
 
 O registro do vídeo e o evento da outbox são gravados na mesma transação. O publicador busca os pendentes com `FOR UPDATE SKIP LOCKED`, para várias réplicas publicarem sem disputar as mesmas linhas.
@@ -123,3 +134,7 @@ Um bucket, `fiapx-arquivos`, com dois prefixos:
 | `zips/` | `zips/<idVideo>.zip` | Processador | Serviço de vídeos, no download | Serviço de vídeos, pela limpeza periódica |
 
 As chaves usam sempre o identificador do vídeo, nunca o nome do arquivo enviado. Um objeto em `videos/` sem registro no banco, mais antigo que a margem de segurança, é órfão e é apagado pela limpeza periódica.
+
+---
+
+<kbd>[⬅ Voltar ao README](../README.md)</kbd>

@@ -1,3 +1,7 @@
+<kbd>[⬅ Voltar ao README](../../README.md)</kbd>
+
+[Requisitos](../requisitos.md) · [Arquitetura](../arquitetura.md) · [Fluxos](../fluxos.md) · [API](../api.md) · [Eventos](../eventos.md) · [Banco de dados](../banco-de-dados.md) · [Decisões](README.md)
+
 # ADR 0009 — Download por link temporário
 
 - **Status:** aceita em 14/12/2026; revisada em 28/12/2026, com o nome do armazenamento atual
@@ -22,3 +26,7 @@ A página pede um link ao serviço de vídeos, enviando o token. O serviço conf
 - O resto da API continua com o token no cabeçalho.
 - O armazenamento nunca fica exposto ao navegador.
 - O link pode aparecer no histórico ou em logs, mas expira em minutos e só vale para aquele arquivo.
+
+---
+
+<kbd>[⬅ Todas as decisões](README.md)</kbd> <kbd>[⬅ Voltar ao README](../../README.md)</kbd>

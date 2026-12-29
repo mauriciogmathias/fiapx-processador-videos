@@ -1,3 +1,7 @@
+<kbd>[⬅ Voltar ao README](../../README.md)</kbd>
+
+[Requisitos](../requisitos.md) · [Arquitetura](../arquitetura.md) · [Fluxos](../fluxos.md) · [API](../api.md) · [Eventos](../eventos.md) · [Banco de dados](../banco-de-dados.md) · [Decisões](README.md)
+
 # ADR 0018 — Cliente AMQP 1.0 e espera embutida nas novas tentativas
 
 - **Status:** aceita em 14/12/2026; revisada em 21/12/2026 (falha permanente), em 22/12/2026 (regras em *policies*) e em 23/12/2026 (tempo e CPU do ffmpeg)
@@ -47,3 +51,7 @@ A revisão do manual do RabbitMQ, em 14/12/2026, mostrou três problemas e uma s
   - publicar sem fila de destino retorna `released`;
   - o teste revelou que a mensagem morta herda a contagem de entregas: com limite 3, `videos.mensagens-mortas` não faria nenhuma nova tentativa. Com limite 7, fez as 3 previstas antes da inspeção.
 - As policies foram validadas em 22/12/2026 com o mesmo broker: esperas de 30 s, 60 s e 90 s, mensagens mortas depois da quarta entrega e limite trocado com uma mensagem na fila, sem perdê-la.
+
+---
+
+<kbd>[⬅ Todas as decisões](README.md)</kbd> <kbd>[⬅ Voltar ao README](../../README.md)</kbd>

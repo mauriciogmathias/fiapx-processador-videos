@@ -1,3 +1,7 @@
+<kbd>[⬅ Voltar ao README](../../README.md)</kbd>
+
+[Requisitos](../requisitos.md) · [Arquitetura](../arquitetura.md) · [Fluxos](../fluxos.md) · [API](../api.md) · [Eventos](../eventos.md) · [Banco de dados](../banco-de-dados.md) · [Decisões](README.md)
+
 # ADR 0004 — Máquina de estados só para a frente e idempotência por serviço
 
 - **Status:** aceita em 14/12/2026; revisada em 28/12/2026, com o nome do armazenamento atual
@@ -26,3 +30,7 @@ Com entrega "pelo menos uma vez" ([ADR 0003](0003-mensageria-sem-perda-de-pedido
 - O status mostrado ao usuário nunca regride.
 - Corrige a colisão do projeto base, em que dois envios no mesmo segundo misturavam os frames.
 - Ainda existe uma janela pequena em que um e-mail pode sair duas vezes (queda entre enviar e registrar), aceitável para uma notificação.
+
+---
+
+<kbd>[⬅ Todas as decisões](README.md)</kbd> <kbd>[⬅ Voltar ao README](../../README.md)</kbd>

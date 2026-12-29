@@ -1,6 +1,10 @@
-# Diagramas de sequência
+<kbd>[⬅ Voltar ao README](../README.md)</kbd>
 
-Os fluxos principais do sistema, do cadastro ao download. Os nomes exatos das rotas, dos códigos de resposta e dos eventos ficam nos [contratos](../contratos/README.md) (OpenAPI e formato dos eventos); aqui o foco é a ordem dos passos e o que garante que nenhum pedido se perde (RF05).
+[Requisitos](requisitos.md) · [Arquitetura](arquitetura.md) · **Fluxos** · [API](api.md) · [Eventos](eventos.md) · [Banco de dados](banco-de-dados.md) · [Decisões](adr/README.md)
+
+# Fluxos
+
+O que acontece, passo a passo, em cada situação, do cadastro ao download. O foco é a ordem dos passos e o que garante que nenhum pedido se perde (RF05). As rotas estão em [API](api.md), e as mensagens, em [Eventos](eventos.md).
 
 1. [Cadastro e login](#1-cadastro-e-login)
 2. [Envio de vídeo](#2-envio-de-vídeo)
@@ -76,7 +80,7 @@ sequenceDiagram
     A-->>P: senha trocada, ou link inválido
 ```
 
-Se o RabbitMQ estiver fora do ar, só o pedido do link falha, com `503`; cadastro e login continuam funcionando ([ADR 0020](../adr/0020-recuperacao-de-senha-por-link.md)).
+Se o RabbitMQ estiver fora do ar, só o pedido do link falha, com `503`; cadastro e login continuam funcionando ([ADR 0020](adr/0020-recuperacao-de-senha-por-link.md)).
 
 ## 2. Envio de vídeo
 
@@ -121,7 +125,7 @@ sequenceDiagram
 ```
 
 - O vídeo só é aceito (`202`) depois de gravado no armazenamento e registrado no banco. A partir daí, o pedido sobrevive à queda de qualquer serviço.
-- Se a conexão cair, a página repete o envio com o mesmo código. Se o vídeo já tinha chegado, o serviço devolve o que existe, sem criar outro ([ADR 0003](../adr/0003-mensageria-sem-perda-de-pedidos.md)).
+- Se a conexão cair, a página repete o envio com o mesmo código. Se o vídeo já tinha chegado, o serviço devolve o que existe, sem criar outro ([ADR 0003](adr/0003-mensageria-sem-perda-de-pedidos.md)).
 - Se o serviço cair entre gravar no banco e publicar, o evento continua pendente na outbox e é publicado quando o serviço voltar.
 - Se o armazenamento gravar e a transação falhar, sobra um objeto órfão, apagado pela limpeza periódica (fluxo 6).
 - O nginx recusa sozinho arquivos acima do limite de tamanho, antes de chegar ao serviço.
@@ -209,7 +213,7 @@ sequenceDiagram
 ```
 
 - **Falha permanente** (vídeo ilegível, formato não permitido ou longo demais): vai direto para `ERRO`, sem repetir.
-- **Falha temporária** (por exemplo, armazenamento indisponível ou ffmpeg acima do tempo máximo) e **queda do processador** seguem o mesmo caminho: a espera embutida das filas quorum reentrega com espera crescente e, esgotadas as tentativas, a mensagem morta leva o vídeo a `ERRO` ([ADR 0018](../adr/0018-amqp-1-0-e-espera-embutida-nas-novas-tentativas.md)).
+- **Falha temporária** (por exemplo, armazenamento indisponível ou ffmpeg acima do tempo máximo) e **queda do processador** seguem o mesmo caminho: a espera embutida das filas quorum reentrega com espera crescente e, esgotadas as tentativas, a mensagem morta leva o vídeo a `ERRO` ([ADR 0018](adr/0018-amqp-1-0-e-espera-embutida-nas-novas-tentativas.md)).
 - O processador nunca devolve a mensagem sem marcar a falha: essa devolução não conta para o limite e poderia repetir para sempre.
 - **Mensagens mortas:** o exchange de mensagens mortas entrega uma cópia ao serviço de vídeos, que marca o vídeo como `ERRO`, e guarda outra numa fila para inspeção. Assim, nem um vídeo que derruba o processador fica preso em `PROCESSANDO`.
 - O serviço de vídeos pede a notificação **só quando confirma** a transição para o status final, que neste fluxo é `ERRO`. Como ele é final, eventos repetidos não geram um segundo pedido.
@@ -291,3 +295,7 @@ sequenceDiagram
 
 - Só uma réplica limpa por vez, graças ao *advisory lock* do PostgreSQL.
 - Objetos órfãos só são apagados depois de uma margem de segurança, para não apagar um vídeo cujo envio ainda está em andamento.
+
+---
+
+<kbd>[⬅ Voltar ao README](../README.md)</kbd>

@@ -1,3 +1,7 @@
+<kbd>[⬅ Voltar ao README](../../README.md)</kbd>
+
+[Requisitos](../requisitos.md) · [Arquitetura](../arquitetura.md) · [Fluxos](../fluxos.md) · [API](../api.md) · [Eventos](../eventos.md) · [Banco de dados](../banco-de-dados.md) · [Decisões](README.md)
+
 # ADR 0010 — Notificação pedida pelo serviço de vídeos
 
 - **Status:** aceita em 14/12/2026; revisada em 22/12/2026, para avisar também quando o vídeo fica pronto (RL19)
@@ -24,3 +28,7 @@ O e-mail vem do token no envio e fica gravado com o vídeo. Quando a máquina de
 - O e-mail é pedido uma única vez por vídeo, porque `CONCLUIDO` e `ERRO` são finais. O mesmo registro, por vídeo, serve para os dois avisos.
 - A mensagem ao usuário é um texto do sistema, nunca a saída do ffmpeg.
 - O diagrama de containers mostra a notificação consumindo do serviço de vídeos, e não do processador.
+
+---
+
+<kbd>[⬅ Todas as decisões](README.md)</kbd> <kbd>[⬅ Voltar ao README](../../README.md)</kbd>

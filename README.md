@@ -9,7 +9,7 @@ O usuário envia um ou mais vídeos e recebe, para cada um, um `.zip` com **uma 
 
 ![Página "Meus vídeos", com vídeos em cada status](docs/imagens/videos.png)
 
-**Para testar na sua máquina**, siga o [passo a passo](#como-executar), que parte do zero.
+**Para testar na sua máquina**, siga o [passo a passo](#como-executar), que parte do zero. **Para achar um assunto**, veja o [mapa da documentação](#documentação).
 
 ## Índice
 
@@ -64,7 +64,7 @@ O usuário envia um ou mais vídeos e recebe, para cada um, um `.zip` com **uma 
 | CI/CD (RT05) | GitHub Actions testa cada PR e publica as imagens a cada merge na `main` |
 | Microsserviços e mensageria (p. 2) | Quatro serviços, que conversam por eventos no RabbitMQ |
 | Stack recomendada (p. 3) | Usada por inteiro: Docker, Kubernetes, RabbitMQ, PostgreSQL, Redis, Prometheus, Grafana e GitHub Actions |
-| **Entregável:** documentação da arquitetura | [Diagramas C4 e de sequência](docs/arquitetura/README.md) e [23 decisões registradas](docs/adr/README.md) |
+| **Entregável:** documentação da arquitetura | [Arquitetura](docs/arquitetura.md), [Fluxos](docs/fluxos.md) e [23 decisões registradas](docs/adr/README.md) |
 | **Entregável:** script de criação do banco e dos recursos | [Banco de dados e scripts de criação](#banco-de-dados-e-scripts-de-criação) |
 
 Os códigos (RF, RT, RL) aparecem nos testes, nos commits e nas decisões. A lista completa, com os requisitos levantados pelo grupo, está em [Requisitos](docs/requisitos.md).
@@ -131,7 +131,7 @@ As filas *quorum* do RabbitMQ gravam cada mensagem em disco e limitam quantas ve
 
 Nenhum serviço acessa o banco de outro: o que um precisa saber do outro chega por evento. O processador nem tem banco. Ele recebe o identificador do vídeo e onde está o arquivo, e por isso pode ganhar réplicas à vontade.
 
-Os níveis de contexto, containers e componentes estão nos [diagramas C4](docs/arquitetura/c4.md).
+**Saiba mais:** [Arquitetura](docs/arquitetura.md), com o interior de cada serviço.
 
 ### Por que esta divisão
 
@@ -148,7 +148,7 @@ Cada serviço muda, falha e escala por um motivo diferente:
 |---|---|
 | **Go**, quase só com a biblioteca padrão | A linguagem do protótipo. Gera imagens pequenas, e a biblioteca padrão já traz HTTP, zip, criptografia e execução do ffmpeg ([ADR 0001](docs/adr/0001-microsservicos-em-go.md)) |
 | **HTML, CSS e JavaScript puros** | A interface tem poucas telas. Sem framework, não há etapa de build nem dependências para manter ([ADR 0002](docs/adr/0002-interface-web-sem-frameworks.md)) |
-| **RabbitMQ 4.4**, com filas quorum e AMQP 1.0 | Filas duráveis com limite de entregas, espera entre tentativas e mensagens mortas já prontos ([ADR 0003](docs/adr/0003-mensageria-sem-perda-de-pedidos.md), [ADR 0018](docs/adr/0018-amqp-1-0-e-espera-embutida-nas-novas-tentativas.md)) |
+| **RabbitMQ 4.4**, com filas quorum e AMQP 1.0 | Filas duráveis com limite de entregas, espera entre tentativas e mensagens mortas já prontos. O ADR 0003 explica por que não Kafka ([ADR 0003](docs/adr/0003-mensageria-sem-perda-de-pedidos.md), [ADR 0018](docs/adr/0018-amqp-1-0-e-espera-embutida-nas-novas-tentativas.md)) |
 | **PostgreSQL 18** | Transações: o status e o evento são gravados juntos, ou nenhum dos dois ([ADR 0012](docs/adr/0012-banco-por-servico-e-migracoes-sql.md)) |
 | **Redis 8** | Cache da lista, a consulta mais frequente. Se cair, a lista vem do banco |
 | **SeaweedFS** | Armazenamento de objetos compatível com S3, no lugar do MinIO, que foi descontinuado ([ADR 0017](docs/adr/0017-armazenamento-de-objetos-seaweedfs.md)) |
@@ -196,7 +196,9 @@ stateDiagram-v2
     ERRO --> [*]
 ```
 
-Se o resultado chegar antes do aviso de `PROCESSANDO`, o vídeo pula essa etapa, para nunca ficar preso. Um evento repetido ou atrasado não muda um status final. Os fluxos completos, com as falhas, estão nos [diagramas de sequência](docs/arquitetura/sequencias.md), e o formato de cada mensagem, em [Eventos](docs/contratos/eventos.md).
+Se o resultado chegar antes do aviso de `PROCESSANDO`, o vídeo pula essa etapa, para nunca ficar preso. Um evento repetido ou atrasado não muda um status final.
+
+**Saiba mais:** [Fluxos](docs/fluxos.md), com cada situação passo a passo, e [Eventos](docs/eventos.md), com o formato das mensagens.
 
 ### Por que nenhum pedido se perde
 
@@ -210,7 +212,7 @@ Entre "vídeo aceito" e "zip pronto", há vários pontos em que um pedido poderi
 | o processador cair no meio de um vídeo | A mensagem só é confirmada no fim. Sem confirmação, ela volta para a fila |
 | a falha for temporária | São até 4 tentativas, com espera crescente entre elas |
 | todas as tentativas falharem | A mensagem vai para a fila de mensagens mortas, o vídeo vira `ERRO` e o usuário é avisado |
-| a mesma mensagem chegar duas vezes | Todo consumidor é **idempotente**: um evento repetido não muda o resultado nem gera outro aviso. A única exceção é uma queda bem no meio do envio do e-mail ([ADR 0004](docs/adr/0004-maquina-de-estados-e-idempotencia.md)) |
+| a mesma mensagem chegar duas vezes | Todo consumidor é **idempotente**: um evento repetido não muda o resultado nem gera outro aviso. A única exceção é uma queda bem no meio do envio do e-mail |
 | chegarem envios demais | O serviço de vídeos recebe 4 por vez e pede aos outros que tentem em 5 s, o que a página faz sozinha |
 
 A prova está no [teste de carga](#teste-de-carga): 200 vídeos, 50 enviados ao mesmo tempo, com o serviço de vídeos, o RabbitMQ e o processador derrubados no meio. Todos terminam em `CONCLUIDO`, com um único e-mail cada.
@@ -229,7 +231,7 @@ Reduzir não interrompe nenhum vídeo: a réplica que está no meio de um tem at
 
 ### Segurança
 
-- **Senhas** guardadas com PBKDF2 (600 mil iterações), e token de acesso assinado com Ed25519, válido por 60 minutos.
+- **Senhas** guardadas com PBKDF2, em 600 mil iterações ([por que não bcrypt](docs/adr/0006-hash-de-senha-pbkdf2.md)), e token de acesso assinado com Ed25519, válido por 60 minutos.
 - **Toda rota de vídeos exige o token**, menos a do link temporário de download. O vídeo de outro usuário responde "não encontrado".
 - **Limite de tentativas** de login e de senha nova por endereço IP.
 - **Arquivos conferidos pelo conteúdo**, não só pela extensão. O nome enviado nunca vira caminho no servidor.
@@ -237,7 +239,7 @@ Reduzir não interrompe nenhum vídeo: a réplica que está no meio de um tem at
 - **Uma única entrada:** no cluster, só o nginx é acessível de fora. Cada serviço usa um usuário de banco restrito ao próprio schema.
 - **Nenhum segredo no repositório:** um script gera senhas e chaves aleatórias em cada máquina.
 
-As escolhas e as limitações aceitas, como o uso só de HTTP em `localhost`, estão no [ADR 0016](docs/adr/0016-controles-de-seguranca.md).
+**Saiba mais:** [Controles de segurança](docs/adr/0016-controles-de-seguranca.md), com as limitações aceitas, como o uso só de HTTP em `localhost`.
 
 ### Observabilidade
 
@@ -249,7 +251,9 @@ O **Jaeger** mostra o caminho de cada vídeo pelos serviços, do envio ao e-mail
 
 ![Linha do tempo de um vídeo no Jaeger](docs/imagens/jaeger.png)
 
-Os logs de um vídeo levam o identificador do rastro dele (`idRastro`), então dá para ir do log à linha do tempo. As métricas estão descritas em [Métricas](docs/contratos/metricas.md).
+Os logs de um vídeo levam o identificador do rastro dele (`idRastro`), então dá para ir do log à linha do tempo.
+
+**Saiba mais:** [Métricas](docs/arquitetura.md#métricas), com o nome e o significado de cada uma.
 
 ### Qualidade
 
@@ -301,7 +305,7 @@ Cada PR roda as verificações das partes que ele muda, e o Sonar. Na `main` rod
 - `ghcr.io/mauriciogmathias/fiapx-notificacao`
 - `ghcr.io/mauriciogmathias/fiapx-pagina` (nginx com a página)
 
-A tag `latest` é a última versão da `main`, e a `sha-<commit>` aponta sempre para o mesmo commit. O sistema roda localmente, sem nuvem: custa zero, e qualquer pessoa o reproduz por inteiro ([ADR 0015](docs/adr/0015-docker-compose-e-kubernetes-local.md)).
+A tag `latest` é a última versão da `main`, e a `sha-<commit>` aponta sempre para o mesmo commit. O sistema roda localmente, sem nuvem: custa zero, e qualquer pessoa o reproduz por inteiro.
 
 ## Por dentro do código
 
@@ -312,7 +316,7 @@ A tag `latest` é a última versão da `main`, e a `sha-<commit>` aponta sempre 
 | [`backend/`](backend) | Tudo o que é Go: os quatro serviços em `servicos/`, o módulo `compartilhado/` e a configuração do lint |
 | [`frontend/`](frontend) | A página web, em HTML, CSS e JavaScript puros (`pagina/`), e os testes dela (`testes/`) |
 | [`infra/`](infra) | O que serve às duas partes: criação do banco, filas do RabbitMQ, monitoramento, manifestos do Kubernetes, script do `.env` e verificações |
-| [`docs/`](docs) | Requisitos, arquitetura, decisões e contratos |
+| [`docs/`](docs) | Requisitos, arquitetura, fluxos, API, eventos, banco de dados e decisões |
 
 ### Clean Architecture
 
@@ -373,7 +377,9 @@ erDiagram
     }
 ```
 
-As linhas tracejadas são ligações sem chave estrangeira. Entre serviços elas nem seriam possíveis: cada um só acessa o próprio schema. As colunas completas estão no [modelo de dados](docs/contratos/modelo-de-dados.md).
+As linhas tracejadas são ligações sem chave estrangeira. Entre serviços elas nem seriam possíveis: cada um só acessa o próprio schema.
+
+**Saiba mais:** [Banco de dados](docs/banco-de-dados.md), com todas as colunas, o cache e os arquivos.
 
 Ninguém roda script à mão: tudo é criado quando o ambiente sobe.
 
@@ -402,7 +408,7 @@ Tudo passa por `http://localhost:8080`. As rotas com 🔒 exigem o cabeçalho `A
 | `POST` 🔒 | `/api/videos/{idVideo}/link-download` | Gera o link temporário do `.zip` |
 | `GET` | `/api/videos/{idVideo}/arquivo` | Baixa o `.zip`, com o token do link |
 
-Os corpos, os códigos de erro e os exemplos estão no OpenAPI de [autenticação](docs/contratos/openapi/autenticacao.yaml) e de [vídeos](docs/contratos/openapi/videos.yaml). Para testar pela linha de comando, rode isto com o [sistema no ar](#ambiente-local), dentro da pasta do projeto. Se repetir, troque o nome e o e-mail, porque a conta já existe:
+Para testar pela linha de comando, rode isto com o [sistema no ar](#ambiente-local), dentro da pasta do projeto. Se repetir, troque o nome e o e-mail, porque a conta já existe:
 
 ```sh
 token=$(curl --silent http://localhost:8080/api/autenticacao/cadastro \
@@ -416,6 +422,8 @@ curl --header "Authorization: Bearer $token" \
 
 curl --header "Authorization: Bearer $token" http://localhost:8080/api/videos
 ```
+
+**Saiba mais:** [API](docs/api.md), com os erros de cada rota e o contrato no Swagger UI.
 
 ## Como executar
 
@@ -549,19 +557,19 @@ Para ver a escala automática, siga para [Kubernetes](#kubernetes-com-escala-aut
 | Redis 8 | `127.0.0.1:6379` | Cache da listagem, com senha |
 | SeaweedFS | http://127.0.0.1:8333 (API S3) | Bucket `fiapx-arquivos` |
 | Mailpit | `127.0.0.1:1025` (SMTP) e http://127.0.0.1:8025 (caixa de entrada) | E-mails de teste |
-| Serviço de autenticação | http://localhost:8080/api/autenticacao, pelo nginx | Cadastro, login e senha nova ([contrato](docs/contratos/openapi/autenticacao.yaml)) |
-| Serviço de vídeos | http://localhost:8080/api/videos, pelo nginx | Envio, status e download dos vídeos, e a limpeza dos arquivos vencidos ([contrato](docs/contratos/openapi/videos.yaml)) |
-| Processador | sem porta publicada: só consome a fila | Extrai 1 frame por segundo com o ffmpeg e gera o zip ([eventos](docs/contratos/eventos.md)). Sobem dois, cada um com um vídeo por vez. Para mudar: `docker compose up --detach --scale processador=3` |
-| Serviço de notificação | sem porta publicada: só consome a fila | Envia os e-mails: vídeo pronto, erro no vídeo e link de senha nova ([eventos](docs/contratos/eventos.md)). O e-mail aparece no Mailpit |
+| Serviço de autenticação | http://localhost:8080/api/autenticacao, pelo nginx | Cadastro, login e senha nova |
+| Serviço de vídeos | http://localhost:8080/api/videos, pelo nginx | Envio, status e download dos vídeos, e a limpeza dos arquivos vencidos |
+| Processador | sem porta publicada: só consome a fila | Extrai 1 frame por segundo com o ffmpeg e gera o zip. Sobem dois, cada um com um vídeo por vez. Para mudar: `docker compose up --detach --scale processador=3` |
+| Serviço de notificação | sem porta publicada: só consome a fila | Envia os e-mails: vídeo pronto, erro no vídeo e link de senha nova. O e-mail aparece no Mailpit |
 | Grafana | http://127.0.0.1:3000 | Painel com vídeos, filas, tempos e e-mails. Usuário `admin`, senha em `SENHA_GRAFANA` no `.env` |
-| Prometheus | http://127.0.0.1:9090 | Coleta e guarda as [métricas](docs/contratos/metricas.md) dos serviços e das filas |
-| Jaeger | http://127.0.0.1:16686 | Linha do tempo de cada vídeo pelos serviços. Escolha o serviço `videos` e busque por `idVideo=<identificador>` em *Attributes*, ou cole em *Lookup by Trace ID* o `idRastro` de uma linha de log ([ADR 0022](docs/adr/0022-rastreamento-com-opentelemetry-e-jaeger.md)) |
+| Prometheus | http://127.0.0.1:9090 | Coleta e guarda as métricas dos serviços e das filas |
+| Jaeger | http://127.0.0.1:16686 | Linha do tempo de cada vídeo pelos serviços. Escolha o serviço `videos` e busque por `idVideo=<identificador>` em *Attributes*, ou cole em *Lookup by Trace ID* o `idRastro` de uma linha de log |
 
 Depois de mudar a página ou o nginx, construa a imagem de novo: `docker compose up --detach --wait --build nginx`.
 
 ### Kubernetes, com escala automática
 
-O mesmo sistema num cluster local, em que o número de processadores acompanha o tamanho da fila, de 1 a 3 ([ADR 0023](docs/adr/0023-escala-automatica-com-keda.md)). Além do Docker, precisa do [kind](https://kind.sigs.k8s.io/) 0.32 ou superior, do [`kubectl`](https://kubernetes.io/docs/tasks/tools/) e de um Docker com pelo menos 4 CPUs (o ideal são 6) e 5 GB de memória.
+O mesmo sistema num cluster local, em que o número de processadores acompanha o tamanho da fila, de 1 a 3. Além do Docker, precisa do [kind](https://kind.sigs.k8s.io/) 0.32 ou superior, do [`kubectl`](https://kubernetes.io/docs/tasks/tools/) e de um Docker com pelo menos 4 CPUs (o ideal são 6) e 5 GB de memória.
 
 Com o `.env` já criado, pare o compose, porque os dois usam a porta 8080. Os dados dele ficam guardados. Depois, suba o cluster. O script instala o KEDA, constrói as imagens e sobe tudo:
 
@@ -697,10 +705,15 @@ Elas ficam fora do `.env.example` de propósito: o `infra/criar_arquivo_env.sh` 
 
 ## Documentação
 
-| Documento | Conteúdo |
+Este README basta para entender, rodar e testar o projeto. Para ir mais fundo, cada documento responde a uma pergunta, e todos têm um botão para voltar aqui:
+
+| Quero saber | Abra |
 |---|---|
-| [Requisitos](docs/requisitos.md) | O enunciado e os requisitos levantados pelo grupo, com onde cada um foi atendido |
-| [Arquitetura](docs/arquitetura/README.md) | Diagramas C4 e de sequência |
-| [Decisões de arquitetura (ADRs)](docs/adr/README.md) | O contexto, as alternativas e as consequências de cada escolha |
-| [Contratos](docs/contratos/README.md) | Rotas (OpenAPI), eventos, métricas e modelo de dados |
-| [Como contribuir](CONTRIBUTING.md) | Convenções de código, testes, commits e Pull Requests |
+| O que foi pedido, onde foi atendido e quais são os limites | [Requisitos](docs/requisitos.md) |
+| Quais são as partes do sistema e como cada uma é por dentro | [Arquitetura](docs/arquitetura.md) |
+| O que acontece, passo a passo, em cada situação | [Fluxos](docs/fluxos.md) |
+| Quais são as rotas e como chamá-las | [API](docs/api.md) |
+| O que passa pelas filas | [Eventos](docs/eventos.md) |
+| Quais são as tabelas e onde ficam os arquivos | [Banco de dados](docs/banco-de-dados.md) |
+| Por que cada escolha foi feita | [Decisões](docs/adr/README.md) |
+| Como contribuir com o código | [Como contribuir](CONTRIBUTING.md) |
