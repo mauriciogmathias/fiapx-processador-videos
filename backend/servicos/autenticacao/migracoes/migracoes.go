@@ -1,4 +1,4 @@
-// Package migracoes embute no binario as migracoes SQL do schema autenticacao (ADR 0012).
+// Package migracoes embute no binario as migracoes SQL do schema autenticacao (RFC-003).
 package migracoes
 
 import "embed"

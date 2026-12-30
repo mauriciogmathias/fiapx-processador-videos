@@ -1,5 +1,5 @@
 // Package ferramentasvideo roda o ffprobe e o ffmpeg com exec.CommandContext, sem shell e com
-// tempo maximo (ADR 0016). A saida deles so vai para o log do processador, nunca para o usuario
+// tempo maximo (ADR-006). A saida deles so vai para o log do processador, nunca para o usuario
 // (RL16).
 package ferramentasvideo
 
@@ -32,7 +32,7 @@ const (
 	// limite de 4 vezes e para o cabecalho invalido, que pediria uma imagem grande demais.
 	filtroFrames = "fps=1,scale=w=round(iw*clip(sar\\,1/4\\,4)):h=ih,setsar=1"
 	// O PNG nao perde qualidade em nenhum nivel. O 1 gasta bem menos CPU que o padrao, e o arquivo fica
-	// ate uns 20% maior num video pesado (ADR 0018).
+	// ate uns 20% maior num video pesado (RFC-002).
 	nivelCompressaoPng = "1"
 	// Basta para o log explicar a falha sem guardar milhares de linhas de um video corrompido.
 	tamanhoMaximoSaidaErro = 4096

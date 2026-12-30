@@ -1,5 +1,5 @@
 // Package mensageriaeventos liga o processador a fila: recebe o video.enviado, publica os eventos
-// de status e responde ao broker conforme a tabela de docs/contratos/eventos.md.
+// de status e responde ao broker conforme a tabela de docs/contratos.md.
 package mensageriaeventos
 
 import (
@@ -24,7 +24,7 @@ const (
 	CreditosConsumo = 1
 	// tempoMaximoTratamento cobre o que o tempo maximo do ffmpeg nao cobre: um armazenamento que
 	// trava no meio do download ou do envio. Menor que o tempo de consumo da fila (10 min), que
-	// libera a mensagem sem contar a falha (ADR 0018).
+	// libera a mensagem sem contar a falha (RFC-002).
 	tempoMaximoTratamento = 9 * time.Minute
 )
 

@@ -16,7 +16,7 @@ const (
 	// 10 minutos (RL14).
 	duracaoMaximaVideoPadrao = 10 * time.Minute
 	// Sempre menor que o tempo de consumo da fila (10 min), que nao conta para o limite de
-	// entregas (ADR 0018).
+	// entregas (RFC-002).
 	tempoMaximoFfmpegPadrao = 5 * time.Minute
 )
 

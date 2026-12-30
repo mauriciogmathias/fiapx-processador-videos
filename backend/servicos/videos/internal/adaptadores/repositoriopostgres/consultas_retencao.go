@@ -34,7 +34,7 @@ WHERE NOT EXISTS (SELECT 1 FROM videos WHERE videos.id = candidatos.id)`
 
 const sqlApagarEventosPublicados = `DELETE FROM outbox WHERE publicado_em < $1`
 
-// ConsultasRetencaoPostgres atende a limpeza periodica (DP09).
+// ConsultasRetencaoPostgres atende a limpeza periodica (ADR-005).
 type ConsultasRetencaoPostgres struct {
 	banco *sql.DB
 }

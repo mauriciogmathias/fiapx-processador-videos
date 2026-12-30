@@ -1,5 +1,5 @@
 // Package dominio guarda as regras do servico de videos: a maquina de estados que so anda para
-// a frente (ADR 0004, RL06, RL16), os motivos de erro e a validacao do arquivo enviado (RL07,
+// a frente (ADR-004, RL06, RL16), os motivos de erro e a validacao do arquivo enviado (RL07,
 // RL08). E Go puro, sem HTTP, banco, fila nem armazenamento.
 package dominio
 
@@ -27,7 +27,7 @@ var (
 )
 
 // Dono e o usuario que enviou o video, sempre vindo do token. O e-mail e o nome ficam gravados
-// para o pedido de notificacao (DP01).
+// para o pedido de notificacao (ADR-003).
 type Dono struct {
 	IdentificadorUsuario uuid.UUID
 	NomeUsuario          string

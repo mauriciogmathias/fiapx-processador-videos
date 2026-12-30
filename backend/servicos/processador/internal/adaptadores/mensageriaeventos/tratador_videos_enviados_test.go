@@ -140,7 +140,7 @@ func conferirLinhasMetricas(t *testing.T, registroMetricas *metricas.Registro, l
 }
 
 func TestTratarComTempoMaximo(t *testing.T) {
-	t.Run("deve limitar o tratamento a menos que o tempo de consumo da fila, de 10 min (ADR 0018)", func(t *testing.T) {
+	t.Run("deve limitar o tratamento a menos que o tempo de consumo da fila, de 10 min (RFC-002)", func(t *testing.T) {
 		processador := &processadorTeste{}
 		tratar(processador, codificarEvento(t, eventos.TipoVideoEnviado, eventos.VideoEnviado{IdentificadorVideo: videoTeste, ChaveObjetoVideo: chaveOriginalTeste}))
 		if processador.tempoRestante <= 0 || processador.tempoRestante >= 10*time.Minute {

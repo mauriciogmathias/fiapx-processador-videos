@@ -40,7 +40,7 @@ type RepositorioVideos interface {
 	BuscarPorIdentificador(contexto context.Context, identificadorVideo uuid.UUID) (dominio.Video, error)
 }
 
-// ConsultasRetencao encontra o que a limpeza periodica precisa apagar (RL15, DP09). Cada lista
+// ConsultasRetencao encontra o que a limpeza periodica precisa apagar (RL15, ADR-005). Cada lista
 // vem em lotes, para um ciclo nao ficar longo demais.
 type ConsultasRetencao interface {
 	// ListarRetencaoVencida devolve os videos finalizados ate a data, ainda nao expirados.
@@ -82,7 +82,7 @@ type ObjetoAberto struct {
 // ErroLinkInvalido cobre o token de download adulterado, de outro video ou vencido.
 var ErroLinkInvalido = errors.New("link de download invalido ou expirado")
 
-// AssinadorLinkDownload assina o link de um unico video com prazo de validade (DP02).
+// AssinadorLinkDownload assina o link de um unico video com prazo de validade (ADR-005).
 type AssinadorLinkDownload interface {
 	Assinar(identificadorVideo uuid.UUID, expiraEm time.Time) string
 	// Verificar devolve ErroLinkInvalido se o token nao e deste video ou ja venceu.

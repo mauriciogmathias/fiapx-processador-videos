@@ -27,7 +27,7 @@ spec:
       securityContext:
         runAsNonRoot: true
       # Ao reduzir, o Kubernetes pode escolher uma replica no meio de um video. Ela tem tempo de termina-lo:
-      # o processador limita cada video a 9 min (ADR 0018)
+      # o processador limita cada video a 9 min (RFC-002)
       terminationGracePeriodSeconds: 600
       initContainers:
         - name: esperar-dependencias
@@ -60,12 +60,12 @@ spec:
             periodSeconds: 5
             timeoutSeconds: 5
           resources:
-            # O ffmpeg usa a quantidade de threads do limite de CPU (ADR 0018). A reserva e menor para as 3
+            # O ffmpeg usa a quantidade de threads do limite de CPU (RFC-002). A reserva e menor para as 3
             # replicas caberem numa maquina com 4 CPUs
             requests: {cpu: 500m, memory: 256Mi}
             limits: {cpu: "2", memory: 1Gi}
 ---
-# Escala pelo tamanho da fila (RL11, ADR 0023): cada replica trata um video por vez, entao a conta e uma
+# Escala pelo tamanho da fila (RL11, ADR-008): cada replica trata um video por vez, entao a conta e uma
 # replica por video na fila ou em processamento
 apiVersion: keda.sh/v1alpha1
 kind: ScaledObject

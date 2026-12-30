@@ -19,7 +19,7 @@ const (
 type chaveIdentidade struct{}
 
 // exigirToken valida o token antes de qualquer rota protegida; o usuario das rotas vem sempre
-// do token, nunca da requisicao (ADR 0016).
+// do token, nunca da requisicao (ADR-006).
 func (api *ApiVideos) exigirToken(proximo http.Handler) http.Handler {
 	return http.HandlerFunc(func(escritorResposta http.ResponseWriter, requisicao *http.Request) {
 		identidade, erro := api.validador.Validar(extrairToken(requisicao))

@@ -78,7 +78,7 @@ func atenderAteEncerramento(contexto context.Context, servidor *http.Server, ouv
 var caminhosSondas = map[string]bool{"/saude": true, "/metricas": true}
 
 // RegistrarRequisicoes grava metodo, caminho, status e duracao de cada requisicao. Nunca grava
-// a query string, os cabecalhos nem o corpo, que podem levar senha ou token (ADR 0016).
+// a query string, os cabecalhos nem o corpo, que podem levar senha ou token (ADR-006).
 func RegistrarRequisicoes(registrador *slog.Logger, proximo http.Handler) http.Handler {
 	return http.HandlerFunc(func(escritorResposta http.ResponseWriter, requisicao *http.Request) {
 		inicio := time.Now()

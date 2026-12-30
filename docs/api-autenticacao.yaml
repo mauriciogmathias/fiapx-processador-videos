@@ -100,7 +100,7 @@ paths:
         '503':
           description: |
             O e-mail não pode ser enviado agora. Código: `ENVIO_INDISPONIVEL`. Vale
-            tentar de novo. Só acontece quando há conta com o e-mail (ADR 0020).
+            tentar de novo. Só acontece quando há conta com o e-mail (RFC-001).
           content:
             application/json:
               schema:
@@ -225,7 +225,7 @@ components:
       properties:
         token:
           type: string
-          description: JWT assinado com Ed25519. Formato das claims em docs/contratos/README.md.
+          description: JWT assinado com Ed25519. Formato das claims no README.md.
         tipo:
           type: string
           const: Bearer

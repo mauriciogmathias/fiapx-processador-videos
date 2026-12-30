@@ -1,4 +1,4 @@
-// Package migracoes aplica as migracoes em SQL puro de um servico na inicializacao (ADR 0012).
+// Package migracoes aplica as migracoes em SQL puro de um servico na inicializacao (RFC-003).
 // As migracoes sao numeradas, so andam para a frente e ficam registradas na tabela
 // migracoes_aplicadas do schema do servico. Um advisory lock impede que varias replicas
 // subindo juntas apliquem a mesma migracao.

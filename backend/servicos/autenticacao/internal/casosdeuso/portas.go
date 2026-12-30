@@ -10,7 +10,7 @@ import (
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/servicos/autenticacao/internal/dominio"
 )
 
-// ServicoSenhas calcula e confere o hash de senha (ADR 0006).
+// ServicoSenhas calcula e confere o hash de senha (RFC-001).
 type ServicoSenhas interface {
 	GerarHash(senha string) (string, error)
 	// VerificarSenha devolve false, sem erro, quando a senha nao confere.
@@ -22,7 +22,7 @@ type TokenAcesso struct {
 	ExpiraEm time.Time
 }
 
-// EmissorToken assina o token de acesso do usuario autenticado (ADR 0007).
+// EmissorToken assina o token de acesso do usuario autenticado (RFC-001).
 type EmissorToken interface {
 	Emitir(usuario dominio.Usuario) (TokenAcesso, error)
 }

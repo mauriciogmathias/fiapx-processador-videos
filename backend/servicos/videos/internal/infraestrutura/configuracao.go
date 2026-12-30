@@ -19,7 +19,7 @@ const (
 	bucketPadrao    = "fiapx-arquivos"
 	// 500 MB (RL08).
 	tamanhoMaximoVideoPadraoBytes = 500 << 20
-	// Cada envio usa cerca de 33 MB de memoria (ADR 0017): 4 envios ficam perto de 130 MB.
+	// Cada envio usa cerca de 33 MB de memoria (RFC-003): 4 envios ficam perto de 130 MB.
 	maximoEnviosSimultaneosPadrao = 4
 	// 7 dias (RL15).
 	prazoRetencaoPadrao             = 7 * 24 * time.Hour
@@ -60,7 +60,7 @@ type Configuracao struct {
 }
 
 // LerConfiguracao falha com a lista de todas as variaveis com problema; sem a chave publica ou a
-// chave do link o servico nao sobe, porque nao teria como validar o token nem o link (ADR 0016).
+// chave do link o servico nao sobe, porque nao teria como validar o token nem o link (ADR-006).
 func LerConfiguracao() (Configuracao, error) {
 	var leitor configuracao.LeitorVariaveis
 	configuracaoLida := Configuracao{

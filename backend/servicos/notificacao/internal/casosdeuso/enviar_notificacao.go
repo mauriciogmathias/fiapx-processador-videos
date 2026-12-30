@@ -18,7 +18,7 @@ func NovoEnviarNotificacao(registro RegistroNotificacoes, enviador EnviadorEmail
 }
 
 // Executar devolve false quando o e-mail daquela notificacao ja tinha saido. A garantia e "pelo menos uma
-// vez": se o servico cair entre enviar e gravar o registro, o e-mail sai de novo (ADR 0004).
+// vez": se o servico cair entre enviar e gravar o registro, o e-mail sai de novo (ADR-004).
 func (casoDeUso *EnviarNotificacao) Executar(contexto context.Context, notificacao dominio.Notificacao) (enviada bool, erro error) {
 	if erro := notificacao.Validar(); erro != nil {
 		return false, erro

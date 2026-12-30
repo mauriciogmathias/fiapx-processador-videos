@@ -1,4 +1,4 @@
-# O caminho vai sem a consulta: o link de download leva um token nela (ADR 0016)
+# O caminho vai sem a consulta: o link de download leva um token nela (ADR-006)
 log_format sem_consulta '$remote_addr [$time_local] "$request_method $uri" $status $body_bytes_sent ${request_time}s';
 
 # 10 tentativas por minuto por IP, com folga de 20 seguidas (RL18)
@@ -37,7 +37,7 @@ server {
     add_header X-Content-Type-Options nosniff always;
     add_header Cache-Control $politica_cache always;
 
-    # Os erros do proprio nginx usam o corpo de erro dos servicos (docs/contratos/README.md)
+    # Os erros do proprio nginx usam o corpo de erro dos servicos (README.md, API)
     error_page 413 @muito_grande;
     error_page 429 @tentativas_demais;
 

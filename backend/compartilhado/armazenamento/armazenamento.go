@@ -14,7 +14,7 @@ import (
 )
 
 // Sem o tamanho antes do envio, o cliente manda o arquivo em partes; com partes de 16 MB, um
-// envio de 500 MB usou no maximo 33 MB de memoria na validacao do ADR 0017.
+// envio de 500 MB usou no maximo 33 MB de memoria na validacao da RFC-003.
 const tamanhoParteEnvioBytes = 16 << 20
 
 const tipoConteudoBinario = "application/octet-stream"
@@ -34,7 +34,7 @@ type Armazenamento struct {
 }
 
 // Conectar confere a credencial e o bucket ja na subida, para o servico nao aceitar envios que
-// falhariam depois. So HTTP: o trafego nao sai da rede local (limitacao documentada no ADR 0016).
+// falhariam depois. So HTTP: o trafego nao sai da rede local (limitacao documentada no ADR-006).
 func Conectar(contexto context.Context, configuracao Configuracao) (*Armazenamento, error) {
 	cliente, erro := minio.New(configuracao.Endereco, &minio.Options{
 		Creds:  credentials.NewStaticV4(configuracao.ChaveAcesso, configuracao.ChaveSecreta, ""),

@@ -8,7 +8,7 @@ spec:
     - {name: otlp, port: 4318}
     - {name: pagina, port: 16686}
 ---
-# So em memoria, como no compose: recriar o pod apaga os rastros (ADR 0022)
+# So em memoria, como no compose: recriar o pod apaga os rastros (ADR-007)
 apiVersion: apps/v1
 kind: Deployment
 metadata:

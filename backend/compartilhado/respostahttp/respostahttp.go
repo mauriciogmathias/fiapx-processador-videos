@@ -1,5 +1,5 @@
 // Package respostahttp escreve as respostas JSON da API, com o corpo de erro comum a todos os
-// servicos (docs/contratos/README.md): um codigo estavel e uma mensagem para o usuario.
+// servicos (README.md, API): um codigo estavel e uma mensagem para o usuario.
 package respostahttp
 
 import (

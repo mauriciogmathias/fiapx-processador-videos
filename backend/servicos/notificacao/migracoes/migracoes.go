@@ -1,4 +1,4 @@
-// Package migracoes embute no binario as migracoes SQL do schema notificacao (ADR 0012).
+// Package migracoes embute no binario as migracoes SQL do schema notificacao (RFC-003).
 package migracoes
 
 import "embed"

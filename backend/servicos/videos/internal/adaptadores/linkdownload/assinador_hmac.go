@@ -1,5 +1,5 @@
 // Package linkdownload assina e confere o token do link temporario de download com
-// HMAC-SHA256 da biblioteca padrao (ADR 0009).
+// HMAC-SHA256 da biblioteca padrao (ADR-005).
 package linkdownload
 
 import (
@@ -34,7 +34,7 @@ func (assinador *AssinadorHmac) Assinar(identificadorVideo uuid.UUID, expiraEm t
 	return expiracao + separadorToken + base64.RawURLEncoding.EncodeToString(assinador.calcularAssinatura(identificadorVideo, expiracao))
 }
 
-// Verificar confere a assinatura antes da expiracao e compara em tempo constante (ADR 0016).
+// Verificar confere a assinatura antes da expiracao e compara em tempo constante (ADR-006).
 func (assinador *AssinadorHmac) Verificar(identificadorVideo uuid.UUID, token string, agora time.Time) error {
 	expiracao, assinaturaCodificada, separado := strings.Cut(token, separadorToken)
 	if !separado {

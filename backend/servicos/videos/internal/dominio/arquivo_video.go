@@ -102,11 +102,11 @@ func ExtrairIdentificadorDaChaveVideo(chave string) (uuid.UUID, bool) {
 	return identificador, erro == nil
 }
 
-// PrefixoObjetosVideo agrupa os videos enviados no armazenamento (docs/contratos/modelo-de-dados.md).
+// PrefixoObjetosVideo agrupa os videos enviados no armazenamento (docs/contratos.md).
 const PrefixoObjetosVideo = "videos/"
 
 // MontarChaveObjetoVideo usa so o identificador e a extensao: o nome enviado nunca vira caminho
-// (ADR 0016).
+// (ADR-006).
 func MontarChaveObjetoVideo(identificador uuid.UUID, extensao string) string {
 	return PrefixoObjetosVideo + identificador.String() + extensao
 }

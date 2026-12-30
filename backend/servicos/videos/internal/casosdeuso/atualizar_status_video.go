@@ -16,7 +16,7 @@ import (
 var ErroApagarOriginalAdiado = errors.New("a exclusao do video original ficou para a limpeza periodica")
 
 // AtualizarStatusVideo aplica os eventos do processador a maquina de estados. Eventos
-// repetidos ou atrasados nao gravam nada (ADR 0004).
+// repetidos ou atrasados nao gravam nada (ADR-004).
 type AtualizarStatusVideo struct {
 	repositorio   RepositorioVideos
 	armazenamento ArmazenamentoObjetos
@@ -73,7 +73,7 @@ func (casoDeUso *AtualizarStatusVideo) apagarVideoOriginal(contexto context.Cont
 }
 
 // MarcarErro pede a notificacao, pela outbox, so quando a transicao para ERRO e confirmada:
-// falhas repetidas ou atrasadas nao geram outro e-mail (DP01, RF08).
+// falhas repetidas ou atrasadas nao geram outro e-mail (ADR-003, RF08).
 func (casoDeUso *AtualizarStatusVideo) MarcarErro(contexto context.Context, identificadorVideo uuid.UUID, motivo dominio.MotivoErro) error {
 	agora := casoDeUso.obterAgora().UTC()
 	return casoDeUso.repositorio.AlterarVideo(contexto, identificadorVideo, func(video *dominio.Video) (bool, []EventoSaida, error) {

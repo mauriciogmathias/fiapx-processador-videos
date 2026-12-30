@@ -1,5 +1,5 @@
 // Package apihttp expoe o envio, a listagem e o download dos videos conforme
-// docs/contratos/openapi/videos.yaml, alem da rota interna GET /saude. Toda rota exige o token,
+// docs/api-videos.yaml, alem da rota interna GET /saude. Toda rota exige o token,
 // menos as publicas listadas aqui.
 package apihttp
 
@@ -78,7 +78,7 @@ func (api *ApiVideos) Rotas(registroMetricas *metricas.Registro, registrador *sl
 	roteadorPublico := http.NewServeMux()
 	roteadorPublico.Handle("GET /saude", servidorhttp.NovoManipuladorSaude(api.verificadorBanco, api.escritor))
 	roteadorPublico.Handle("GET /metricas", registroMetricas.NovoManipulador(registrador))
-	// A autorizacao do download vem do token de download na URL, nao do token de acesso (ADR 0009).
+	// A autorizacao do download vem do token de download na URL, nao do token de acesso (ADR-005).
 	roteadorPublico.HandleFunc("GET /api/videos/{idVideo}/arquivo", api.baixarArquivo)
 
 	roteadorProtegido := http.NewServeMux()

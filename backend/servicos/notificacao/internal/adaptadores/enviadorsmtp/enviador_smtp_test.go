@@ -132,7 +132,7 @@ func TestEnviarComFalha(t *testing.T) {
 				t.Fatalf("a falha nao aparece no rastro (RL21): %+v", trechos)
 			}
 			if strings.Contains(erro.Error(), "maria@exemplo.com") {
-				t.Fatalf("o erro vai para o log e nao pode ter o e-mail (ADR 0016): %v", erro)
+				t.Fatalf("o erro vai para o log e nao pode ter o e-mail (ADR-006): %v", erro)
 			}
 		})
 	}
