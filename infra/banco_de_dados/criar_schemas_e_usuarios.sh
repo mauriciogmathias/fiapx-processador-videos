@@ -1,7 +1,7 @@
 #!/bin/sh
 # Roda uma unica vez, na primeira subida do PostgreSQL (volume vazio), pelo mecanismo
 # /docker-entrypoint-initdb.d da imagem oficial. Cria um schema e um usuario de banco por
-# servico, com permissao so no proprio schema (ADR 0012). As tabelas sao criadas depois
+# servico, com permissao so no proprio schema (RFC-003). As tabelas sao criadas depois
 # pelas migracoes de cada servico.
 set -eu
 

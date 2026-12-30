@@ -78,7 +78,7 @@ func (api *ApiVideos) Rotas(registroMetricas *metricas.Registro, registrador *sl
 	roteadorPublico := http.NewServeMux()
 	roteadorPublico.Handle("GET /saude", servidorhttp.NovoManipuladorSaude(api.verificadorBanco, api.escritor))
 	roteadorPublico.Handle("GET /metricas", registroMetricas.NovoManipulador(registrador))
-	// A autorizacao do download vem do token de download na URL, nao do token de acesso (ADR 0009).
+	// A autorizacao do download vem do token de download na URL, nao do token de acesso (ADR-005).
 	roteadorPublico.HandleFunc("GET /api/videos/{idVideo}/arquivo", api.baixarArquivo)
 
 	roteadorProtegido := http.NewServeMux()

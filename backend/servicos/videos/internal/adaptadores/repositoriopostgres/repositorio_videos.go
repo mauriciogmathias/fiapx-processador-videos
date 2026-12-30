@@ -147,7 +147,7 @@ func buscarUm(linha *sql.Row) (dominio.Video, error) {
 }
 
 // inserirEventos guarda tambem a posicao no rastro, para a publicacao, que roda depois, continuar nele
-// (ADR 0022).
+// (ADR-007).
 func inserirEventos(contexto context.Context, transacao *sql.Tx, eventosGerados []casosdeuso.EventoSaida) error {
 	contextoRastro := rastreamento.LerContextoRastro(contexto)
 	for _, evento := range eventosGerados {

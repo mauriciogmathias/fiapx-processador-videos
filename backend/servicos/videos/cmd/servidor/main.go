@@ -43,7 +43,7 @@ const (
 	nomeTravaMigracoes = "migracoes-videos"
 	nomeTravaRetencao  = "retencao-videos"
 	// Fixadas pelos contratos: link valido por 5 min (docs/api-videos.yaml) e listagem no cache
-	// por 60 s (docs/banco-de-dados.md).
+	// por 60 s (docs/contratos.md).
 	validadeLinkDownload  = 5 * time.Minute
 	validadeCacheListagem = 60 * time.Second
 	// O tempo de leitura cobre o envio inteiro de um video de 500 MB numa rede de cerca de

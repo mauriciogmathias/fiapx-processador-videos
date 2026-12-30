@@ -33,7 +33,7 @@ type Configuracao struct {
 }
 
 // LerConfiguracao falha com a lista de todas as variaveis com problema; sem a chave privada o
-// servico nao sobe (ADR 0016).
+// servico nao sobe (ADR-006).
 func LerConfiguracao() (Configuracao, error) {
 	var leitor configuracao.LeitorVariaveis
 	configuracaoLida := Configuracao{

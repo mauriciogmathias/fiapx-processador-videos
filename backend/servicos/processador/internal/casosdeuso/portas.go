@@ -57,7 +57,7 @@ type ResultadoProcessamento struct {
 	Tentativa          int
 }
 
-// PublicadorEventos so devolve sucesso quando o broker aceitou o evento (docs/eventos.md).
+// PublicadorEventos so devolve sucesso quando o broker aceitou o evento (docs/contratos.md).
 type PublicadorEventos interface {
 	PublicarProcessando(contexto context.Context, identificadorVideo uuid.UUID, tentativa int) error
 	PublicarProcessado(contexto context.Context, resultado ResultadoProcessamento) error

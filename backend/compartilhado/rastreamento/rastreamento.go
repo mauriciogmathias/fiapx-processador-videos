@@ -1,5 +1,5 @@
 // Package rastreamento isola o OpenTelemetry: cada servico descreve o seu trabalho em trechos, e os
-// trechos de um mesmo video, em servicos diferentes, formam um unico rastro (ADR 0022). Sem Iniciar,
+// trechos de um mesmo video, em servicos diferentes, formam um unico rastro (ADR-007). Sem Iniciar,
 // tudo aqui funciona sem gravar nada, como nos testes e com o rastreamento desligado.
 package rastreamento
 

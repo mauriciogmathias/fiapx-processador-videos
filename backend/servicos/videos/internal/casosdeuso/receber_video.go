@@ -117,7 +117,7 @@ func (casoDeUso *ReceberVideo) gravarVideo(contexto context.Context, chaveObjeto
 	return tamanhoBytes, nil
 }
 
-// Se a limpeza tambem falhar, o objeto fica orfao e a rotina de retencao o apaga (ADR 0013).
+// Se a limpeza tambem falhar, o objeto fica orfao e a rotina de retencao o apaga (ADR-005).
 func (casoDeUso *ReceberVideo) apagarObjetoGravado(contexto context.Context, chaveObjeto string) error {
 	contextoLimpeza, cancelar := context.WithTimeout(context.WithoutCancel(contexto), tempoMaximoLimpezaObjeto)
 	defer cancelar()

@@ -153,7 +153,7 @@ func (enviador *EnviadorSmtp) protegerEAutenticar(cliente *smtp.Client) error {
 }
 
 // protegerComTls desiste se o servidor nao oferece TLS: os e-mails levam o link de senha nova, que
-// serve a quem o interceptar (ADR 0016).
+// serve a quem o interceptar (ADR-006).
 func (enviador *EnviadorSmtp) protegerComTls(cliente *smtp.Client) error {
 	if ofereceTls, _ := cliente.Extension(extensaoStartTls); !ofereceTls {
 		if enviador.configuracao.Endereco == enviador.configuracao.EnderecoSemTls {

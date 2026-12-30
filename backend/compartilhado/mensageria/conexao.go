@@ -1,5 +1,5 @@
 // Package mensageria conecta os servicos ao RabbitMQ pelo AMQP 1.0 com o cliente oficial
-// rabbitmq-amqp-go-client (ADR 0018). O cliente fica isolado aqui, atras de tipos proprios.
+// rabbitmq-amqp-go-client (RFC-002). O cliente fica isolado aqui, atras de tipos proprios.
 package mensageria
 
 import (
@@ -15,7 +15,7 @@ import (
 
 var ErroConexaoIndisponivel = errors.New("a conexao com o RabbitMQ nao esta aberta")
 
-// ExchangeEventos recebe todos os eventos (docs/eventos.md).
+// ExchangeEventos recebe todos os eventos (docs/contratos.md).
 const ExchangeEventos = "fiapx.eventos"
 
 // A reconexao dobra a espera a cada tentativa, ate o teto de 1 minuto do cliente: 30 tentativas

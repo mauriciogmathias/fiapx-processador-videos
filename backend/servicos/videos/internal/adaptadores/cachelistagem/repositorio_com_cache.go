@@ -1,5 +1,5 @@
 // Package cachelistagem guarda no Redis a listagem de videos de cada usuario, a consulta mais
-// frequente por causa do polling da pagina (ADR 0011). O cache e opcional: se o Redis falhar, a
+// frequente por causa do polling da pagina (ADR-002). O cache e opcional: se o Redis falhar, a
 // listagem vem direto do PostgreSQL (RT01).
 package cachelistagem
 
@@ -14,7 +14,7 @@ import (
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/servicos/videos/internal/dominio"
 )
 
-// Chaves de docs/banco-de-dados.md: videos:listagem:<idUsuario>:versao guarda a versao
+// Chaves de docs/contratos.md: videos:listagem:<idUsuario>:versao guarda a versao
 // atual, e videos:listagem:<idUsuario>:<versao> guarda a listagem daquela versao.
 const (
 	prefixoChave = "videos:listagem:"

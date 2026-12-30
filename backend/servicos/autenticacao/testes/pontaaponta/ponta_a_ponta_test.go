@@ -154,7 +154,7 @@ func TestCadastroELoginPontaAPonta(t *testing.T) {
 			t.Fatalf("buscar hash: %v", erro)
 		}
 		if !strings.HasPrefix(hashSenha, "pbkdf2-sha256$600000$") || strings.Contains(hashSenha, senhaTeste) {
-			t.Fatalf("hash fora do formato do ADR 0006: %s", hashSenha)
+			t.Fatalf("hash fora do formato da RFC-001: %s", hashSenha)
 		}
 	})
 

@@ -10,7 +10,7 @@ import (
 	"uuid"
 )
 
-// toleranciaRelogio absorve pequenas diferencas de relogio entre os servicos (ADR 0016).
+// toleranciaRelogio absorve pequenas diferencas de relogio entre os servicos (ADR-006).
 const toleranciaRelogio = 5 * time.Second
 
 const quantidadePartesToken = 3

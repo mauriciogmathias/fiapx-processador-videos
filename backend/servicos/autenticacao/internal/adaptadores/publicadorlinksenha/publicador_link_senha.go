@@ -1,5 +1,5 @@
 // Package publicadorlinksenha pede ao servico de notificacao, pela fila, o e-mail com o link para
-// criar uma senha nova (RL20, docs/eventos.md).
+// criar uma senha nova (RL20, docs/contratos.md).
 package publicadorlinksenha
 
 import (

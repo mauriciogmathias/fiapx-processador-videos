@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Confere a escala automatica no Kubernetes (RF04, RL11, ADR 0023): envia varios videos de uma vez, espera o
+# Confere a escala automatica no Kubernetes (RF04, RL11, ADR-008): envia varios videos de uma vez, espera o
 # processador chegar ao maximo de replicas, confere que todos os videos terminam em CONCLUIDO e que as replicas
 # voltam a uma. Precisa do cluster do infra/subir_kubernetes.sh.
 set -euo pipefail

@@ -1,4 +1,4 @@
-# Configuracao do golangci-lint v2 para todos os modulos Go do backend (ADR 0014).
+# Configuracao do golangci-lint v2 para todos os modulos Go do backend (ADR-001).
 version: "2"
 
 run:

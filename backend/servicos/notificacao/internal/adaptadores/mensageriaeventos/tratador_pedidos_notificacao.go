@@ -1,5 +1,5 @@
 // Package mensageriaeventos liga o servico de notificacao a fila: recebe os pedidos de
-// e-mail e responde ao broker conforme a tabela de docs/eventos.md.
+// e-mail e responde ao broker conforme a tabela de docs/contratos.md.
 package mensageriaeventos
 
 import (

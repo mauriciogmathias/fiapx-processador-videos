@@ -260,7 +260,7 @@ services:
     stop_grace_period: 40s
     restart: unless-stopped
 
-  # Unica entrada da aplicacao: entrega a pagina e encaminha a API (ADR 0008)
+  # Unica entrada da aplicacao: entrega a pagina e encaminha a API (ADR-003)
   nginx:
     image: fiapx/pagina:local
     build:
@@ -275,7 +275,7 @@ services:
       retries: 12
     restart: unless-stopped
 
-  # Coleta as metricas dos servicos e das filas (RL12, ADR 0021). Sem senha: a porta so atende esta maquina
+  # Coleta as metricas dos servicos e das filas (RL12, ADR-007). Sem senha: a porta so atende esta maquina
   prometheus:
     image: prom/prometheus:v3.17.0
     command:
@@ -320,7 +320,7 @@ services:
       retries: 24
     restart: unless-stopped
 
-  # Mostra o caminho de cada video pelos servicos (RL21, ADR 0022). So em memoria: recriar o container
+  # Mostra o caminho de cada video pelos servicos (RL21, ADR-007). So em memoria: recriar o container
   # apaga os rastros. Sem senha: a porta so atende esta maquina
   jaeger:
     image: cr.jaegertracing.io/jaegertracing/jaeger:2.23.0

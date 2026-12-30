@@ -27,7 +27,7 @@ export function criarItens() {
     temVideoEmAndamento: () =>
       itens.some(({ video }) => video && ['RECEBIDO', 'PROCESSANDO'].includes(video.status)),
 
-    /* Com a aba escondida, so um envio justifica consultar: e a lista que percebe a volta da conexao (ADR 0011). */
+    /* Com a aba escondida, so um envio justifica consultar: e a lista que percebe a volta da conexao (ADR-002). */
     precisamDeConsulta({ falhou, abaEscondida }) {
       if (this.enviosPendentes().length) return true;
       return !abaEscondida && (falhou || !carregados || this.temVideoEmAndamento());

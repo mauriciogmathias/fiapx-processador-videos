@@ -14,7 +14,7 @@ const (
 )
 
 // TravaExclusivaPostgres usa um advisory lock de sessao: so uma replica executa a acao por vez,
-// e as outras pulam o ciclo em vez de esperar (ADR 0013).
+// e as outras pulam o ciclo em vez de esperar (ADR-005).
 type TravaExclusivaPostgres struct {
 	banco     *sql.DB
 	nomeTrava string

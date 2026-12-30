@@ -15,7 +15,7 @@ type LinkDownload struct {
 }
 
 // GerarLinkDownload so libera o link do dono de um video CONCLUIDO com o zip ainda guardado
-// (RF03, ADR 0009). Um video de outro usuario responde como inexistente (ADR 0016).
+// (RF03, ADR-005). Um video de outro usuario responde como inexistente (ADR-006).
 type GerarLinkDownload struct {
 	repositorio RepositorioVideos
 	assinador   AssinadorLinkDownload

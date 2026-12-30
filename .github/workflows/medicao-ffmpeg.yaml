@@ -1,6 +1,6 @@
 name: Medicao do ffmpeg
 
-# Mede um video pesado de 10 min em 1080p numa maquina Linux x64 (ADR 0018). So roda quando muda algo que afeta o
+# Mede um video pesado de 10 min em 1080p numa maquina Linux x64 (RFC-002). So roda quando muda algo que afeta o
 # tempo: a versao do ffmpeg, na imagem, ou os argumentos dele.
 on:
   pull_request:

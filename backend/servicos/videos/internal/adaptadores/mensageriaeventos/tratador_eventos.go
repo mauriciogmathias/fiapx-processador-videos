@@ -1,6 +1,6 @@
 // Package mensageriaeventos liga o servico de videos a fila: aplica os eventos de status e as
 // mensagens mortas aos videos e publica a outbox, respondendo ao broker conforme a tabela de
-// docs/eventos.md.
+// docs/contratos.md.
 package mensageriaeventos
 
 import (

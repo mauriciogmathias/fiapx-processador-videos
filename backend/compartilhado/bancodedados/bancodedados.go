@@ -1,5 +1,5 @@
 // Package bancodedados abre o pool de conexoes com o PostgreSQL. E o unico pacote que importa o
-// driver pgx (ADR 0012, dependencia aprovada); o resto do codigo usa so database/sql.
+// driver pgx (RFC-003, dependencia aprovada); o resto do codigo usa so database/sql.
 package bancodedados
 
 import (
@@ -29,7 +29,7 @@ type Configuracao struct {
 }
 
 // MontarUrlConexao escapa usuario e senha, que podem ter qualquer caractere. Sem TLS: o banco
-// so e alcancado pela rede interna do ambiente local (ADR 0016, limitacoes aceitas).
+// so e alcancado pela rede interna do ambiente local (ADR-006, limitacoes aceitas).
 func MontarUrlConexao(configuracao Configuracao) string {
 	urlConexao := url.URL{
 		Scheme:   "postgres",

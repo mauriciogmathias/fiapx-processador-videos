@@ -14,7 +14,7 @@ type TokenEmitido struct {
 	ExpiraEm time.Time
 }
 
-// Emissor assina tokens. So o servico de autenticacao tem a chave privada (ADR 0007).
+// Emissor assina tokens. So o servico de autenticacao tem a chave privada (RFC-001).
 type Emissor struct {
 	chavePrivada ed25519.PrivateKey
 	validade     time.Duration

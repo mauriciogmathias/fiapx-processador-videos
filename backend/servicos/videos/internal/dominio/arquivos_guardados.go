@@ -41,7 +41,7 @@ func (video Video) NomeArquivoDownload() string {
 	return nomeSemExtensao + extensaoZip
 }
 
-// MontarChaveObjetoZip segue a chave fixa que o processador usa (docs/banco-de-dados.md).
+// MontarChaveObjetoZip segue a chave fixa que o processador usa (docs/contratos.md).
 func MontarChaveObjetoZip(identificador uuid.UUID) string {
 	return "zips/" + identificador.String() + extensaoZip
 }
