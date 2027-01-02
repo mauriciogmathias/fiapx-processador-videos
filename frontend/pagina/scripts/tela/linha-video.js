@@ -2,6 +2,8 @@ import { descreverItem } from '../regras/descricao-item.js';
 
 const modelo = document.getElementById('modelo-linha-video');
 const FIM_VISIVEL_DO_NOME = 12;
+/* Um nome curto cabe em qualquer tela e fica inteiro, para a busca, a copia e o leitor de tela. */
+const TAMANHO_NOME_CURTO = 20;
 
 const acoesPorEstado = {
   'aguardando-envio': [['cancelar', 'Cancelar']],
@@ -56,7 +58,7 @@ export function atualizarLinha(linha, item) {
   const nome = linha.querySelector('.nome-arquivo');
   if (nome.title !== descricao.nome) {
     const letras = [...descricao.nome];
-    const corte = Math.max(1, letras.length - FIM_VISIVEL_DO_NOME);
+    const corte = letras.length <= TAMANHO_NOME_CURTO ? letras.length : letras.length - FIM_VISIVEL_DO_NOME;
     nome.title = descricao.nome;
     nome.querySelector('.nome-arquivo-inicio').textContent = letras.slice(0, corte).join('');
     nome.querySelector('.nome-arquivo-fim').textContent = letras.slice(corte).join('');

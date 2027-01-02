@@ -1,5 +1,5 @@
 // Package metricas guarda os numeros de um servico e os entrega ao Prometheus no formato de texto
-// 0.0.4 (RL12, ADR 0021). Os nomes seguem prometheus.io/docs/practices/naming.
+// 0.0.4 (RL12, ADR-007). Os nomes seguem prometheus.io/docs/practices/naming.
 package metricas
 
 import (

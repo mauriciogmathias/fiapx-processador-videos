@@ -6,6 +6,8 @@ import (
 	"mime/multipart"
 	"net/http"
 	"strconv"
+	"strings"
+	"uuid"
 
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/rastreamento"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/servicos/videos/internal/casosdeuso"
@@ -14,6 +16,8 @@ import (
 
 const (
 	campoArquivo = "arquivo"
+	// Opcional e igual em toda repeticao do mesmo envio
+	cabecalhoCodigoEnvio = "Codigo-Envio"
 	// Cabe as fronteiras e os cabecalhos das partes do multipart, que nao contam no tamanho do video.
 	margemCorpoMultipartBytes = 1 << 20
 	segundosAteNovoEnvio      = 5
@@ -21,12 +25,15 @@ const (
 )
 
 const (
-	codigoArquivoAusente     = "ARQUIVO_AUSENTE"
-	mensagemArquivoAusente   = "Selecione um vídeo para enviar."
-	codigoArquivoMuitoGrande = "ARQUIVO_MUITO_GRANDE"
-	codigoFormatoNaoAceito   = "FORMATO_NAO_ACEITO"
-	codigoServicoSaturado    = "SERVICO_SATURADO"
-	mensagemServicoSaturado  = "Muitos envios ao mesmo tempo. O envio será repetido em instantes."
+	codigoArquivoAusente        = "ARQUIVO_AUSENTE"
+	mensagemArquivoAusente      = "Selecione um vídeo para enviar."
+	codigoArquivoMuitoGrande    = "ARQUIVO_MUITO_GRANDE"
+	codigoFormatoNaoAceito      = "FORMATO_NAO_ACEITO"
+	mensagemConteudoInesperado  = "O arquivo está vazio, danificado ou não é um vídeo do formato indicado no nome."
+	codigoCodigoEnvioInvalido   = "CODIGO_ENVIO_INVALIDO"
+	mensagemCodigoEnvioInvalido = "O código do envio é inválido."
+	codigoServicoSaturado       = "SERVICO_SATURADO"
+	mensagemServicoSaturado     = "Muitos envios ao mesmo tempo. O envio será repetido em instantes."
 )
 
 var erroArquivoAusente = errors.New("a requisicao nao tem o campo arquivo")
@@ -41,6 +48,11 @@ func (api *ApiVideos) enviar(escritorResposta http.ResponseWriter, requisicao *h
 	}
 	defer api.liberarVagaEnvio()
 
+	codigoEnvio, erro := lerCodigoEnvio(requisicao)
+	if erro != nil {
+		api.escritor.EscreverErro(escritorResposta, http.StatusBadRequest, codigoCodigoEnvioInvalido, mensagemCodigoEnvioInvalido)
+		return
+	}
 	requisicao.Body = http.MaxBytesReader(escritorResposta, requisicao.Body, api.configuracao.TamanhoMaximoVideoBytes+margemCorpoMultipartBytes)
 	parteArquivo, erro := encontrarParteArquivo(requisicao)
 	if erro != nil {
@@ -49,7 +61,8 @@ func (api *ApiVideos) enviar(escritorResposta http.ResponseWriter, requisicao *h
 	}
 	video, erro := api.casosDeUso.ReceberVideo.Executar(requisicao.Context(), casosdeuso.PedidoEnvio{
 		Dono:        lerDono(requisicao),
-		NomeArquivo: parteArquivo.FileName(),
+		CodigoEnvio: codigoEnvio,
+		NomeArquivo: lerNomeArquivo(parteArquivo),
 		Conteudo:    parteArquivo,
 	})
 	if erro != nil {
@@ -58,6 +71,20 @@ func (api *ApiVideos) enviar(escritorResposta http.ResponseWriter, requisicao *h
 	}
 	rastreamento.AnotarTrechoAtual(requisicao.Context(), rastreamento.Atributos{rastreamento.AtributoVideo: video.Identificador.String()})
 	api.escritor.EscreverJson(escritorResposta, http.StatusAccepted, api.montarVideoResposta(video))
+}
+
+func lerCodigoEnvio(requisicao *http.Request) (uuid.UUID, error) {
+	codigo := requisicao.Header.Get(cabecalhoCodigoEnvio)
+	if codigo == "" {
+		return uuid.UUID{}, nil
+	}
+	return uuid.Parse(codigo)
+}
+
+// lerNomeArquivo desfaz a troca das aspas por %22 que todo navegador faz no formulario. O resto do nome
+// vem como e: um arquivo chamado "50%2e.mp4" nao pode mudar.
+func lerNomeArquivo(parteArquivo *multipart.Part) string {
+	return strings.ReplaceAll(parteArquivo.FileName(), "%22", `"`)
 }
 
 func (api *ApiVideos) ocuparVagaEnvio() bool {
@@ -99,6 +126,8 @@ func (api *ApiVideos) escreverErroEnvio(escritorResposta http.ResponseWriter, re
 			fmt.Sprintf("O vídeo excede o limite de %d MB.", api.configuracao.TamanhoMaximoVideoBytes/bytesPorMegabyte))
 	case errors.Is(erro, dominio.ErroFormatoNaoAceito):
 		api.escritor.EscreverErro(escritorResposta, http.StatusUnsupportedMediaType, codigoFormatoNaoAceito, mensagemFormatoNaoAceito)
+	case errors.Is(erro, dominio.ErroConteudoInesperado):
+		api.escritor.EscreverErro(escritorResposta, http.StatusUnsupportedMediaType, codigoFormatoNaoAceito, mensagemConteudoInesperado)
 	case errors.Is(erro, erroArquivoAusente):
 		api.escritor.EscreverErro(escritorResposta, http.StatusBadRequest, codigoArquivoAusente, mensagemArquivoAusente)
 	default:

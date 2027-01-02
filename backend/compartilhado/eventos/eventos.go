@@ -1,5 +1,5 @@
 // Package eventos define o envelope e as mensagens trocadas pela fila, conforme
-// docs/contratos/eventos.md. Todos os servicos usam este pacote, para o contrato ter uma so
+// docs/contratos.md. Todos os servicos usam este pacote, para o contrato ter uma so
 // implementacao.
 package eventos
 

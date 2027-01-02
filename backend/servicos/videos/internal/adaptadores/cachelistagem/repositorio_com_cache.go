@@ -1,5 +1,5 @@
 // Package cachelistagem guarda no Redis a listagem de videos de cada usuario, a consulta mais
-// frequente por causa do polling da pagina (DP04). O cache e opcional: se o Redis falhar, a
+// frequente por causa do polling da pagina (ADR-002). O cache e opcional: se o Redis falhar, a
 // listagem vem direto do PostgreSQL (RT01).
 package cachelistagem
 
@@ -14,7 +14,7 @@ import (
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/servicos/videos/internal/dominio"
 )
 
-// Chaves de docs/contratos/modelo-de-dados.md: videos:listagem:<idUsuario>:versao guarda a versao
+// Chaves de docs/contratos.md: videos:listagem:<idUsuario>:versao guarda a versao
 // atual, e videos:listagem:<idUsuario>:<versao> guarda a listagem daquela versao.
 const (
 	prefixoChave = "videos:listagem:"
@@ -141,6 +141,10 @@ func (repositorioComCache *RepositorioComCache) AlterarVideo(contexto context.Co
 
 func (repositorioComCache *RepositorioComCache) BuscarPorIdentificador(contexto context.Context, identificadorVideo uuid.UUID) (dominio.Video, error) {
 	return repositorioComCache.repositorio.BuscarPorIdentificador(contexto, identificadorVideo)
+}
+
+func (repositorioComCache *RepositorioComCache) BuscarPorCodigoEnvio(contexto context.Context, identificadorUsuario uuid.UUID, codigoEnvio uuid.UUID) (dominio.Video, error) {
+	return repositorioComCache.repositorio.BuscarPorCodigoEnvio(contexto, identificadorUsuario, codigoEnvio)
 }
 
 // invalidar nao falha a gravacao, que ja foi confirmada no banco: sem o Redis, a listagem antiga

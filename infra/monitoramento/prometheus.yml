@@ -1,4 +1,4 @@
-# Coleta as metricas dos servicos e das filas (RL12, ADR 0021).
+# Coleta as metricas dos servicos e das filas (RL12, ADR-007).
 global:
   scrape_interval: 10s
   scrape_timeout: 5s

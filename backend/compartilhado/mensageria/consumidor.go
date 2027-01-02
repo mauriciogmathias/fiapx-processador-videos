@@ -12,14 +12,14 @@ import (
 )
 
 // Resposta diz ao broker o que fazer com a mensagem, conforme a tabela de
-// docs/contratos/eventos.md.
+// docs/contratos.md.
 type Resposta int
 
 const (
 	// Aceitar: trabalho concluido e resultado gravado; o broker apaga a mensagem.
 	Aceitar Resposta = iota
 	// RepetirComFalha: falha temporaria; conta para o limite de entregas e a reentrega espera
-	// (ADR 0018). Nunca ha devolucao sem marcar falha, que repetiria a mensagem para sempre.
+	// (RFC-002). Nunca ha devolucao sem marcar falha, que repetiria a mensagem para sempre.
 	RepetirComFalha
 	// Descartar: falha permanente ou mensagem invalida; vai direto para as mensagens mortas.
 	Descartar

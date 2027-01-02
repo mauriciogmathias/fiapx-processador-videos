@@ -11,7 +11,7 @@ import (
 )
 
 // Falhas permanentes: repetir nao muda o resultado, entao o video vai para ERRO com o codigo
-// correspondente (docs/contratos/eventos.md).
+// correspondente (docs/contratos.md).
 var (
 	ErroVideoIlegivel       = errors.New("o arquivo nao e um video legivel")
 	ErroFormatoNaoPermitido = errors.New("o formato real do arquivo nao e permitido")
@@ -91,7 +91,7 @@ func (limites LimitesProcessamento) VerificarQuantidadeFrames(quantidadeFrames i
 	return nil
 }
 
-// MontarChaveObjetoZip segue docs/contratos/modelo-de-dados.md. A chave fixa por video torna o
+// MontarChaveObjetoZip segue docs/contratos.md. A chave fixa por video torna o
 // reprocessamento idempotente: uma nova tentativa sobrescreve o mesmo zip.
 func MontarChaveObjetoZip(identificadorVideo uuid.UUID) string {
 	return prefixoObjetosZip + identificadorVideo.String() + extensaoZip

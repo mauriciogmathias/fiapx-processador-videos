@@ -63,6 +63,11 @@ describe('comunicacao com a API', () => {
     assert.equal(servico.retomarSessao(), null);
   });
 
+  test('deve tratar como nenhuma a sessao guardada que nao da para ler', () => {
+    sessionStorage.setItem('fiapx.sessao', 'lixo');
+    assert.equal(servico.retomarSessao(), null);
+  });
+
   test('deve mandar o token ao listar os videos', async () => {
     await entrarCom('token-1');
     chamada.mock.mockImplementation(async () => responder(200, { videos: [{ id: '1' }] }));
@@ -126,13 +131,14 @@ describe('comunicacao com a API', () => {
       await entrarCom('token-1');
       andamento = [];
       controle = new AbortController();
-      envio = servico.enviarVideo({ arquivo, sinal: controle.signal, aoAvancar: (bytes) => andamento.push(bytes) });
+      envio = servico.enviarVideo({ codigo: 'codigo-1', arquivo, sinal: controle.signal, aoAvancar: (bytes) => andamento.push(bytes) });
     });
 
     test('deve mandar o arquivo com o token e devolver o video recebido', async () => {
       const { ultimo } = EnvioSimulado;
       assert.deepEqual([ultimo.metodo, ultimo.caminho], ['POST', '/api/videos']);
       assert.equal(ultimo.cabecalhos.Authorization, 'Bearer token-1');
+      assert.equal(ultimo.cabecalhos['Codigo-Envio'], 'codigo-1');
       assert.equal(ultimo.formulario.get('arquivo').name, 'aula.mp4');
       ultimo.terminar(202, { id: '1' });
       assert.deepEqual(await envio, { id: '1' });
@@ -156,6 +162,7 @@ describe('comunicacao com a API', () => {
       primeiro.terminar(401, { codigo: 'TOKEN_INVALIDO', mensagem: 'Expirou.' });
       assert.notEqual(EnvioSimulado.ultimo, primeiro);
       assert.equal(EnvioSimulado.ultimo.cabecalhos.Authorization, 'Bearer token-2');
+      assert.equal(EnvioSimulado.ultimo.cabecalhos['Codigo-Envio'], 'codigo-1');
       EnvioSimulado.ultimo.terminar(202, { id: '1' });
       assert.deepEqual(await envio, { id: '1' });
     });

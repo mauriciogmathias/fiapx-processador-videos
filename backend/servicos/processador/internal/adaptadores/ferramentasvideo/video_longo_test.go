@@ -15,7 +15,7 @@ const (
 	framesVideoLongo       = 600
 )
 
-// BenchmarkExtrairFramesVideoLongo mede um video pesado de 10 min com o ffmpeg de producao (ADR 0018). E um
+// BenchmarkExtrairFramesVideoLongo mede um video pesado de 10 min com o ffmpeg de producao (RFC-002). E um
 // benchmark para nao rodar junto com os testes: quem o chama e infra/testes/medir_ffmpeg.sh.
 func BenchmarkExtrairFramesVideoLongo(b *testing.B) {
 	caminhoVideo := os.Getenv("VIDEO_LONGO_TESTES")

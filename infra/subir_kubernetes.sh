@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Sobe o sistema inteiro num cluster kind local, com a escala automatica do processador (RL11, ADR 0023).
+# Sobe o sistema inteiro num cluster kind local, com a escala automatica do processador (RL11, ADR-008).
 # Rode de novo depois de mudar o codigo ou os manifestos. Se uma senha do .env mudar, apague o cluster antes,
 # porque os volumes guardam as antigas. Para apagar tudo, inclusive os dados:
 #   kind delete cluster --name fiapx

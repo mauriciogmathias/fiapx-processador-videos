@@ -20,6 +20,7 @@ func montarMensagemFormatoNaoAceito(extensoes []string) string {
 // videoResposta e o schema Video do contrato; os campos opcionais sem valor saem como null.
 type videoResposta struct {
 	Identificador    uuid.UUID  `json:"id"`
+	CodigoEnvio      *uuid.UUID `json:"codigoEnvio"`
 	NomeArquivo      string     `json:"nomeArquivo"`
 	TamanhoBytes     int64      `json:"tamanhoBytes"`
 	Status           string     `json:"status"`
@@ -44,6 +45,9 @@ func (api *ApiVideos) montarVideoResposta(video dominio.Video) videoResposta {
 		RecebidoEm:      video.RecebidoEm,
 		AtualizadoEm:    video.AtualizadoEm,
 		ArquivoExpirado: video.ArquivosExpirados(),
+	}
+	if video.CodigoEnvio != (uuid.UUID{}) {
+		resposta.CodigoEnvio = &video.CodigoEnvio
 	}
 	if video.Status == dominio.StatusConcluido {
 		resposta.QuantidadeFrames = &video.QuantidadeFrames

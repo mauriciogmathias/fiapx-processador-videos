@@ -58,7 +58,7 @@ func montarCaminhoArquivo(identificadorVideo uuid.UUID, token string) string {
 	return "/api/videos/" + identificadorVideo.String() + "/arquivo?" + url.Values{parametroTokenDownload: {token}}.Encode()
 }
 
-// baixarArquivo transmite o zip em streaming, sem carregar o arquivo na memoria (ADR 0009).
+// baixarArquivo transmite o zip em streaming, sem carregar o arquivo na memoria (ADR-005).
 func (api *ApiVideos) baixarArquivo(escritorResposta http.ResponseWriter, requisicao *http.Request) {
 	identificadorVideo, valido := lerIdentificadorVideo(requisicao)
 	if !valido {
@@ -73,7 +73,7 @@ func (api *ApiVideos) baixarArquivo(escritorResposta http.ResponseWriter, requis
 	cabecalhos := escritorResposta.Header()
 	cabecalhos.Set("Content-Type", tipoConteudoZip)
 	cabecalhos.Set("Content-Length", strconv.FormatInt(arquivo.Conteudo.TamanhoBytes, 10))
-	// FormatMediaType aplica a codificacao da RFC 2231 aos nomes com acento ou aspas (ADR 0016).
+	// FormatMediaType aplica a codificacao da RFC 2231 aos nomes com acento ou aspas (ADR-006).
 	cabecalhos.Set("Content-Disposition", mime.FormatMediaType("attachment", map[string]string{"filename": arquivo.NomeArquivo}))
 	api.escritor.TransmitirConteudo(escritorResposta, requisicao, arquivo.Conteudo.Conteudo)
 }

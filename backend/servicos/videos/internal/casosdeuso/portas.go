@@ -26,8 +26,11 @@ type EventoSaida struct {
 type AlteracaoVideo func(video *dominio.Video) (alterado bool, eventosGerados []EventoSaida, erro error)
 
 type RepositorioVideos interface {
-	// RegistrarRecebido grava o video e o evento na mesma transacao.
+	// RegistrarRecebido grava o video e o evento na mesma transacao; devolve dominio.ErroEnvioRepetido,
+	// sem gravar nada, se o dono ja tem um video com o mesmo codigo de envio.
 	RegistrarRecebido(contexto context.Context, video dominio.Video, evento EventoSaida) error
+	// BuscarPorCodigoEnvio devolve dominio.ErroVideoNaoEncontrado se o usuario nao tem video com o codigo.
+	BuscarPorCodigoEnvio(contexto context.Context, identificadorUsuario uuid.UUID, codigoEnvio uuid.UUID) (dominio.Video, error)
 	// ListarDoUsuario devolve do mais recente para o mais antigo.
 	ListarDoUsuario(contexto context.Context, identificadorUsuario uuid.UUID) ([]dominio.Video, error)
 	// AlterarVideo trava o video ate o fim da alteracao, para eventos simultaneos do mesmo video
@@ -37,7 +40,7 @@ type RepositorioVideos interface {
 	BuscarPorIdentificador(contexto context.Context, identificadorVideo uuid.UUID) (dominio.Video, error)
 }
 
-// ConsultasRetencao encontra o que a limpeza periodica precisa apagar (RL15, DP09). Cada lista
+// ConsultasRetencao encontra o que a limpeza periodica precisa apagar (RL15, ADR-005). Cada lista
 // vem em lotes, para um ciclo nao ficar longo demais.
 type ConsultasRetencao interface {
 	// ListarRetencaoVencida devolve os videos finalizados ate a data, ainda nao expirados.
@@ -79,7 +82,7 @@ type ObjetoAberto struct {
 // ErroLinkInvalido cobre o token de download adulterado, de outro video ou vencido.
 var ErroLinkInvalido = errors.New("link de download invalido ou expirado")
 
-// AssinadorLinkDownload assina o link de um unico video com prazo de validade (DP02).
+// AssinadorLinkDownload assina o link de um unico video com prazo de validade (ADR-005).
 type AssinadorLinkDownload interface {
 	Assinar(identificadorVideo uuid.UUID, expiraEm time.Time) string
 	// Verificar devolve ErroLinkInvalido se o token nao e deste video ou ja venceu.

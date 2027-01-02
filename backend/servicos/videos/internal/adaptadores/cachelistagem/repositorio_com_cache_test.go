@@ -93,6 +93,15 @@ func (repositorio *repositorioEmMemoria) RegistrarRecebido(contexto context.Cont
 	return nil
 }
 
+func (repositorio *repositorioEmMemoria) BuscarPorCodigoEnvio(contexto context.Context, identificadorUsuario uuid.UUID, codigoEnvio uuid.UUID) (dominio.Video, error) {
+	for _, video := range repositorio.videos {
+		if video.CodigoEnvio == codigoEnvio && video.Dono.IdentificadorUsuario == identificadorUsuario {
+			return video, nil
+		}
+	}
+	return dominio.Video{}, dominio.ErroVideoNaoEncontrado
+}
+
 func (repositorio *repositorioEmMemoria) ListarDoUsuario(contexto context.Context, identificadorUsuario uuid.UUID) ([]dominio.Video, error) {
 	repositorio.quantidadeListagens++
 	if repositorio.erroRepositorio != nil {

@@ -13,6 +13,8 @@ import (
 	_ "embed"
 	"encoding/hex"
 	"encoding/json/v2"
+	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"mime/multipart"
@@ -126,20 +128,23 @@ func prepararAmbiente(t *testing.T) ambientePontaAPonta {
 
 func (ambiente ambientePontaAPonta) enviarRequisicao(t *testing.T, requisicao *http.Request) respostaHttp {
 	t.Helper()
-	resposta, erro := ambiente.cliente.Do(requisicao)
+	resposta, erro := ambiente.executarRequisicao(requisicao)
 	if erro != nil {
 		t.Fatalf("enviar %s %s: %v", requisicao.Method, requisicao.URL.Path, erro)
 	}
-	defer func() {
-		if erro := resposta.Body.Close(); erro != nil {
-			t.Errorf("fechar resposta: %v", erro)
-		}
-	}()
-	corpo, erro := io.ReadAll(resposta.Body)
+	return resposta
+}
+
+func (ambiente ambientePontaAPonta) executarRequisicao(requisicao *http.Request) (respostaHttp, error) {
+	resposta, erro := ambiente.cliente.Do(requisicao)
 	if erro != nil {
-		t.Fatalf("ler resposta: %v", erro)
+		return respostaHttp{}, erro
 	}
-	return respostaHttp{codigoStatus: resposta.StatusCode, corpo: corpo, cabecalhos: resposta.Header}
+	corpo, erro := io.ReadAll(resposta.Body)
+	if erro := errors.Join(erro, resposta.Body.Close()); erro != nil {
+		return respostaHttp{}, fmt.Errorf("ler a resposta: %w", erro)
+	}
+	return respostaHttp{codigoStatus: resposta.StatusCode, corpo: corpo, cabecalhos: resposta.Header}, nil
 }
 
 // entrarComUsuarioNovo cadastra um usuario unico e devolve o token do login, como a pagina faria.
@@ -173,25 +178,34 @@ func (ambiente ambientePontaAPonta) enviarJson(t *testing.T, url string, corpo s
 
 func (ambiente ambientePontaAPonta) enviarVideo(t *testing.T, token string, nomeArquivo string, conteudo []byte) respostaHttp {
 	t.Helper()
+	requisicao, erro := ambiente.montarEnvio(token, uuid.New(), nomeArquivo, conteudo)
+	if erro != nil {
+		t.Fatalf("montar o envio: %v", erro)
+	}
+	return ambiente.enviarRequisicao(t, requisicao)
+}
+
+func (ambiente ambientePontaAPonta) montarEnvio(token string, codigoEnvio uuid.UUID, nomeArquivo string, conteudo []byte) (*http.Request, error) {
 	var corpo bytes.Buffer
 	escritorFormulario := multipart.NewWriter(&corpo)
 	parte, erro := escritorFormulario.CreateFormFile("arquivo", nomeArquivo)
 	if erro != nil {
-		t.Fatalf("montar formulario: %v", erro)
+		return nil, fmt.Errorf("montar o formulario: %w", erro)
 	}
 	if _, erro := parte.Write(conteudo); erro != nil {
-		t.Fatalf("escrever arquivo: %v", erro)
+		return nil, fmt.Errorf("escrever o arquivo: %w", erro)
 	}
 	if erro := escritorFormulario.Close(); erro != nil {
-		t.Fatalf("fechar formulario: %v", erro)
+		return nil, fmt.Errorf("fechar o formulario: %w", erro)
 	}
 	requisicao, erro := http.NewRequest(http.MethodPost, ambiente.urlVideos+"/api/videos", &corpo)
 	if erro != nil {
-		t.Fatalf("montar requisicao: %v", erro)
+		return nil, fmt.Errorf("montar a requisicao: %w", erro)
 	}
 	requisicao.Header.Set("Content-Type", escritorFormulario.FormDataContentType())
 	requisicao.Header.Set("Authorization", "Bearer "+token)
-	return ambiente.enviarRequisicao(t, requisicao)
+	requisicao.Header.Set("Codigo-Envio", codigoEnvio.String())
+	return requisicao, nil
 }
 
 // enviarVideoAceito devolve o video do 202.
@@ -302,7 +316,12 @@ func (ambiente ambientePontaAPonta) publicarEvento(t *testing.T, exchange string
 
 func aguardar(t *testing.T, condicao func() bool, descreverFalha func() string) {
 	t.Helper()
-	limite := time.Now().Add(tempoMaximoEspera)
+	aguardarPor(t, tempoMaximoEspera, condicao, descreverFalha)
+}
+
+func aguardarPor(t *testing.T, tempoMaximo time.Duration, condicao func() bool, descreverFalha func() string) {
+	t.Helper()
+	limite := time.Now().Add(tempoMaximo)
 	for !condicao() {
 		if time.Now().After(limite) {
 			t.Fatal(descreverFalha())

@@ -40,5 +40,6 @@ export function textoContinuarEnvios(quantidade) {
 }
 
 export function textoSairComEnvios(quantidade) {
-  return `Sair e cancelar ${quantidade === 1 ? '1 envio' : `${quantidade} envios`}?`;
+  const envios = quantidade === 1 ? '1 envio' : `${quantidade} envios`;
+  return `Sair e cancelar ${envios}?`;
 }

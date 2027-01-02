@@ -10,7 +10,7 @@ const orientacao = document.querySelector('[data-orientacao]');
 const areaEnvio = document.querySelector('[data-area-envio]');
 const regiaoAviso = document.querySelector('[data-aviso-lista]');
 
-const ESTADOS_ANUNCIADOS = ['recusado', 'conexao-caiu', 'recebido', 'concluido', 'erro'];
+const ESTADOS_ANUNCIADOS = new Set(['recusado', 'conexao-caiu', 'recebido', 'concluido', 'erro']);
 
 let itens;
 const linhas = new Map();
@@ -25,7 +25,7 @@ export function iniciarLista({ itens: itensDaPagina, aoAgir }) {
 }
 
 function desenharOrientacao() {
-  const pendentes = itens.enviosPendentes().length;
+  const pendentes = itens.quantidadeNaoEnviados();
   const livre = pendentes === 0 && itens.temVideoEmAndamento();
   orientacao.hidden = !pendentes && !livre;
   orientacao.classList.toggle('orientacao-livre', livre);
@@ -37,7 +37,7 @@ export function desenharItem(item) {
   const linha = linhas.get(item.chave);
   if (!linha) return;
   const mudanca = atualizarLinha(linha, item);
-  if (mudanca && ESTADOS_ANUNCIADOS.includes(mudanca.estado)) {
+  if (mudanca && ESTADOS_ANUNCIADOS.has(mudanca.estado)) {
     anunciar(`${mudanca.nome}: ${mudanca.titulo}. ${mudanca.detalhe}`);
   }
   desenharOrientacao();
@@ -70,7 +70,9 @@ export function removerItem(chave) {
   linhas.delete(chave);
   linha.remove();
   desenharMoldura();
-  const destino = vizinha?.querySelector('button') ?? document.querySelector('[data-acao="escolher-videos"]');
+  /* A linha, e nao o botao dela: um segundo Enter cancelaria tambem o video vizinho. */
+  if (vizinha) vizinha.tabIndex = -1;
+  const destino = vizinha ?? document.querySelector('[data-acao="escolher-videos"]');
   destino.focus({ preventScroll: true });
 }
 

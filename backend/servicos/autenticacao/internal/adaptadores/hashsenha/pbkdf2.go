@@ -1,4 +1,4 @@
-// Package hashsenha implementa o hash de senha do ADR 0006 com PBKDF2-HMAC-SHA256 da
+// Package hashsenha implementa o hash de senha da RFC-001 com PBKDF2-HMAC-SHA256 da
 // biblioteca padrao. Os parametros ficam gravados junto do hash, no formato
 // pbkdf2-sha256$<iteracoes>$<salt em base64>$<hash em base64>, para que trocar o numero de
 // iteracoes no futuro nao invalide as senhas ja cadastradas.

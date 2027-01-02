@@ -11,7 +11,7 @@ import (
 	"uuid"
 )
 
-// Limites do contrato docs/contratos/openapi/autenticacao.yaml.
+// Limites do contrato docs/api-autenticacao.yaml.
 const (
 	TamanhoMinimoNomeUsuario = 3
 	TamanhoMaximoNomeUsuario = 30

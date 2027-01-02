@@ -1,4 +1,4 @@
-# O nginx com a pagina, unica entrada da aplicacao (ADR 0008). Uma replica so: o limite de tentativas de
+# O nginx com a pagina, unica entrada da aplicacao (ADR-003). Uma replica so: o limite de tentativas de
 # login e contado por processo, e cada replica a mais o multiplicaria (RL18)
 apiVersion: v1
 kind: Service

@@ -49,6 +49,12 @@ func novoVideoTeste(dono dominio.Dono, recebidoEm time.Time) dominio.Video {
 	return dominio.NovoVideoRecebido(identificador, dono, "aula.mp4", 1024, dominio.MontarChaveObjetoVideo(identificador, ".mp4"), recebidoEm)
 }
 
+func novoVideoComCodigo(dono dominio.Dono, codigoEnvio uuid.UUID) dominio.Video {
+	video := novoVideoTeste(dono, momentoBaseTeste)
+	video.CodigoEnvio = codigoEnvio
+	return video
+}
+
 func novoDonoTeste(nomeUsuario string) dominio.Dono {
 	return dominio.Dono{IdentificadorUsuario: uuid.NewV7(), NomeUsuario: nomeUsuario, Email: nomeUsuario + "@exemplo.com"}
 }
@@ -133,6 +139,44 @@ func TestRepositorioVideosPostgres(t *testing.T) {
 		if videos := listarVideos(t, repositorio, dono); len(videos) != 1 {
 			t.Fatalf("o segundo video nao devia ter sido gravado: %d videos", len(videos))
 		}
+		publicarTodos(t, repositorioOutbox)
+	})
+
+	t.Run("deve gravar uma unica vez envios repetidos ao mesmo tempo, com um so evento (RF05)", func(t *testing.T) {
+		dono, codigoEnvio := novoDonoTeste("eva"), uuid.New()
+		errosRegistro := make(chan error, quantidadeAlteracoesConcorrentes)
+		var grupo sync.WaitGroup
+		for range quantidadeAlteracoesConcorrentes {
+			grupo.Go(func() {
+				errosRegistro <- repositorio.RegistrarRecebido(contexto, novoVideoComCodigo(dono, codigoEnvio), novoEventoTeste("video.enviado"))
+			})
+		}
+		grupo.Wait()
+		close(errosRegistro)
+		quantidadeGravados := 0
+		for erro := range errosRegistro {
+			if erro == nil {
+				quantidadeGravados++
+			} else if !errors.Is(erro, dominio.ErroEnvioRepetido) {
+				t.Fatalf("esperava ErroEnvioRepetido, recebeu %v", erro)
+			}
+		}
+		videos := listarVideos(t, repositorio, dono)
+		if publicados := publicarTodos(t, repositorioOutbox); quantidadeGravados != 1 || len(videos) != 1 || len(publicados) != 1 {
+			t.Fatalf("esperava 1 gravacao, 1 video e 1 evento, recebeu %d, %d e %d", quantidadeGravados, len(videos), len(publicados))
+		}
+		if encontrado, erro := repositorio.BuscarPorCodigoEnvio(contexto, dono.IdentificadorUsuario, codigoEnvio); erro != nil || encontrado != videos[0] {
+			t.Fatalf("esperava o video do codigo, recebeu %+v (erro %v)", encontrado, erro)
+		}
+	})
+
+	t.Run("nao deve misturar o mesmo codigo de envio de usuarios diferentes (RL03)", func(t *testing.T) {
+		dono, outroDono, codigoEnvio := novoDonoTeste("fabio"), novoDonoTeste("gabi"), uuid.New()
+		registrarVideo(t, repositorio, novoVideoComCodigo(dono, codigoEnvio))
+		if _, erro := repositorio.BuscarPorCodigoEnvio(contexto, outroDono.IdentificadorUsuario, codigoEnvio); !errors.Is(erro, dominio.ErroVideoNaoEncontrado) {
+			t.Fatalf("esperava ErroVideoNaoEncontrado, recebeu %v", erro)
+		}
+		registrarVideo(t, repositorio, novoVideoComCodigo(outroDono, codigoEnvio))
 		publicarTodos(t, repositorioOutbox)
 	})
 

@@ -25,6 +25,20 @@ paths:
         Um vídeo por requisição: para enviar vários, a página faz uma requisição
         por arquivo, mostrando o progresso de cada um (RL04, RL17). A resposta
         `202` só vem depois que o vídeo foi gravado e o pedido registrado (RF05).
+
+        Se a conexão cair antes da resposta, repita o envio com o mesmo
+        `Codigo-Envio`: se o vídeo já tinha chegado, a resposta é o vídeo que já
+        existe, sem criar outro.
+      parameters:
+        - name: Codigo-Envio
+          in: header
+          required: false
+          description: |
+            Identifica o envio e é igual em todas as repetições dele. Sem o
+            cabeçalho, cada requisição cria um vídeo.
+          schema:
+            type: string
+            format: uuid
       requestBody:
         required: true
         content:
@@ -41,13 +55,17 @@ paths:
                     com até 500 MB (RL07, RL08).
       responses:
         '202':
-          description: Vídeo recebido, com status `RECEBIDO`
+          description: |
+            Vídeo recebido, com status `RECEBIDO`; num envio repetido, o vídeo que
+            já existe, com o status atual
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/Video'
         '400':
-          description: 'Requisição sem o arquivo. Código: `ARQUIVO_AUSENTE`.'
+          description: |
+            Requisição sem o arquivo (código `ARQUIVO_AUSENTE`) ou com um
+            `Codigo-Envio` que não é um UUID (código `CODIGO_ENVIO_INVALIDO`).
           content:
             application/json:
               schema:
@@ -86,7 +104,8 @@ paths:
       summary: Lista os vídeos do usuário com o status de cada um
       description: |
         Do mais recente para o mais antigo. A página consulta a cada 5 segundos
-        só enquanto houver vídeo em `RECEBIDO` ou `PROCESSANDO` (DP04).
+        só enquanto houver vídeo em `RECEBIDO` ou `PROCESSANDO`, ou um envio
+        que ainda não terminou (ADR-002).
       responses:
         '200':
           description: Vídeos do usuário
@@ -107,7 +126,7 @@ paths:
       operationId: gerarLinkDownload
       summary: Gera um link temporário para baixar o zip
       description: |
-        O link vale por 5 minutos e só para este vídeo (DP02). A página abre a
+        O link vale por 5 minutos e só para este vídeo (ADR-005). A página abre a
         URL devolvida, e o navegador baixa o zip sem precisar do token de acesso.
       parameters:
         - $ref: '#/components/parameters/IdVideo'
@@ -210,12 +229,16 @@ components:
       description: Só anda para a frente; `CONCLUIDO` e `ERRO` são finais (RL06, RL16).
     Video:
       type: object
-      required: [id, nomeArquivo, tamanhoBytes, status, recebidoEm, atualizadoEm, arquivoExpirado]
+      required: [id, codigoEnvio, nomeArquivo, tamanhoBytes, status, recebidoEm, atualizadoEm, arquivoExpirado]
       properties:
         id:
           type: string
           format: uuid
           example: 0193f0d2-5c1e-7a3b-9d4f-2b6c8e1a7f30
+        codigoEnvio:
+          type: [string, 'null']
+          format: uuid
+          description: O `Codigo-Envio` recebido, para a página reconhecer o envio
         nomeArquivo:
           type: string
           description: Nome do arquivo enviado, só para exibição

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Verifica a infraestrutura local subida pelo compose.yaml: isolamento do banco por servico
-# (ADR 0012), topologia do RabbitMQ igual ao contrato (docs/contratos/eventos.md), bucket e
+# (RFC-003), topologia do RabbitMQ igual ao contrato (docs/contratos.md), bucket e
 # autenticacao do armazenamento, senha do Redis, SMTP de teste, coleta das metricas, painel do
 # Grafana, rastreamento e persistencia dos dados depois de recriar os containers (RF05). Roda localmente e no CI.
 # Atencao: recria os containers da infraestrutura (docker compose down e up, sem apagar volumes).
@@ -52,10 +52,12 @@ executar_sql_como() {
 }
 
 senha_do_servico() {
-    case "$1" in
+    local nome_servico="$1"
+    case "$nome_servico" in
         autenticacao) echo "$SENHA_BANCO_AUTENTICACAO" ;;
         videos) echo "$SENHA_BANCO_VIDEOS" ;;
         notificacao) echo "$SENHA_BANCO_NOTIFICACAO" ;;
+        *) echo "servico sem senha conhecida: $nome_servico" >&2; return 1 ;;
     esac
 }
 
@@ -71,7 +73,8 @@ usuario_cria_tabela_no_proprio_schema() {
 }
 
 usuario_cria_tabela_em_outro_schema() {
-    executar_sql_como usuario_videos "$SENHA_BANCO_VIDEOS" "CREATE TABLE $1.verificacao_infraestrutura (id integer)"
+    local nome_schema="$1"
+    executar_sql_como usuario_videos "$SENHA_BANCO_VIDEOS" "CREATE TABLE $nome_schema.verificacao_infraestrutura (id integer)"
 }
 
 usuario_entra_com_senha_errada() {
@@ -227,7 +230,8 @@ verificar_mailpit() {
 # ---------- nginx ----------
 
 responde_com_status() {
-    [[ "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:8080$1")" = "$2" ]]
+    local caminho="$1" codigo_esperado="$2"
+    [[ "$(curl -s -o /dev/null -w '%{http_code}' "http://127.0.0.1:8080$caminho")" = "$codigo_esperado" ]]
 }
 
 pagina_tem_politica_de_seguranca() {

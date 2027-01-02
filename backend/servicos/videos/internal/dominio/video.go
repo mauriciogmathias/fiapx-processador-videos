@@ -1,5 +1,5 @@
 // Package dominio guarda as regras do servico de videos: a maquina de estados que so anda para
-// a frente (ADR 0004, RL06, RL16), os motivos de erro e a validacao do arquivo enviado (RL07,
+// a frente (ADR-004, RL06, RL16), os motivos de erro e a validacao do arquivo enviado (RL07,
 // RL08). E Go puro, sem HTTP, banco, fila nem armazenamento.
 package dominio
 
@@ -20,12 +20,14 @@ const (
 
 var (
 	ErroVideoNaoEncontrado = errors.New("video nao encontrado")
+	// ErroEnvioRepetido indica que o usuario ja tem um video com o mesmo codigo de envio.
+	ErroEnvioRepetido = errors.New("envio repetido")
 	// ErroResultadoInvalido indica um evento de conclusao sem o zip ou sem frames.
 	ErroResultadoInvalido = errors.New("resultado do processamento invalido")
 )
 
 // Dono e o usuario que enviou o video, sempre vindo do token. O e-mail e o nome ficam gravados
-// para o pedido de notificacao (DP01).
+// para o pedido de notificacao (ADR-003).
 type Dono struct {
 	IdentificadorUsuario uuid.UUID
 	NomeUsuario          string
@@ -33,8 +35,10 @@ type Dono struct {
 }
 
 type Video struct {
-	Identificador    uuid.UUID
-	Dono             Dono
+	Identificador uuid.UUID
+	Dono          Dono
+	// CodigoEnvio vem de quem envia e e o mesmo quando o envio e repetido; zerado se nao veio.
+	CodigoEnvio      uuid.UUID
 	NomeArquivo      string
 	TamanhoBytes     int64
 	ChaveObjetoVideo string

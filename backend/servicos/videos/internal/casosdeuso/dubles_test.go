@@ -3,6 +3,7 @@ package casosdeuso
 import (
 	"bytes"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"slices"
@@ -39,13 +40,25 @@ func novoRepositorioVideosEmMemoria() *repositorioVideosEmMemoria {
 }
 
 func (repositorio *repositorioVideosEmMemoria) RegistrarRecebido(contexto context.Context, video dominio.Video, evento EventoSaida) error {
-	if repositorio.erroRegistro != nil {
-		return repositorio.erroRegistro
+	if erro := errors.Join(contexto.Err(), repositorio.erroRegistro); erro != nil {
+		return erro
+	}
+	if _, erro := repositorio.BuscarPorCodigoEnvio(contexto, video.Dono.IdentificadorUsuario, video.CodigoEnvio); erro == nil {
+		return dominio.ErroEnvioRepetido
 	}
 	repositorio.videos[video.Identificador] = video
 	repositorio.eventosGravados = append(repositorio.eventosGravados, evento)
 	repositorio.quantidadeGravacoes++
 	return nil
+}
+
+func (repositorio *repositorioVideosEmMemoria) BuscarPorCodigoEnvio(contexto context.Context, identificadorUsuario uuid.UUID, codigoEnvio uuid.UUID) (dominio.Video, error) {
+	for _, video := range repositorio.videos {
+		if codigoEnvio != (uuid.UUID{}) && video.CodigoEnvio == codigoEnvio && video.Dono.IdentificadorUsuario == identificadorUsuario {
+			return video, nil
+		}
+	}
+	return dominio.Video{}, dominio.ErroVideoNaoEncontrado
 }
 
 func (repositorio *repositorioVideosEmMemoria) ListarDoUsuario(contexto context.Context, identificadorUsuario uuid.UUID) ([]dominio.Video, error) {

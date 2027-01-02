@@ -17,7 +17,9 @@ const TamanhoCabecalhoAssinatura = 16
 const TamanhoMaximoNomeArquivo = 255
 
 var (
-	ErroFormatoNaoAceito   = errors.New("formato de video nao aceito")
+	ErroFormatoNaoAceito = errors.New("formato de video nao aceito")
+	// ErroConteudoInesperado indica um arquivo vazio ou cujo conteudo nao e o da extensao.
+	ErroConteudoInesperado = errors.New("o conteudo do arquivo nao e o do formato informado")
 	ErroArquivoMuitoGrande = errors.New("arquivo acima do tamanho maximo")
 )
 
@@ -86,7 +88,7 @@ func ValidarAssinatura(extensao string, cabecalho []byte) error {
 			return nil
 		}
 	}
-	return ErroFormatoNaoAceito
+	return ErroConteudoInesperado
 }
 
 // ExtrairIdentificadorDaChaveVideo faz o caminho inverso de MontarChaveObjetoVideo, para a
@@ -100,11 +102,11 @@ func ExtrairIdentificadorDaChaveVideo(chave string) (uuid.UUID, bool) {
 	return identificador, erro == nil
 }
 
-// PrefixoObjetosVideo agrupa os videos enviados no armazenamento (docs/contratos/modelo-de-dados.md).
+// PrefixoObjetosVideo agrupa os videos enviados no armazenamento (docs/contratos.md).
 const PrefixoObjetosVideo = "videos/"
 
 // MontarChaveObjetoVideo usa so o identificador e a extensao: o nome enviado nunca vira caminho
-// (ADR 0016).
+// (ADR-006).
 func MontarChaveObjetoVideo(identificador uuid.UUID, extensao string) string {
 	return PrefixoObjetosVideo + identificador.String() + extensao
 }

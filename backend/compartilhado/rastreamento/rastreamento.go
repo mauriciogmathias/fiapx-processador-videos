@@ -1,5 +1,5 @@
 // Package rastreamento isola o OpenTelemetry: cada servico descreve o seu trabalho em trechos, e os
-// trechos de um mesmo video, em servicos diferentes, formam um unico rastro (ADR 0022). Sem Iniciar,
+// trechos de um mesmo video, em servicos diferentes, formam um unico rastro (ADR-007). Sem Iniciar,
 // tudo aqui funciona sem gravar nada, como nos testes e com o rastreamento desligado.
 package rastreamento
 
@@ -58,7 +58,7 @@ type Atributos map[string]string
 // devolvida envia os ultimos trechos e deve rodar no fim do servico.
 func Iniciar(contexto context.Context, enderecoColetor string, nomeServico string, registrador *slog.Logger) (encerrar func(), erro error) {
 	if enderecoColetor == "" {
-		return func() {}, nil
+		return func() { /* Desligado: nao ha trechos a enviar */ }, nil
 	}
 	exportador, erro := otlptracehttp.New(contexto, otlptracehttp.WithEndpointURL(enderecoColetor+caminhoEnvio))
 	if erro != nil {

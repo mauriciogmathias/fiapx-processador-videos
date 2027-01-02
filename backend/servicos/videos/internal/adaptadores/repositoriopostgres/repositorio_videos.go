@@ -15,12 +15,13 @@ import (
 )
 
 const sqlInserirVideo = `INSERT INTO videos (id, id_usuario, nome_usuario, email_usuario, nome_arquivo, tamanho_bytes,
-    chave_objeto_video, status, recebido_em, atualizado_em)
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)`
+    chave_objeto_video, status, recebido_em, atualizado_em, codigo_envio)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)
+ON CONFLICT (id_usuario, codigo_envio) DO NOTHING`
 
 const sqlListarDoUsuario = `SELECT id, id_usuario, nome_usuario, email_usuario, nome_arquivo, tamanho_bytes, chave_objeto_video,
     chave_objeto_zip, status, quantidade_frames, codigo_motivo_erro, recebido_em, atualizado_em, finalizado_em,
-    video_original_apagado_em, arquivos_expirados_em
+    video_original_apagado_em, arquivos_expirados_em, codigo_envio
 FROM videos
 WHERE id_usuario = $1
 ORDER BY recebido_em DESC, id DESC`
@@ -29,16 +30,22 @@ ORDER BY recebido_em DESC, id DESC`
 // diferentes, sao aplicados um depois do outro.
 const sqlBuscarParaAlterar = `SELECT id, id_usuario, nome_usuario, email_usuario, nome_arquivo, tamanho_bytes, chave_objeto_video,
     chave_objeto_zip, status, quantidade_frames, codigo_motivo_erro, recebido_em, atualizado_em, finalizado_em,
-    video_original_apagado_em, arquivos_expirados_em
+    video_original_apagado_em, arquivos_expirados_em, codigo_envio
 FROM videos
 WHERE id = $1
 FOR UPDATE`
 
 const sqlBuscarPorIdentificador = `SELECT id, id_usuario, nome_usuario, email_usuario, nome_arquivo, tamanho_bytes, chave_objeto_video,
     chave_objeto_zip, status, quantidade_frames, codigo_motivo_erro, recebido_em, atualizado_em, finalizado_em,
-    video_original_apagado_em, arquivos_expirados_em
+    video_original_apagado_em, arquivos_expirados_em, codigo_envio
 FROM videos
 WHERE id = $1`
+
+const sqlBuscarPorCodigoEnvio = `SELECT id, id_usuario, nome_usuario, email_usuario, nome_arquivo, tamanho_bytes, chave_objeto_video,
+    chave_objeto_zip, status, quantidade_frames, codigo_motivo_erro, recebido_em, atualizado_em, finalizado_em,
+    video_original_apagado_em, arquivos_expirados_em, codigo_envio
+FROM videos
+WHERE id_usuario = $1 AND codigo_envio = $2`
 
 const sqlAtualizarVideo = `UPDATE videos
 SET status = $2, chave_objeto_zip = $3, quantidade_frames = $4, codigo_motivo_erro = $5, atualizado_em = $6,
@@ -57,11 +64,20 @@ func NovoRepositorioVideosPostgres(banco *sql.DB) *RepositorioVideosPostgres {
 
 func (repositorio *RepositorioVideosPostgres) RegistrarRecebido(contexto context.Context, video dominio.Video, evento casosdeuso.EventoSaida) error {
 	return executarEmTransacao(contexto, repositorio.banco, func(transacao *sql.Tx) error {
-		if _, erro := transacao.ExecContext(contexto, sqlInserirVideo,
+		resultado, erro := transacao.ExecContext(contexto, sqlInserirVideo,
 			video.Identificador.String(), video.Dono.IdentificadorUsuario.String(), video.Dono.NomeUsuario, video.Dono.Email,
 			video.NomeArquivo, video.TamanhoBytes, video.ChaveObjetoVideo, string(video.Status), video.RecebidoEm, video.AtualizadoEm,
-		); erro != nil {
+			identificadorOuNulo(video.CodigoEnvio),
+		)
+		if erro != nil {
 			return fmt.Errorf("inserir video: %w", erro)
+		}
+		quantidadeInseridos, erro := resultado.RowsAffected()
+		if erro != nil {
+			return fmt.Errorf("contar videos inseridos: %w", erro)
+		}
+		if quantidadeInseridos == 0 {
+			return dominio.ErroEnvioRepetido
 		}
 		return inserirEventos(contexto, transacao, []casosdeuso.EventoSaida{evento})
 	})
@@ -115,7 +131,15 @@ func (repositorio *RepositorioVideosPostgres) AlterarVideo(contexto context.Cont
 }
 
 func (repositorio *RepositorioVideosPostgres) BuscarPorIdentificador(contexto context.Context, identificadorVideo uuid.UUID) (dominio.Video, error) {
-	video, erro := escanearVideo(repositorio.banco.QueryRowContext(contexto, sqlBuscarPorIdentificador, identificadorVideo.String()))
+	return buscarUm(repositorio.banco.QueryRowContext(contexto, sqlBuscarPorIdentificador, identificadorVideo.String()))
+}
+
+func (repositorio *RepositorioVideosPostgres) BuscarPorCodigoEnvio(contexto context.Context, identificadorUsuario uuid.UUID, codigoEnvio uuid.UUID) (dominio.Video, error) {
+	return buscarUm(repositorio.banco.QueryRowContext(contexto, sqlBuscarPorCodigoEnvio, identificadorUsuario.String(), codigoEnvio.String()))
+}
+
+func buscarUm(linha *sql.Row) (dominio.Video, error) {
+	video, erro := escanearVideo(linha)
 	if errors.Is(erro, sql.ErrNoRows) {
 		return dominio.Video{}, dominio.ErroVideoNaoEncontrado
 	}
@@ -123,7 +147,7 @@ func (repositorio *RepositorioVideosPostgres) BuscarPorIdentificador(contexto co
 }
 
 // inserirEventos guarda tambem a posicao no rastro, para a publicacao, que roda depois, continuar nele
-// (ADR 0022).
+// (ADR-007).
 func inserirEventos(contexto context.Context, transacao *sql.Tx, eventosGerados []casosdeuso.EventoSaida) error {
 	contextoRastro := rastreamento.LerContextoRastro(contexto)
 	for _, evento := range eventosGerados {

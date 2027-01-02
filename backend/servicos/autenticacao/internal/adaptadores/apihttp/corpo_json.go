@@ -7,7 +7,7 @@ import (
 )
 
 // Os pedidos de cadastro e login tem poucas centenas de bytes; o limite barra corpos enormes
-// antes de qualquer processamento (ADR 0016).
+// antes de qualquer processamento (ADR-006).
 const tamanhoMaximoCorpoBytes = 4 << 10
 
 // O JSON aceita null em qualquer lugar e o decodificador o trata como valor zero; sem esta

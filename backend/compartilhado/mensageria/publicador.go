@@ -12,7 +12,7 @@ import (
 
 const (
 	tipoConteudoJson = "application/json"
-	// propriedadeContextoRastro leva o rastro ao servico que consome a mensagem (ADR 0022).
+	// propriedadeContextoRastro leva o rastro ao servico que consome a mensagem (ADR-007).
 	propriedadeContextoRastro = "traceparent"
 )
 
@@ -31,7 +31,7 @@ type Mensagem struct {
 }
 
 // Publicador so considera publicada a mensagem aceita pelo broker (accepted); released e
-// rejected sao falhas, e quem publica tenta de novo (docs/contratos/eventos.md).
+// rejected sao falhas, e quem publica tenta de novo (docs/contratos.md).
 type Publicador struct {
 	publicador *rabbitmqamqp.Publisher
 	exchange   string

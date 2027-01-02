@@ -1,4 +1,4 @@
-# O caminho vai sem a consulta: o link de download leva um token nela (ADR 0016)
+# O caminho vai sem a consulta: o link de download leva um token nela (ADR-006)
 log_format sem_consulta '$remote_addr [$time_local] "$request_method $uri" $status $body_bytes_sent ${request_time}s';
 
 # 10 tentativas por minuto por IP, com folga de 20 seguidas (RL18)
@@ -37,7 +37,7 @@ server {
     add_header X-Content-Type-Options nosniff always;
     add_header Cache-Control $politica_cache always;
 
-    # Os erros do proprio nginx usam o corpo de erro dos servicos (docs/contratos/README.md)
+    # Os erros do proprio nginx usam o corpo de erro dos servicos (README.md, API)
     error_page 413 @muito_grande;
     error_page 429 @tentativas_demais;
 
@@ -59,6 +59,10 @@ server {
     # video segue direto para o servico em vez de ser gravado antes no disco do nginx
     location = /api/videos {
         client_max_body_size 501m;
+        # Quando o servico recusa um video cedo, o navegador ainda esta mandando o resto, e o Firefox e o
+        # Safari so leem a resposta no fim. O padrao, 30s, cortaria a conexao antes, e a recusa pareceria uma
+        # queda. O limite e o mesmo de um envio inteiro
+        lingering_time 30m;
         proxy_http_version 1.1;
         proxy_request_buffering off;
         proxy_pass http://videos;

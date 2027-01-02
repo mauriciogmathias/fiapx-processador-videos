@@ -1,9 +1,11 @@
 package pontaaponta
 
 import (
+	"encoding/json/v2"
 	"net/http"
 	"strings"
 	"testing"
+	"uuid"
 
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/eventos"
 	"github.com/mauriciogmathias/fiapx-processador-videos/backend/compartilhado/mensageria"
@@ -38,6 +40,27 @@ func TestEnvioEStatusPontaAPonta(t *testing.T) {
 		}
 		for _, enviado := range enviados {
 			ambiente.aguardarStatus(t, token, enviado.Identificador, "CONCLUIDO")
+		}
+	})
+
+	t.Run("deve devolver o mesmo video quando o envio e repetido, sem criar outro (RF05)", func(t *testing.T) {
+		tokenRepeticao, codigoEnvio := ambiente.entrarComUsuarioNovo(t), uuid.New()
+		var identificadores []uuid.UUID
+		for range 2 {
+			requisicao, erro := ambiente.montarEnvio(tokenRepeticao, codigoEnvio, "aula repetida.mp4", videoTresSegundos)
+			if erro != nil {
+				t.Fatalf("montar o envio: %v", erro)
+			}
+			var video videoResposta
+			resposta := ambiente.enviarRequisicao(t, requisicao)
+			if resposta.codigoStatus != http.StatusAccepted || json.Unmarshal(resposta.corpo, &video) != nil {
+				t.Fatalf("esperava 202 com o video, recebeu %d %s", resposta.codigoStatus, resposta.corpo)
+			}
+			identificadores = append(identificadores, video.Identificador)
+		}
+		ambiente.aguardarStatus(t, tokenRepeticao, identificadores[0], "CONCLUIDO")
+		if videos := ambiente.listarVideos(t, tokenRepeticao); identificadores[0] != identificadores[1] || len(videos) != 1 {
+			t.Fatalf("esperava um unico video, recebeu %v e %d na lista", identificadores, len(videos))
 		}
 	})
 

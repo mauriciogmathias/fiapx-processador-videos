@@ -16,6 +16,7 @@ func montarNotificacaoValida() NotificacaoVideo {
 		NomeArquivo:        "aula ção.mp4",
 		Status:             StatusErro,
 		MensagemErro:       "O arquivo enviado não pôde ser lido como vídeo.",
+		LinkPagina:         "http://localhost:8080/#/videos",
 	}
 }
 
@@ -23,7 +24,6 @@ func montarNotificacaoConcluido() NotificacaoVideo {
 	notificacao := montarNotificacaoValida()
 	notificacao.Status, notificacao.MensagemErro = StatusConcluido, ""
 	notificacao.QuantidadeFrames = 245
-	notificacao.LinkPagina = "http://localhost:8080/#/videos"
 	notificacao.DisponivelAte = time.Date(2026, time.December, 30, 1, 30, 0, 0, time.UTC)
 	return notificacao
 }
@@ -51,10 +51,7 @@ func TestValidarNotificacao(t *testing.T) {
 			*notificacao = montarNotificacaoConcluido()
 			notificacao.DisponivelAte = time.Time{}
 		},
-		"deve recusar CONCLUIDO sem o link da pagina": func(notificacao *NotificacaoVideo) {
-			*notificacao = montarNotificacaoConcluido()
-			notificacao.LinkPagina = ""
-		},
+		"deve recusar sem o link da pagina":        func(notificacao *NotificacaoVideo) { notificacao.LinkPagina = "" },
 		"deve recusar sem o e-mail":                func(notificacao *NotificacaoVideo) { notificacao.EmailDestinatario = "" },
 		"deve recusar e-mail com nome de exibicao": func(notificacao *NotificacaoVideo) { notificacao.EmailDestinatario = "Maria <maria@exemplo.com>" },
 		"deve recusar e-mail que injeta outro cabecalho": func(notificacao *NotificacaoVideo) {
@@ -73,9 +70,9 @@ func TestValidarNotificacao(t *testing.T) {
 }
 
 func TestTextoNotificacao(t *testing.T) {
-	t.Run("deve dizer a quem, qual video e por que falhou (RF08)", func(t *testing.T) {
+	t.Run("deve dizer a quem, qual video, por que falhou e onde enviar outro (RF08)", func(t *testing.T) {
 		notificacao := montarNotificacaoValida()
-		for _, trecho := range []string{notificacao.NomeUsuario, notificacao.NomeArquivo, notificacao.MensagemErro} {
+		for _, trecho := range []string{notificacao.NomeUsuario, notificacao.NomeArquivo, notificacao.MensagemErro, notificacao.LinkPagina} {
 			if !strings.Contains(notificacao.MontarEmail().Texto, trecho) {
 				t.Errorf("o texto devia conter %q:\n%s", trecho, notificacao.MontarEmail().Texto)
 			}
